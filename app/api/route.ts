@@ -26,6 +26,9 @@ export async function GET(req: Request) {
     return reply({
       ai: enabled,
       voice: gatewayEnabled,
+      googleAuth: !!(
+        process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ),
       ice: process.env.ICE_SERVERS
         ? JSON.parse(process.env.ICE_SERVERS)
         : [{ urls: "stun:stun.l.google.com:19302" }],

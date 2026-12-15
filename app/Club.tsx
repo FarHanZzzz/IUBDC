@@ -36,6 +36,9 @@ import {
   Clock3,
   Phone,
   Globe,
+  Smartphone,
+  Download,
+  Share,
 } from "lucide-react";
 import stats from "./stats.json";
 import {
@@ -234,6 +237,27 @@ export function Foot() {
   );
 }
 export function Home() {
+  const [installOpen, setInstallOpen] = useState(false);
+  const [canPrompt, setCanPrompt] = useState(false);
+  useEffect(() => {
+    const syncPrompt = () => setCanPrompt(!!window.__iubdcInstallPrompt);
+    syncPrompt();
+    window.addEventListener("iubdc:installable", syncPrompt);
+    return () => window.removeEventListener("iubdc:installable", syncPrompt);
+  }, []);
+
+  const triggerInstall = async () => {
+    const deferred = window.__iubdcInstallPrompt;
+    if (deferred) {
+      await deferred.prompt().catch(() => {});
+      await deferred.userChoice.catch(() => {});
+      window.__iubdcInstallPrompt = null;
+      setCanPrompt(false);
+      return;
+    }
+    setInstallOpen(true);
+  };
+
   return (
     <>
       <section
@@ -262,6 +286,7 @@ export function Home() {
         <div className="wrap">
           <div className="heroCopy">
             <div className="broadcast">
+              <span className="liveDot" aria-hidden="true" />
               <AudioLines />
               IUBDC • Debate studio
             </div>
@@ -279,6 +304,24 @@ export function Home() {
                 <LibraryBig />
                 Motion library
               </a>
+              <a className="glass" href="/sessions">
+                <Users />
+                Live sessions
+              </a>
+            </div>
+            <div className="heroStats" aria-label="Club highlights">
+              <div>
+                <strong>46,573+</strong>
+                <span>Tournament motions</span>
+              </div>
+              <div>
+                <strong>3 Formats</strong>
+                <span>Quick Duel · AP · BP</span>
+              </div>
+              <div>
+                <strong>Live &amp; AI</strong>
+                <span>Voice chambers &amp; audience</span>
+              </div>
             </div>
           </div>
         </div>
@@ -288,28 +331,32 @@ export function Home() {
           {[
             [
               "/setup?mode=ai",
+              "Solo · Gemini AI",
               "AI practice",
               "Hear a rebuttal and get a spoken verdict.",
               "/mode-ai.jpg",
             ],
             [
               "/setup?mode=live",
+              "Multi-speaker · Live",
               "Live debate",
               "Choose a role and invite the other bench.",
               "/mode-live.jpg",
             ],
             [
               "/tournaments",
+              "Club · Draws & Brackets",
               "Tournaments",
               "Register your team or view the draw.",
               "/mode-tournaments.jpg",
             ],
-          ].map(([url, title, blurb, img]) => (
+          ].map(([url, tag, title, blurb, img]) => (
             <a key={url} href={url}>
               <span>
                 <img src={img} alt="" width={80} height={80} />
               </span>
               <div>
+                <em className="modeTag">{tag}</em>
                 <h3>{title}</h3>
                 <small>{blurb}</small>
               </div>
@@ -338,6 +385,132 @@ export function Home() {
             </a>
           ))}
         </div>
+
+        <section className="studioSection" aria-label="Inside the studio">
+          <div className="spread row sectionHead">
+            <h2>Inside the studio</h2>
+            <a href="/sessions">
+              Open live rooms <ChevronRight />
+            </a>
+          </div>
+          <div className="clubPillars">
+            <article className="pillarCard">
+              <span className="pillarIcon">
+                <Landmark />
+              </span>
+              <h3>Claim Your Speaker Bench</h3>
+              <p>
+                Pick Government or Opposition and enroll in an open speaker slot
+                (PM, LO, DPM, Whip) or join any lobby as a Judge.
+              </p>
+            </article>
+            <article className="pillarCard">
+              <span className="pillarIcon warm">
+                <Users />
+              </span>
+              <h3>Spectate Live as Audience</h3>
+              <p>
+                Follow any ongoing club debate in real-time audience mode with
+                live floor timers and transcripts without disrupting the bench.
+              </p>
+            </article>
+            <article className="pillarCard">
+              <span className="pillarIcon">
+                <Mic />
+              </span>
+              <h3>Gemini AI &amp; Club Archive</h3>
+              <p>
+                Train solo with spoken AI rebuttals and adjudications, save
+                recordings, and compete in club-wide tournaments.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section className="appBanner" aria-label="Mobile app installation">
+          <div className="appBannerCopy">
+            <span className="appBadge">
+              <Smartphone size={15} />
+              iPhone &amp; Android App
+            </span>
+            <h2>Use IUBDC like a native app on iPhone &amp; Android</h2>
+            <p>
+              Install to your home screen for full-screen live debates, voice
+              practice, and instant access—no app store required.
+            </p>
+          </div>
+          <div className="appBannerActions">
+            <button type="button" className="gold" onClick={triggerInstall}>
+              <Download size={18} />
+              {canPrompt ? "Install App Now" : "Install App"}
+            </button>
+            <button
+              type="button"
+              className="glass"
+              onClick={() => setInstallOpen(true)}
+            >
+              <Share size={17} />
+              iPhone &amp; Android guide
+            </button>
+          </div>
+        </section>
+
+        {installOpen && (
+          <dialog
+            className="installDialog"
+            ref={(el) => {
+              if (el && !el.open) el.showModal();
+            }}
+            onCancel={() => setInstallOpen(false)}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setInstallOpen(false);
+            }}
+          >
+            <div className="inner">
+              <div className="row spread">
+                <h2>Install IUBDC App</h2>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  className="icon"
+                  onClick={() => setInstallOpen(false)}
+                >
+                  <X />
+                </button>
+              </div>
+              <p className="installLead">
+                IUBDC runs in full-screen standalone mode on both iPhone and
+                Android with live microphone, camera, and instant updates.
+              </p>
+              <div className="installSteps">
+                <div className="installCard">
+                  <h3>iPhone &amp; iPad (Safari)</h3>
+                  <ol>
+                    <li>Open <strong>iubdc.vercel.app</strong> in Safari.</li>
+                    <li>Tap the <strong>Share</strong> icon (square with arrow).</li>
+                    <li>Scroll and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+                  </ol>
+                </div>
+                <div className="installCard">
+                  <h3>Android (Chrome &amp; APK)</h3>
+                  <ol>
+                    <li>Open <strong>iubdc.vercel.app</strong> in Chrome and tap <strong>Install app</strong> (or menu <strong>⋮</strong> → <strong>Install app</strong>).</li>
+                    <li>Need a standalone <code>.apk</code>? Paste <code>https://iubdc.vercel.app</code> into <strong>PWABuilder.com</strong> to package the signed Android APK directly.</li>
+                  </ol>
+                </div>
+              </div>
+              <div className="row">
+                <button
+                  type="button"
+                  className="greenBtn"
+                  onClick={() => setInstallOpen(false)}
+                >
+                  Got it
+                </button>
+              </div>
+            </div>
+          </dialog>
+        )}
       </main>
     </>
   );

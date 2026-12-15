@@ -104,7 +104,7 @@ summary:focus-visible {
 }
 .heroCopy {
   width: 62%;
-  padding: 68px 0 84px 1.1vw;
+  padding: 62px 0 98px 1.1vw;
 }
 .broadcast {
   display: flex;
@@ -115,6 +115,25 @@ summary:focus-visible {
   color: var(--gold);
   font-size: 0.77rem;
   font-weight: 600;
+}
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 0 #ebd89b88;
+  animation: pulseDot 2.2s ease-out infinite;
+}
+@keyframes pulseDot {
+  0% {
+    box-shadow: 0 0 0 0 #ebd89b88;
+  }
+  70% {
+    box-shadow: 0 0 0 8px #ebd89b00;
+  }
+  100% {
+    box-shadow: 0 0 0 0 #ebd89b00;
+  }
 }
 .broadcast svg {
   width: 25px !important;
@@ -162,31 +181,80 @@ summary:focus-visible {
 .heroActions .glass:hover {
   background: #43635792;
 }
+.heroStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 26px;
+  margin-top: 28px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #04251db8;
+  border: 1px solid #ebd89b38;
+  backdrop-filter: blur(10px);
+  width: fit-content;
+  max-width: 100%;
+}
+.heroStats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.heroStats strong {
+  font: 600 1.05rem var(--serif);
+  color: var(--gold);
+  letter-spacing: -0.01em;
+}
+.heroStats span {
+  font-size: 0.77rem;
+  color: #d6e4da;
+}
 .welcome {
-  padding-top: clamp(20px, 2.25vw, 52px);
+  padding-top: 0;
 }
 .quickModes {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.4vw;
-  margin-bottom: clamp(38px, 4vw, 84px);
+  margin-top: -42px;
+  margin-bottom: clamp(40px, 4.2vw, 84px);
 }
 .quickModes a {
+  position: relative;
   background: #fffef9;
   color: var(--ink);
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.25vw, 26px);
-  padding: clamp(16px, 1.75vw, 44px);
+  gap: clamp(12px, 1.25vw, 24px);
+  padding: clamp(18px, 1.8vw, 38px);
   border: 1px solid #d6ddcf;
+  border-top: 3px solid #0d4b3a;
   border-radius: 17px;
-  box-shadow: 0 6px 21px #123b2c05;
+  box-shadow: 0 12px 32px #05261d14;
 }
 .quickModes a:hover,
-.topics a:hover {
-  box-shadow: 0 12px 30px #17392c12;
+.topics a:hover,
+.pillarCard:hover {
+  box-shadow: 0 14px 34px #17392c16;
   border-color: #7d9c84;
   background: white;
+}
+.quickModes a:hover {
+  border-top-color: #c9a753;
+}
+.modeTag {
+  display: inline-block;
+  font-style: normal;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #16604c;
+  background: #e6efe8;
+  padding: 3px 8px;
+  border-radius: 99px;
+  margin-bottom: 6px;
 }
 .quickModes span {
   display: grid;
@@ -223,6 +291,157 @@ summary:focus-visible {
 }
 .quickModes a:hover > svg {
   transform: translateX(4px);
+}
+.studioSection {
+  margin-top: clamp(44px, 4.5vw, 80px);
+}
+.clubPillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 24px;
+}
+.pillarCard {
+  background: #fffef9;
+  border: 1px solid #d6ddcf;
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  box-shadow: 0 6px 21px #123b2c05;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.pillarCard:hover {
+  transform: translateY(-3px);
+}
+.pillarIcon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #e6efe8;
+  color: #0b4a39;
+}
+.pillarIcon.warm {
+  background: #f8efda;
+  color: #825d17;
+}
+.pillarCard h3 {
+  font: 550 1.28rem/1.2 var(--serif);
+  margin: 0;
+  color: var(--ink);
+}
+.pillarCard p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.52;
+  color: #4f635b;
+}
+.appBanner {
+  margin-top: clamp(42px, 4.4vw, 72px);
+  padding: clamp(24px, 3vw, 42px);
+  border-radius: 18px;
+  background: linear-gradient(120deg, #05281f, #0d4435 65%, #115341);
+  border: 1px solid #ebd89b4d;
+  color: #fffbed;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  box-shadow: 0 14px 36px #062e2426;
+}
+.appBannerCopy {
+  max-width: 640px;
+}
+.appBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: #ebd89b24;
+  border: 1px solid #ebd89b66;
+  color: var(--gold);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.appBanner h2 {
+  font: 550 clamp(1.55rem, 2.3vw, 2.15rem)/1.12 var(--serif);
+  margin: 0 0 8px;
+  color: #fff9e6;
+}
+.appBanner p {
+  margin: 0;
+  color: #dbe6de;
+  font-size: 0.96rem;
+  line-height: 1.55;
+}
+.appBannerActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.installDialog {
+  border: none;
+  border-radius: 18px;
+  padding: 0;
+  max-width: 680px;
+  width: calc(100% - 28px);
+  background: #fffef9;
+  color: var(--ink);
+  box-shadow: 0 24px 64px #031c1752;
+  margin: auto;
+}
+.installDialog::backdrop {
+  background: #031914a8;
+  backdrop-filter: blur(4px);
+}
+.installDialog .inner {
+  padding: 26px;
+  display: grid;
+  gap: 16px;
+}
+.installLead {
+  margin: 0;
+  color: #485b54;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.installSteps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.installCard {
+  background: #f4f7f1;
+  border: 1px solid #d6ddcf;
+  border-radius: 12px;
+  padding: 16px;
+}
+.installCard h3 {
+  font: 600 1.05rem var(--serif);
+  margin: 0 0 8px;
+  color: #07382b;
+}
+.installCard ol {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.87rem;
+  line-height: 1.45;
+  color: #2f433b;
 }
 @keyframes drift {
   to {
@@ -591,6 +810,10 @@ summary:focus-visible {
   .quickModes span {
     width: 48px;
   }
+  .clubPillars,
+  .installSteps {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 740px) {
   .hero {
@@ -611,7 +834,12 @@ summary:focus-visible {
   }
   .heroCopy {
     width: 100%;
-    padding: 150px 0 40px;
+    padding: 135px 0 42px;
+  }
+  .heroStats {
+    gap: 10px 18px;
+    padding: 12px 14px;
+    margin-top: 20px;
   }
   .broadcast {
     font-size: 0.64rem;
@@ -633,9 +861,13 @@ summary:focus-visible {
     padding: 13px 11px;
     min-height: 43px;
   }
+  .welcome {
+    padding-top: 20px;
+  }
   .quickModes {
     grid-template-columns: 1fr;
     gap: 11px;
+    margin-top: 0;
   }
   .quickModes a {
     padding: 14px;

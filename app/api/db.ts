@@ -226,6 +226,38 @@ async function derive(password: string, salt: string) {
     ),
   );
 }
+export async function derivePasswordHash(password: string) {
+  const salt = randomBytes(16).toString("hex");
+  return salt + ":" + (await derive(password, salt)).toString("hex");
+}
+export function sessionCookieHeader(req: Request, id: string) {
+  return (
+    "iubdc_session=" +
+    id +
+    "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
+    (id ? 604800 : 0) +
+    (process.env.VERCEL || req.url.startsWith("https:") ? "; Secure" : "")
+  );
+}
+export async function createSessionForUser(
+  db: DB,
+  uid: string,
+  oldTokenDigest = "",
+) {
+  const id = randomBytes(32).toString("hex");
+  await db.query("DELETE FROM tokens WHERE digest=$1 OR expires<now()", [
+    oldTokenDigest,
+  ]);
+  await db.query(
+    "INSERT INTO tokens(digest,uid,expires) VALUES($1,$2,now()+interval '7 days')",
+    [hash(id), uid],
+  );
+  await db.query(
+    "UPDATE members SET last_login=now(),logins=logins+1 WHERE uid=$1",
+    [uid],
+  );
+  return id;
+}
 export async function rate(key: string, max: number) {
   const hits = await transaction(async (db) => {
     const r = await db.query(
@@ -251,16 +283,7 @@ export async function account(req: Request, data: any) {
   return transaction(async (db) => {
     const cookie = (id: string) => {
       const r = reply({ ok: true });
-      r.headers.set(
-        "set-cookie",
-        "iubdc_session=" +
-          id +
-          "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" +
-          (id ? 604800 : 0) +
-          (process.env.VERCEL || req.url.startsWith("https:")
-            ? "; Secure"
-            : ""),
-      );
+      r.headers.set("set-cookie", sessionCookieHeader(req, id));
       return r;
     };
     if (action === "logout") {
@@ -431,18 +454,7 @@ export async function account(req: Request, data: any) {
       );
       uid = m.uid;
     }
-    const id = randomBytes(32).toString("hex");
-    await db.query("DELETE FROM tokens WHERE digest=$1 OR expires<now()", [
-      token(req),
-    ]);
-    await db.query(
-      "INSERT INTO tokens(digest,uid,expires) VALUES($1,$2,now()+interval '7 days')",
-      [hash(id), uid],
-    );
-    await db.query(
-      "UPDATE members SET last_login=now(),logins=logins+1 WHERE uid=$1",
-      [uid],
-    );
+    const id = await createSessionForUser(db, uid, token(req));
     return cookie(id);
   });
 }

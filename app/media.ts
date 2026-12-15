@@ -22,7 +22,7 @@ export async function connectDevice(manual = false) {
   return deviceAI;
 }
 type Results = {
-  "": { ai: boolean; voice?: boolean; ice: RTCIceServer[] };
+  "": { ai: boolean; voice?: boolean; googleAuth?: boolean; ice: RTCIceServer[] };
   club: import("./Club").Club;
   read: { answer?: string; offer: string };
   offer: unknown;
