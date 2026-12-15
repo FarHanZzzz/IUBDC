@@ -16,6 +16,7 @@ import {
 import type { Club } from "./Club";
 import { clock, formats, type Speech } from "./debate";
 import { request } from "./sessionClient";
+import { checkGmailPair, validateGmail } from "./emailValidation";
 import {
   calculate,
   metrics,
@@ -99,8 +100,14 @@ export function Account() {
           try {
             if (mode === "forgot") {
               const handle = String(d.handle || "").trim().toLowerCase();
+              const gmail = validateGmail(d.email);
+              if (!gmail.ok) {
+                tell(gmail.error);
+                return;
+              }
               const res = await request("account", {
                 ...d,
+                email: gmail.email,
                 action: "forgotPassword",
               });
               setResetHandle(handle);
@@ -123,8 +130,16 @@ export function Account() {
               finish();
               return;
             }
+            if (mode === "join") {
+              const pairErr = checkGmailPair(d.email, d.emailConfirm);
+              if (pairErr) {
+                tell(pairErr);
+                return;
+              }
+            }
             await request("account", {
               ...d,
+              ...(d.email ? { email: String(d.email).trim().toLowerCase() } : {}),
               action: mode === "join" ? "register" : "login",
             });
             finish();
@@ -155,9 +170,46 @@ export function Account() {
                 name="email"
                 autoComplete="email"
                 placeholder="yourname@gmail.com"
-                pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                 maxLength={120}
                 required
+                onChange={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  const r = v ? validateGmail(v) : null;
+                  e.currentTarget.setCustomValidity(r && !r.ok ? r.error : "");
+                  const confirmEl =
+                    e.currentTarget.form?.querySelector<HTMLInputElement>(
+                      'input[name="emailConfirm"]',
+                    );
+                  if (confirmEl) {
+                    const cv = confirmEl.value.trim();
+                    confirmEl.setCustomValidity(cv ? checkGmailPair(v, cv) : "");
+                  }
+                  tell("");
+                }}
+              />
+            </label>
+            <label>
+              Confirm Gmail address
+              <input
+                type="email"
+                name="emailConfirm"
+                autoComplete="email"
+                placeholder="Re-enter yourname@gmail.com"
+                maxLength={120}
+                required
+                onChange={(e) => {
+                  const primary = e.currentTarget.form?.querySelector<HTMLInputElement>(
+                    'input[name="email"]',
+                  )?.value;
+                  const v = e.currentTarget.value.trim();
+                  if (!v) {
+                    e.currentTarget.setCustomValidity("");
+                  } else {
+                    const err = checkGmailPair(primary, v);
+                    e.currentTarget.setCustomValidity(err);
+                  }
+                  tell("");
+                }}
               />
             </label>
           </>
@@ -210,9 +262,14 @@ export function Account() {
                   name="email"
                   autoComplete="email"
                   placeholder="yourname@gmail.com"
-                  pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                   maxLength={120}
                   required
+                  onChange={(e) => {
+                    const v = e.currentTarget.value.trim();
+                    const r = v ? validateGmail(v) : null;
+                    e.currentTarget.setCustomValidity(r && !r.ok ? r.error : "");
+                    tell("");
+                  }}
                 />
               </label>
             ) : (
@@ -295,9 +352,18 @@ export function Credentials({
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
+          const fd = Object.fromEntries(new FormData(form));
+          if (!handle) {
+            const pairErr = checkGmailPair(fd.email, fd.emailConfirm);
+            if (pairErr) {
+              set(pairErr);
+              return;
+            }
+          }
           try {
             await request("account", {
-              ...Object.fromEntries(new FormData(form)),
+              ...fd,
+              ...(fd.email ? { email: String(fd.email).trim().toLowerCase() } : {}),
               ...(handle
                 ? { handle, action: "changePassword" }
                 : { action: "createMember" }),
@@ -336,9 +402,44 @@ export function Credentials({
                 type="email"
                 name="email"
                 placeholder="yourname@gmail.com"
-                pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                 maxLength={120}
                 required
+                onChange={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  const r = v ? validateGmail(v) : null;
+                  e.currentTarget.setCustomValidity(r && !r.ok ? r.error : "");
+                  const confirmEl =
+                    e.currentTarget.form?.querySelector<HTMLInputElement>(
+                      'input[name="emailConfirm"]',
+                    );
+                  if (confirmEl) {
+                    const cv = confirmEl.value.trim();
+                    confirmEl.setCustomValidity(cv ? checkGmailPair(v, cv) : "");
+                  }
+                  set("");
+                }}
+              />
+            </label>
+            <label>
+              Confirm Gmail address
+              <input
+                type="email"
+                name="emailConfirm"
+                placeholder="Re-enter yourname@gmail.com"
+                maxLength={120}
+                required
+                onChange={(e) => {
+                  const primary = e.currentTarget.form?.querySelector<HTMLInputElement>(
+                    'input[name="email"]',
+                  )?.value;
+                  const v = e.currentTarget.value.trim();
+                  if (!v) {
+                    e.currentTarget.setCustomValidity("");
+                  } else {
+                    e.currentTarget.setCustomValidity(checkGmailPair(primary, v));
+                  }
+                  set("");
+                }}
               />
             </label>
             <label>
@@ -372,6 +473,7 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
   const root = club.me.role === "super",
     members = club.people;
   const [edit, set] = useState("");
+  const [editError, setEditError] = useState("");
   const [resetUid, setResetUid] = useState("");
   const [notifyStatus, setNotifyStatus] = useState<{
     text: string;
@@ -524,7 +626,12 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
             <div className="row">
               {p.role !== "super" && (
                 <>
-                  <button onClick={() => set(edit === p.uid ? "" : p.uid)}>
+                  <button
+                    onClick={() => {
+                      setEditError("");
+                      set(edit === p.uid ? "" : p.uid);
+                    }}
+                  >
                     Edit
                   </button>
                   <button
@@ -573,8 +680,19 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
                 className="row"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  const d = Object.fromEntries(new FormData(e.currentTarget));
+                  const rawEmail = String(d.email || "").trim();
+                  if (rawEmail) {
+                    const gmail = validateGmail(rawEmail);
+                    if (!gmail.ok) {
+                      setEditError(gmail.error);
+                      return;
+                    }
+                    d.email = gmail.email;
+                  }
+                  setEditError("");
                   send({
-                    ...Object.fromEntries(new FormData(e.currentTarget)),
+                    ...d,
                     action: "editMember",
                     uid: p.uid,
                     format: p.preferred,
@@ -592,12 +710,24 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
                   aria-label="Gmail"
                   name="email"
                   type="email"
+                  maxLength={120}
                   placeholder="name@gmail.com"
                   defaultValue={p.email || ""}
+                  onChange={(e) => {
+                    const v = e.currentTarget.value.trim();
+                    const r = v ? validateGmail(v) : null;
+                    e.currentTarget.setCustomValidity(r && !r.ok ? r.error : "");
+                    setEditError("");
+                  }}
                 />
                 <input aria-label="Club" name="club" defaultValue={p.club} />
                 <input aria-label="Bio" name="bio" defaultValue={p.bio} />
                 <button>Save</button>
+                {editError && (
+                  <small className="danger" role="alert">
+                    {editError}
+                  </small>
+                )}
               </form>
             )}
             {resetUid === p.uid && (

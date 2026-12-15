@@ -1,4 +1,4 @@
-import { type DB, user, reply, requireThat as check, parseGmail } from "./db";
+import { type DB, user, reply, requireThat as check, validateGmail } from "./db";
 import { mailConfigured, sendGmail } from "./mailer";
 const str = (v: unknown, n: number) =>
   typeof v === "string" ? v.trim().slice(0, n) : "";
@@ -96,8 +96,12 @@ export async function club(db: DB, req: Request, d: any) {
         );
         const targetUid = op === "profile" ? uid : str(d.uid, 64);
         const rawEmail = str(d.email, 120);
-        const email = rawEmail ? parseGmail(rawEmail) : "";
-        if (rawEmail) check(email, "Enter a valid @gmail.com address.");
+        let email = "";
+        if (rawEmail) {
+          const gmail = validateGmail(rawEmail);
+          check(gmail.ok, gmail.ok ? "" : gmail.error);
+          if (gmail.ok) email = gmail.email;
+        }
         if (email) {
           const taken = (
             await query(

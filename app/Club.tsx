@@ -60,6 +60,7 @@ import {
 } from "./library";
 import { Directory, Account, Credentials, Avatar } from "./Community";
 import { request } from "./sessionClient";
+import { validateGmail } from "./emailValidation";
 import type { Studio } from "./studio";
 
 export function Brand() {
@@ -934,6 +935,15 @@ export function ClubPages({
                 onSubmit={(e) => {
                   e.preventDefault();
                   const d = Object.fromEntries(new FormData(e.currentTarget));
+                  const rawEmail = String(d.email || "").trim();
+                  if (rawEmail) {
+                    const gmail = validateGmail(rawEmail);
+                    if (!gmail.ok) {
+                      tell(gmail.error);
+                      return;
+                    }
+                    d.email = gmail.email;
+                  }
                   send({ ...d, action: "profile", format: Number(d.format) });
                 }}
               >
@@ -1022,8 +1032,15 @@ export function ClubPages({
                     name="email"
                     defaultValue={me.email || ""}
                     placeholder="yourname@gmail.com"
-                    pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                     maxLength={120}
+                    onChange={(e) => {
+                      const v = e.currentTarget.value.trim();
+                      const r = v ? validateGmail(v) : null;
+                      e.currentTarget.setCustomValidity(
+                        r && !r.ok ? r.error : "",
+                      );
+                      tell("");
+                    }}
                   />
                 </label>
                 <label>

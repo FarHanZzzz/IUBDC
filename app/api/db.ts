@@ -50,12 +50,8 @@ const pool = new Pool({
   connectionTimeoutMillis: 8000,
   idleTimeoutMillis: 10000,
 });
-export function parseGmail(v: unknown) {
-  const s = String(v || "")
-    .trim()
-    .toLowerCase();
-  return /^[a-z0-9._%+-]+@gmail\.com$/.test(s) && s.length <= 120 ? s : "";
-}
+export { parseGmail, validateGmail } from "../emailValidation";
+import { validateGmail } from "../emailValidation";
 const SCHEMA_SQL = `
 CREATE SCHEMA IF NOT EXISTS iubdc;
 CREATE TABLE IF NOT EXISTS iubdc.members(
@@ -296,8 +292,9 @@ export async function account(req: Request, data: any) {
       "Use 3–32 letters, numbers or underscores.",
     );
     if (action === "forgotPassword") {
-      const email = parseGmail(data.email);
-      requireThat(email, "Enter your registered @gmail.com address.");
+      const gmail = validateGmail(data.email);
+      requireThat(gmail.ok, gmail.ok ? "" : gmail.error);
+      const email = gmail.email;
       const m = (
         await db.query(
           "SELECT uid,display,email,role FROM members WHERE handle=$1",
@@ -382,8 +379,16 @@ export async function account(req: Request, data: any) {
           403,
         );
       requireThat(handle !== "iubdc", "That username is reserved.");
-      const email = parseGmail(data.email);
-      requireThat(email, "Enter a valid @gmail.com address.");
+      const gmail = validateGmail(data.email);
+      requireThat(gmail.ok, gmail.ok ? "" : gmail.error);
+      const email = gmail.email;
+      if (data.emailConfirm !== undefined) {
+        const confirm = validateGmail(data.emailConfirm);
+        requireThat(
+          confirm.ok && confirm.email === email,
+          "Gmail addresses do not match.",
+        );
+      }
       const emailTaken = (
         await db.query("SELECT 1 FROM members WHERE lower(email)=$1", [email])
       ).rowCount;
