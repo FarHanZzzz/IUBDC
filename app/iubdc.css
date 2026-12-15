@@ -315,18 +315,6 @@ footer a:hover {
   right: 15px;
   bottom: 22px;
 }
-.welcomeStrip {
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 32px;
-  align-items: center;
-  padding: 35px 0 0;
-  margin-top: 38px;
-  border-top: 1px solid var(--line);
-}
-.welcomeStrip p {
-  margin-top: 9px;
-}
 footer .wrap {
   gap: 28px;
   padding: 33px 0;
@@ -926,10 +914,6 @@ footer .seal {
   }
   .topics svg {
     right: 18px;
-  }
-  .welcomeStrip {
-    grid-template-columns: 1fr;
-    gap: 16px;
   }
   .prepGrid {
     grid-template-columns: 1fr 1fr;

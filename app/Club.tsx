@@ -236,24 +236,6 @@ export function Home() {
             </a>
           ))}
         </div>
-        <div className="welcomeStrip">
-          <div>
-            <h2>From the archives</h2>
-            <p>
-              Search {count(stats.size)} motions from HelloMotions and
-              DebateData.
-            </p>
-          </div>
-          <form action="/motions" className="searchbox">
-            <Search />
-            <input
-              name="q"
-              placeholder="Search by motion, tournament or keyword"
-              aria-label="Search the library"
-            />
-            <button>Search</button>
-          </form>
-        </div>
       </main>
     </>
   );
@@ -1692,7 +1674,7 @@ export function Setup({
             <p>
               {s.localVoice
                 ? "English speech recognition, local AI judging and two neural voices."
-                : "Start IUBDC Voice locally, or enable the free AI Gateway tier on Vercel."}
+                : "Start IUBDC Voice locally, or connect Gemini AI on the server."}
             </p>
             {s.cloud ? (
               <button

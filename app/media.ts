@@ -22,7 +22,7 @@ export async function connectDevice(manual = false) {
   return deviceAI;
 }
 type Results = {
-  "": { ai: boolean; ice: RTCIceServer[] };
+  "": { ai: boolean; voice?: boolean; ice: RTCIceServer[] };
   club: import("./Club").Club;
   read: { answer?: string; offer: string };
   offer: unknown;
@@ -59,7 +59,10 @@ export async function api<K extends keyof Results>(
     throw Error("The room service is unavailable.");
   const value = (await r.json()) as Results[K] & { error?: string };
   if (!r.ok) throw Error(value.error || "Could not reach the room.");
-  if (task === "") gatewayVoice = (value as unknown as Results[""]).ai;
+  if (task === "") {
+    const cfg = value as unknown as Results[""];
+    gatewayVoice = cfg.voice ?? cfg.ai;
+  }
   return value;
 }
 export function storage(

@@ -11,7 +11,7 @@ import {
 } from "./db";
 import { club, avatarImage, saveAvatar } from "./club";
 import { listing, record } from "./archive";
-import { assistant, enabled } from "./intelligence";
+import { assistant, enabled, gatewayEnabled } from "./intelligence";
 export const maxDuration = 60;
 export async function GET(req: Request) {
   try {
@@ -22,6 +22,7 @@ export async function GET(req: Request) {
       return await transaction((db) => avatarImage(db, u));
     return reply({
       ai: enabled,
+      voice: gatewayEnabled,
       ice: process.env.ICE_SERVERS
         ? JSON.parse(process.env.ICE_SERVERS)
         : [{ urls: "stun:stun.l.google.com:19302" }],
