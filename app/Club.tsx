@@ -34,6 +34,8 @@ import {
   LibraryBig,
   Gavel,
   Clock3,
+  Phone,
+  Globe,
 } from "lucide-react";
 import stats from "./stats.json";
 import {
@@ -121,12 +123,111 @@ export function Top({
 }
 export function Foot() {
   return (
-    <footer>
+    <footer className="clubFoot">
       <div className="wrap">
-        <Brand />
-        <a href="/motions">Motion library</a>
-        <a href="/tournaments">Tournaments</a>
-        <a href="/profile">My profile</a>
+        <div className="footCol footBrand">
+          <Brand />
+          <a
+            className="footPage"
+            href="https://iubdc.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Globe size={15} />
+            <span>iubdc.vercel.app</span>
+          </a>
+          <div className="footSocial" aria-label="IUBDC social pages">
+            <a
+              href="https://www.facebook.com/IUBDC"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="IUBDC Facebook"
+              title="Facebook · IUBDC"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 4v2.2H8v3h2.5V21h3z"
+                />
+              </svg>
+            </a>
+            <a
+              href="https://www.linkedin.com/search/results/all/?keywords=IUB%20Debate%20Club&origin=RICH_QUERY_SUGGESTION&heroEntityKey=urn%3Ali%3Aorganization%3A90415905&position=3"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="IUBDC LinkedIn"
+              title="LinkedIn · IUB Debate Club"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M6.5 8.5a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6zM5 10h3v9.5H5V10zm5 0h2.9v1.3h.1c.4-.8 1.4-1.6 2.9-1.6 3.1 0 3.6 2 3.6 4.7v5.1h-3v-4.5c0-1.1 0-2.5-1.5-2.5s-1.8 1.2-1.8 2.4v4.6h-3V10z"
+                />
+              </svg>
+            </a>
+            <a
+              href="https://www.instagram.com/iub_debate_club?lqvp=NTRhamRydjliMjhk"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="IUBDC Instagram"
+              title="Instagram · @iub_debate_club"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  d="M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"
+                />
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+                <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" />
+              </svg>
+            </a>
+          </div>
+        </div>
+
+        <div className="footCol footContacts">
+          <span className="footLabel">Contact details</span>
+          <a href="tel:01997423307">
+            <Phone size={15} />
+            <span>
+              <strong>President</strong> · Namira Nisa · 01997423307
+            </span>
+          </a>
+          <a href="tel:01307726701">
+            <Phone size={15} />
+            <span>
+              <strong>Vice President</strong> · Farhan Sadeque · 01307726701
+            </span>
+          </a>
+        </div>
+
+        <div
+          className="footCol footNav"
+          role="navigation"
+          aria-label="Footer navigation"
+        >
+          <span className="footLabel">Navigate</span>
+          <a href="/motions">
+            <LibraryBig size={15} />
+            <span>Motion library</span>
+          </a>
+          <a href="/tournaments">
+            <Trophy size={15} />
+            <span>Tournaments</span>
+          </a>
+          <a href="/profile">
+            <UserRound size={15} />
+            <span>My profile</span>
+          </a>
+        </div>
       </div>
     </footer>
   );
