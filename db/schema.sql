@@ -19,14 +19,17 @@ CREATE TABLE IF NOT EXISTS tokens(
 CREATE INDEX IF NOT EXISTS token_members ON tokens(uid);
 CREATE TABLE IF NOT EXISTS limits(bucket text PRIMARY KEY, hits int NOT NULL, expires timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS signals(id text PRIMARY KEY,expires bigint NOT NULL,offer text NOT NULL,answer text,owner text REFERENCES members ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS signals_owner ON signals(owner);
 CREATE TABLE IF NOT EXISTS events(id text PRIMARY KEY,title text NOT NULL,starts bigint NOT NULL,format int NOT NULL,details text NOT NULL,owner text NOT NULL,stage text NOT NULL DEFAULT 'Registration',motion text);
 CREATE TABLE IF NOT EXISTS entries(event text REFERENCES events ON DELETE CASCADE,uid text NOT NULL,team text NOT NULL,PRIMARY KEY(event,uid),UNIQUE(event,team));
 CREATE TABLE IF NOT EXISTS fixtures(id text PRIMARY KEY,event text REFERENCES events ON DELETE CASCADE,gov text NOT NULL,opp text NOT NULL,winner text,invite text,expires bigint);
+CREATE INDEX IF NOT EXISTS fixtures_event ON fixtures(event);
 CREATE TABLE IF NOT EXISTS rounds(
  id uuid PRIMARY KEY, owner text REFERENCES members ON DELETE SET NULL, created timestamptz DEFAULT now(), updated timestamptz DEFAULT now(),
  motion text NOT NULL, format int NOT NULL CHECK(format BETWEEN 0 AND 2), judge text NOT NULL, speakers jsonb NOT NULL, log jsonb DEFAULT '[]', state text DEFAULT 'Live', ballot jsonb, verdict text DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS by_date ON rounds(created DESC);
+CREATE INDEX IF NOT EXISTS rounds_owner ON rounds(owner);
 CREATE TABLE IF NOT EXISTS media(
  round_id uuid REFERENCES rounds ON DELETE CASCADE, turn int, kind text CHECK(kind IN ('audio','image')), mime text NOT NULL, content bytea NOT NULL, PRIMARY KEY(round_id,turn,kind)
 );

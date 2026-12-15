@@ -16,14 +16,18 @@ export function requireThat(
 ): asserts ok {
   if (!ok) throw new Problem(message, status);
 }
+const dbUrl =
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_URL ||
+  process.env.POSTGRES_PRISMA_URL;
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 4,
+  connectionString: dbUrl,
+  max: process.env.VERCEL ? 2 : 4,
   connectionTimeoutMillis: 8000,
   idleTimeoutMillis: 10000,
 });
 export async function transaction<T>(fn: (db: DB) => Promise<T>) {
-  requireThat(process.env.DATABASE_URL, "Club storage is not configured.", 503);
+  requireThat(dbUrl, "Club storage is not configured.", 503);
   const db = await pool.connect();
   try {
     await db.query("BEGIN");

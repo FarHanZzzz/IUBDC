@@ -1,8 +1,12 @@
 import pg from "pg";
 import { readFile, writeFile } from "node:fs/promises";
 import { randomBytes, randomUUID, scryptSync } from "node:crypto";
-if (!process.env.DATABASE_URL) throw Error("Set DATABASE_URL first.");
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const dbUrl =
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_URL ||
+  process.env.POSTGRES_PRISMA_URL;
+if (!dbUrl) throw Error("Set DATABASE_URL first.");
+const db = new pg.Client({ connectionString: dbUrl });
 await db.connect();
 try {
   await db.query(
