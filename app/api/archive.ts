@@ -9,7 +9,7 @@ const text = (s: unknown, len: number) =>
 export async function listing(db: DB, req: Request, u: URL) {
   const me = await user(db, req);
   check(me, "Sign in first.", 401);
-  const id = u.searchParams.get("id"),
+  const id = u.searchParams.get("id") || null,
     kind = u.searchParams.get("kind");
   if (id) check(uuid(id), "Invalid session.");
   if (kind) {
