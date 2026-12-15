@@ -1028,6 +1028,53 @@ summary:focus-visible {
   .media {
     gap: 5px;
   }
+  .bgmToggle {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    padding: 8px 12px;
+    font-size: 0.78rem;
+  }
+}
+.bgmHost {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.bgmToggle {
+  position: fixed;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-radius: 99px;
+  background: #062e24e8;
+  color: #fffbed;
+  border: 1px solid #ebd89b66;
+  backdrop-filter: blur(10px);
+  font: 600 0.83rem DM, sans-serif;
+  box-shadow: 0 8px 24px #031c1738;
+  cursor: pointer;
+}
+.bgmToggle svg {
+  color: var(--gold);
+  flex: none;
+}
+.bgmToggle:hover {
+  background: #0b4435f5;
+  border-color: var(--gold);
+  transform: translateY(-1px);
+}
+.bgmToggle.isMuted {
+  opacity: 0.82;
+  border-color: #d9e6ba38;
 }
 @media (prefers-reduced-motion: reduce) {
   *,
