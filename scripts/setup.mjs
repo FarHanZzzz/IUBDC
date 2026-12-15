@@ -1,10 +1,27 @@
 import pg from "pg";
 import { readFile, writeFile } from "node:fs/promises";
 import { randomBytes, randomUUID, scryptSync } from "node:crypto";
-const dbUrl =
+function normalizeDbUrl(raw) {
+  if (!raw) return raw;
+  try {
+    const u = new URL(raw);
+    if (
+      u.searchParams.get("sslmode") === "require" &&
+      !u.searchParams.has("uselibpqcompat") &&
+      !u.searchParams.has("sslrootcert")
+    ) {
+      u.searchParams.set("uselibpqcompat", "true");
+    }
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
+const dbUrl = normalizeDbUrl(
   process.env.DATABASE_URL ||
-  process.env.POSTGRES_URL ||
-  process.env.POSTGRES_PRISMA_URL;
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL,
+);
 if (!dbUrl) throw Error("Set DATABASE_URL first.");
 const db = new pg.Client({ connectionString: dbUrl });
 await db.connect();

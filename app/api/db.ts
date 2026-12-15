@@ -16,10 +16,27 @@ export function requireThat(
 ): asserts ok {
   if (!ok) throw new Problem(message, status);
 }
-const dbUrl =
+function normalizeDbUrl(raw?: string) {
+  if (!raw) return raw;
+  try {
+    const u = new URL(raw);
+    if (
+      u.searchParams.get("sslmode") === "require" &&
+      !u.searchParams.has("uselibpqcompat") &&
+      !u.searchParams.has("sslrootcert")
+    ) {
+      u.searchParams.set("uselibpqcompat", "true");
+    }
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
+const dbUrl = normalizeDbUrl(
   process.env.DATABASE_URL ||
-  process.env.POSTGRES_URL ||
-  process.env.POSTGRES_PRISMA_URL;
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL,
+);
 const pool = new Pool({
   connectionString: dbUrl,
   max: process.env.VERCEL ? 2 : 4,
