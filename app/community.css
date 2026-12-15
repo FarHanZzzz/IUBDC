@@ -1,0 +1,359 @@
+.roomView .hall {
+  background-image:
+    linear-gradient(180deg, #00161118 30%, #001a165e), url(/hall.webp);
+  background-position: center 35%;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.roomView .hall .person {
+  container-type: normal;
+  max-width: 100%;
+}
+.roomView .hall .person .portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  translate: none;
+  background: none;
+  overflow: hidden;
+}
+.roomView .hall .portrait img {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 200%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: 25% 0;
+}
+.roomView .hall .p1 .portrait img {
+  left: -100%;
+  object-position: 75% 0;
+}
+.roomView .hall .person video {
+  object-fit: cover;
+  object-position: center;
+}
+@media (min-width: 1200px) and (max-height: 850px) {
+  .hall .bench {
+    top: 28%;
+    width: 26%;
+  }
+  .hall .person {
+    height: 64%;
+    max-height: 235px;
+  }
+}
+@media (max-width: 740px) {
+  .roomView .hall {
+    background-position: center top;
+  }
+  .hall .badge {
+    font-size: clamp(0.54rem, 2.5vw, 0.68rem);
+  }
+}
+@media (min-width: 921px) and (max-width: 1160px) {
+  .mast .wrap {
+    gap: 10px;
+  }
+  .mast nav {
+    gap: 14px;
+  }
+  .mast .navroom {
+    padding: 11px;
+  }
+  .mast nav a {
+    font-size: 0.81rem;
+  }
+}
+.archive {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 355px), 1fr));
+  gap: 24px;
+  padding: 32px 0 65px;
+  min-height: 49vh;
+  align-content: start;
+}
+.archive.detail {
+  display: block;
+}
+.archive .blank,
+.archivePages {
+  grid-column: 1/-1;
+  justify-content: center;
+}
+.sessionCard,
+.signin {
+  border: 1px solid #d5ddcc;
+  background: #fffef9;
+  border-radius: 17px;
+  overflow: hidden;
+  color: var(--ink);
+  box-shadow: 0 7px 26px #12312408;
+}
+.sessionCard:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px #0e2e241c;
+}
+.sessionPhoto {
+  position: relative;
+  background: #062c21;
+  aspect-ratio: 1.9;
+}
+.sessionPhoto img {
+  height: 100%;
+  width: 100%;
+  position: absolute;
+  object-fit: cover;
+}
+.sessionPhoto span {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  background: #062a21e8;
+  color: #f8e1a7;
+  border-radius: 20px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+}
+.sessionCard article {
+  padding: 22px;
+}
+.sessionCard article h2 {
+  font-size: 1.65rem;
+  line-height: 1.18;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 12px 0;
+  min-height: 3.54em;
+}
+.sessionCard article .row {
+  font-size: 0.88rem;
+}
+.sessionCard article .spread {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  margin-top: 16px;
+  color: var(--green);
+}
+.archive,
+.directory,
+.ballot,
+.scores {
+  overflow-wrap: anywhere;
+}
+.replayGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 30%);
+  gap: 3vw;
+  align-items: start;
+}
+.replayGrid h2 {
+  font-size: clamp(1.8rem, 3vw, 3.5rem);
+  margin: 10px 0 20px;
+}
+.replayGrid p {
+  line-height: 1.6;
+}
+.replayGrid .panel,
+.replayGrid audio,
+.replayGrid details,
+.scores {
+  margin: 14px 0;
+}
+.replayGrid audio {
+  width: 100%;
+  height: 42px;
+}
+.replayGrid aside {
+  position: sticky;
+  top: 14px;
+}
+.shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 16px;
+  margin: 22px 0;
+}
+.shots img {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.signin {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  padding: 0;
+  min-height: 440px;
+}
+.crest,
+.signin form {
+  padding: clamp(22px, 4.5vw, 100px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+.crest {
+  background:
+    linear-gradient(75deg, #05281ff5, #05282070),
+    url(/hall.webp) center/cover;
+  color: #fff9e6;
+  align-items: start;
+  gap: 15px;
+}
+.crest > svg {
+  width: 52px !important;
+  height: 52px !important;
+  color: var(--gold);
+}
+.crest h2 {
+  font-size: clamp(3.5rem, 6vw, 8rem);
+  line-height: 1;
+}
+.crest p {
+  max-width: 32ch;
+  color: #ebf4e9;
+  font-size: 1.14rem;
+}
+.crest a {
+  color: var(--gold);
+}
+.signin h2,
+.directory h2 {
+  line-height: 1.12;
+}
+.counts,
+.directoryRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+.counts {
+  margin: 20px 0;
+}
+.counts > div {
+  border: 1px solid #cedacc;
+  border-radius: 10px;
+  background: #f3f7ef;
+  padding: 16px;
+}
+.counts strong {
+  font: 550 2.5rem/1.1 var(--serif);
+}
+.directoryRow {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+.directoryRow .row,
+.ballot .row {
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.directoryRow button {
+  padding: 8px;
+  font-size: 0.8rem;
+}
+.directoryRow form {
+  grid-column: 1/-1;
+}
+.directoryRow form input {
+  flex: 1;
+  min-width: 145px;
+}
+.directory small,
+.scores small,
+.replayGrid small,
+.ballot small {
+  display: block;
+  color: #51645d;
+  line-height: 1.45;
+  margin: 5px 0;
+}
+.danger {
+  color: #a03325;
+}
+[role="alert"] {
+  color: #932b1d;
+  font-size: 0.9rem;
+}
+.ballot {
+  margin: 12px 0;
+}
+.ballot fieldset {
+  border: 1px solid #d0dfd1;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 14px 0;
+  min-width: 0;
+}
+.ballot legend {
+  color: var(--green);
+  font-weight: 650;
+}
+.ballot label {
+  flex: 1;
+  min-width: 65px;
+  font-size: 0.79rem;
+}
+.ballot input {
+  padding: 8px;
+}
+.ballot select {
+  font-size: 0.86rem;
+}
+.ballot textarea {
+  min-height: 96px;
+}
+.scoreRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.scoreRow b {
+  white-space: nowrap;
+  color: #07523d;
+}
+.sessionLink {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+  font-weight: 600;
+  color: #07644a;
+}
+@media (max-width: 850px) {
+  .signin,
+  .replayGrid {
+    grid-template-columns: 1fr;
+  }
+  .counts,
+  .directoryRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .directoryRow .row {
+    grid-column: 1/-1;
+  }
+  .replayGrid aside {
+    position: static;
+  }
+  .archive {
+    padding-top: 18px;
+  }
+  .counts {
+    gap: 9px;
+  }
+  .counts > div {
+    padding: 12px;
+  }
+}

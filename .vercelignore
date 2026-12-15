@@ -1,0 +1,9 @@
+work
+.env*
+.git
+*.py
+*.log
+node_modules
+.next
+.ruff_cache
+

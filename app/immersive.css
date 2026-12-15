@@ -1,0 +1,748 @@
+:root {
+  --edge: clamp(16px, 3.2vw, 72px);
+  --ink: #062d23;
+}
+.wrap,
+.wrap.community,
+.wrap.prepGrid {
+  width: calc(100% - var(--edge) * 2);
+  max-width: none;
+}
+.mast .wrap {
+  height: 72px;
+}
+.mast {
+  background: #05271f;
+}
+.mast .seal img {
+  width: 40px;
+  height: 40px;
+}
+.mast nav a.here:after {
+  bottom: -8px;
+}
+@media (max-width: 920px) {
+  .mast nav a.here:after {
+    bottom: 9px;
+  }
+}
+.hall .person {
+  container-type: size;
+}
+.roomView .hall .portrait {
+  inset: 0 auto auto 50%;
+  width: max(200%, 300cqh);
+  height: auto;
+  aspect-ratio: 3;
+  translate: -25% 0;
+  background-position: center;
+  background-size: 100% auto;
+}
+.roomView .hall .p1 .portrait {
+  translate: -75% 0;
+}
+@media (min-width: 921px) {
+  .mast nav a[href="/setup"] {
+    display: none;
+  }
+}
+a,
+button {
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    box-shadow 0.22s,
+    transform 0.22s,
+    border-color 0.2s;
+}
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #d69828;
+  outline-offset: 3px;
+}
+:is(.gold, .greenBtn, .primary, .navroom):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 24px #082e2328;
+}
+.hero {
+  background: #031c17;
+  min-height: clamp(490px, 64svh, 920px);
+}
+.hero:before {
+  background:
+    linear-gradient(90deg, #011b15b3, transparent 72%),
+    linear-gradient(transparent 75%, #01171080);
+  z-index: 0;
+}
+.heroLens,
+.atmosphere {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.heroLens {
+  inset: -2%;
+  background: url("/mic.webp") 71% center/cover;
+  z-index: -1;
+  animation: drift 18s ease-in-out alternate infinite;
+  translate: var(--drift, 0) 0;
+  transition: translate 0.85s ease-out;
+}
+.atmosphere i {
+  position: absolute;
+  width: 2px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffedb9;
+  box-shadow: 0 0 6px 1px #ffdb80;
+  animation: glow 9s linear infinite;
+  opacity: 0;
+}
+.hero .wrap {
+  position: relative;
+}
+.heroCopy {
+  width: 62%;
+  padding: 68px 0 84px 1.1vw;
+}
+.broadcast {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+.broadcast svg {
+  width: 25px !important;
+  height: 25px !important;
+}
+.hero h1 {
+  font-size: clamp(5.2rem, 8.65vw, 12.6rem);
+  line-height: 1.03;
+  letter-spacing: -0.06em;
+  margin: 18px 0 0;
+  color: #fff9e6;
+}
+.hero p {
+  font-size: clamp(1.1rem, 1.37vw, 1.55rem);
+  line-height: 1.55;
+  max-width: 27em;
+  margin-top: 18px;
+}
+.heroCopy > *,
+.quickModes > a,
+.intro .wrap {
+  animation: rise 0.76s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+}
+.heroCopy h1,
+.quickModes > a:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.heroCopy p,
+.quickModes > a:nth-child(3) {
+  animation-delay: 0.16s;
+}
+.heroActions {
+  animation-delay: 0.24s;
+}
+.heroActions > a {
+  border-radius: 11px;
+  padding: 16px 23px;
+  font-weight: 600;
+  min-height: 52px;
+}
+.heroActions .glass {
+  background: #25423875;
+  backdrop-filter: blur(12px);
+}
+.heroActions .glass:hover {
+  background: #43635792;
+}
+.welcome {
+  padding-top: clamp(20px, 2.25vw, 52px);
+}
+.quickModes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.4vw;
+  margin-bottom: clamp(38px, 4vw, 84px);
+}
+.quickModes a {
+  background: #fffef9;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.25vw, 26px);
+  padding: clamp(16px, 1.75vw, 44px);
+  border: 1px solid #d6ddcf;
+  border-radius: 17px;
+  box-shadow: 0 6px 21px #123b2c05;
+}
+.quickModes a:hover,
+.topics a:hover {
+  box-shadow: 0 12px 30px #17392c12;
+  border-color: #7d9c84;
+  background: white;
+}
+.quickModes span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 15px;
+  width: clamp(45px, 4.15vw, 70px);
+  aspect-ratio: 1;
+  color: #115845;
+  background: #e2eee3;
+}
+.quickModes span svg {
+  width: 48% !important;
+  height: 48% !important;
+}
+.quickModes a:nth-child(2) span {
+  background: #f6edd6;
+  color: #8d5b14;
+}
+.quickModes h3 {
+  font-size: clamp(1rem, 1.35vw, 1.5rem);
+  margin: 0 0 5px;
+}
+.quickModes small {
+  color: #53665e;
+  font-size: clamp(0.8rem, 0.95vw, 1rem);
+  line-height: 1.42;
+  display: block;
+}
+.quickModes a > svg {
+  margin-left: auto;
+  flex: none;
+  transition: transform 0.3s;
+  width: 18px !important;
+  height: 18px !important;
+}
+.quickModes a:hover > svg {
+  transform: translateX(4px);
+}
+@keyframes drift {
+  to {
+    transform: scale(1.055);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes glow {
+  0% {
+    transform: translate(0, 5vh);
+  }
+  35% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(-38px, -17vh);
+    opacity: 0;
+  }
+}
+.intro {
+  padding: clamp(24px, 2.3vw, 54px) 0;
+}
+.intro h1 {
+  font-size: clamp(2.4rem, 4vw, 5rem);
+}
+.prepGrid > *,
+.community > *,
+.layout > * {
+  min-width: 0;
+}
+.prepGrid {
+  gap: clamp(15px, 2vw, 48px);
+  padding-top: 24px;
+}
+.fields > * + * {
+  margin-top: 14px;
+}
+.teamForm summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.teamForm small,
+.teamForm label {
+  display: block;
+  margin-top: 12px;
+}
+.setupAI p {
+  margin: 9px 0 12px;
+}
+.roomView {
+  --edge: clamp(13px, 1.9vw, 46px);
+}
+.roomView .title {
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.title .titleButtons {
+  gap: 9px;
+}
+.roomView h1 {
+  font-size: clamp(1.8rem, 2.6vw, 3rem);
+}
+.roomView .titleButtons > button {
+  height: 38px;
+  padding: 8px 12px;
+}
+.roomView .banner {
+  padding: 14px 200px 14px 22px;
+  background-size: cover;
+}
+.roomView .banner:before {
+  background: linear-gradient(95deg, #032e23bf 34%, #03291f80 72%, transparent);
+}
+.roomView .banner h2 {
+  font-size: clamp(1.25rem, 1.55vw, 1.95rem);
+  max-width: 100%;
+  margin: 5px 0;
+  line-height: 1.15;
+  text-wrap: pretty;
+  letter-spacing: -0.014em;
+}
+.roomView .source {
+  font-size: 0.77rem;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.roomView .bannerActions {
+  position: absolute;
+  bottom: 50%;
+  transform: translateY(50%);
+  right: 18px;
+  margin: 0;
+}
+.roomView .eyebrow {
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+}
+.roomView .layout {
+  margin: 16px 0 42px;
+  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(307px, 24.5vw, 440px);
+}
+.roomView .floor {
+  display: block;
+}
+.roomView aside {
+  padding: clamp(16px, 1.45vw, 27px);
+}
+.roomView aside .line {
+  min-height: 41px;
+  gap: 7px;
+}
+.roomView aside .line select {
+  max-width: 68%;
+  width: auto;
+  padding: 5px 25px 5px 9px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+.roomView aside .lobbyHint {
+  color: #53685e;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  margin: 12px 0;
+}
+.quickSwitch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.quickSwitch button {
+  flex: 1;
+  padding: 9px 5px;
+  font-size: 0.77rem;
+}
+.timerOption {
+  width: 100%;
+  margin-top: 9px;
+}
+.working {
+  display: block;
+  font: 500 1rem/1.35 system-ui;
+  color: #24604b;
+  margin-top: 10px;
+}
+.roomView .tools {
+  margin-top: 10px;
+  padding: 9px 15px;
+}
+.roomView .hall {
+  min-height: 470px;
+  height: max(54svh, calc(100svh - 350px));
+  border-radius: 15px;
+  box-shadow:
+    inset 0 0 44px #021a11,
+    0 6px 23px #092d2414;
+}
+.hall .bench {
+  top: 31%;
+  width: 28.5%;
+  bottom: 4%;
+  gap: 8px;
+}
+.hall .person {
+  height: 58%;
+  max-height: clamp(179px, 15vw, 345px);
+  flex-shrink: 1;
+  min-height: 0;
+}
+.hall .judgeSeat {
+  top: 22%;
+  background: #0a3229f5;
+  box-shadow: 0 6px 18px #02140ab3;
+}
+.floorClock strong {
+  font-size: clamp(2.8rem, 5.35vw, 7rem);
+}
+.hall.inSession .speaking {
+  box-shadow:
+    0 0 0 2px #f9d37c,
+    0 0 32px #ffdc7954;
+}
+.hall .foot strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.benchRoles {
+  flex: none;
+}
+.benchRoles > button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: flex-start;
+  color: white;
+  text-align: left;
+  min-width: 0;
+  padding: 6px 9px;
+  min-height: 33px;
+  background: #042a22ed;
+  border-radius: 7px;
+  border: 1px solid #e0e7c24a;
+  opacity: 1;
+}
+.benchRoles > button:disabled {
+  cursor: default;
+}
+.benchRoles > button:enabled:hover,
+.benchRoles > .atFloor {
+  background: #154d3c;
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.benchRoles small {
+  font-weight: 500;
+  font-size: clamp(0.75rem, 0.89vw, 1rem);
+}
+.benchRoles b {
+  font-size: 0.8rem;
+  max-width: 37%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  margin-left: auto;
+  color: #f4d890;
+}
+.seatDialog {
+  border: 0;
+  border-radius: 18px;
+  background: #fffef9;
+  color: var(--ink);
+  width: min(440px, 94%);
+  margin: auto;
+  padding: 25px;
+}
+.seatDialog::backdrop {
+  background: #031b16ac;
+  backdrop-filter: blur(5px);
+}
+.seatDialog h2 {
+  font-size: 1.8rem;
+}
+.seatDialog label {
+  display: block;
+  margin: 25px 0 20px;
+}
+.seatDialog button {
+  font-size: 0.86rem;
+}
+.seatDialog .row:last-child {
+  flex-wrap: wrap;
+}
+.roomView.theater .layout {
+  display: flex;
+  flex-direction: column;
+}
+.theater .floor {
+  display: contents;
+}
+.theater .layout > *,
+.theater .floor > * {
+  width: 100%;
+}
+.theater .floor > :not(.hall, .tools) {
+  order: 4;
+}
+.theater .hall {
+  height: 77svh;
+}
+.theater .tools {
+  margin: 0;
+}
+.theater aside.panel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.theater aside.panel > * {
+  width: auto;
+  margin: 0;
+  border: 0;
+}
+.theater aside.panel .role {
+  padding: 0;
+}
+.theater aside .role strong,
+.theater aside progress,
+.theater aside .lobbyHint {
+  display: none;
+}
+.theater aside.panel .role h2 {
+  margin: 0;
+}
+.theater aside.panel .primary {
+  order: -1;
+}
+@media (max-width: 1060px) {
+  .quickModes a {
+    padding: 16px 12px;
+    gap: 9px;
+  }
+  .quickModes a > svg {
+    display: none;
+  }
+  .benchRoles span {
+    display: none;
+  }
+  .benchRoles > button {
+    gap: 3px;
+    padding: 4px;
+  }
+}
+@media (max-width: 920px) {
+  .mast .wrap {
+    height: 64px;
+  }
+  .hero h1 {
+    font-size: 9.3vw;
+  }
+  .heroCopy {
+    width: 70%;
+  }
+  .hero p {
+    max-width: 80%;
+  }
+  .heroActions > a {
+    padding: 13px 16px;
+  }
+  .roomView .layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .roomView .floor {
+    display: contents;
+  }
+  .roomView .floor > *,
+  .roomView aside {
+    width: 100%;
+  }
+  .roomView .floor > :not(.hall, .tools) {
+    order: 3;
+  }
+  .roomView .tools {
+    margin: 0;
+  }
+  .roomView .hall {
+    height: 54svh;
+  }
+  .floorClock strong {
+    font-size: 7vw;
+  }
+  .quickModes span {
+    width: 39px;
+  }
+}
+@media (max-width: 740px) {
+  .hero {
+    min-height: clamp(490px, 73svh, 700px);
+    align-items: flex-end;
+  }
+  .heroLens {
+    background-position: 85% center;
+  }
+  .hero:before {
+    background: linear-gradient(
+      0deg,
+      #021e19 0%,
+      #03251ef0 25%,
+      #021c1799 52%,
+      transparent 88%
+    );
+  }
+  .heroCopy {
+    width: 100%;
+    padding: 150px 0 40px;
+  }
+  .broadcast {
+    font-size: 0.64rem;
+  }
+  .hero h1 {
+    font-size: clamp(2.85rem, 13.8vw, 5.6rem);
+    margin: 10px 0 0;
+  }
+  .hero p {
+    max-width: 24em;
+    font-size: 1rem;
+    margin-top: 12px;
+  }
+  .heroActions {
+    flex-wrap: wrap;
+  }
+  .heroActions > a {
+    font-size: 0.84rem;
+    padding: 13px 11px;
+    min-height: 43px;
+  }
+  .quickModes {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+  .quickModes a {
+    padding: 14px;
+    gap: 13px;
+  }
+  .quickModes a > svg {
+    display: block;
+  }
+  .quickModes h3 {
+    margin: 0 0 2px;
+  }
+  .roomView .banner {
+    padding: 13px 14px;
+  }
+  .roomView .bannerActions {
+    position: static;
+    transform: none;
+    margin-top: 10px;
+  }
+  .roomView .banner h2 {
+    font-size: 1.17rem;
+  }
+  .roomView .bannerActions .glass {
+    padding: 5px 13px;
+  }
+  .roomView .titleButtons button {
+    font-size: 0.77rem;
+    padding: 7px 9px;
+  }
+  .roomView .titleButtons button:first-child {
+    display: none;
+  }
+  .roomView .title {
+    gap: 6px;
+  }
+  .roomView h1 {
+    font-size: 1.52rem;
+  }
+  .roomView .hall {
+    min-height: 460px;
+    height: 56svh;
+  }
+  .hall .bench {
+    width: 32%;
+    top: 34%;
+    bottom: 3%;
+  }
+  .hall .person {
+    height: 43%;
+  }
+  .benchRoles > button {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 33px;
+    padding: 4px 5px;
+  }
+  .benchRoles b {
+    font-size: 0.63rem;
+    margin-left: 0;
+    max-width: 100%;
+  }
+  .benchRoles small {
+    font-size: clamp(0.64rem, 2.6vw, 0.76rem);
+  }
+  .benchRoles b:empty {
+    display: none;
+  }
+  .floorClock strong {
+    font-size: 7.45vw;
+  }
+  .hall .badge {
+    top: 3px;
+    left: 3px;
+    font-size: 0.61rem;
+    padding: 3px;
+  }
+  .hall .badge svg {
+    display: none;
+  }
+  .hall .foot {
+    left: 5px;
+    right: 5px;
+  }
+  .hall .foot svg {
+    max-width: 19px;
+  }
+  .roomView .tools {
+    padding: 8px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .media {
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .heroLens {
+    translate: none;
+  }
+}

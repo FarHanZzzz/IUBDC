@@ -1,0 +1,238 @@
+dialog:has(.analysis) {
+  width: min(960px, 96vw);
+  max-height: 92dvh;
+}
+.analysis {
+  --accent: #10674d;
+}
+.reviewHero {
+  padding: 23px 26px;
+  border-radius: 15px;
+  color: #fff;
+  background:
+    linear-gradient(90deg, #073b30 35%, #073b3050),
+    url(/chamber.webp) center 27% / cover;
+}
+.reviewHero h2 {
+  font-size: 1.68rem;
+  line-height: 1.18;
+  max-width: 80%;
+  margin: 9px 0 17px;
+}
+.reviewHero small,
+.reviewHero .row {
+  color: #e1f5e7;
+  font-size: 0.87rem;
+}
+.balance {
+  padding: 18px 0;
+}
+.balance strong {
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+.balance strong + strong {
+  color: #a04a25;
+}
+.balance > div:nth-child(2),
+.usage {
+  display: block;
+  background: #f3aa76;
+  border-radius: 12px;
+  overflow: hidden;
+  height: 9px;
+  margin: 8px 0;
+}
+.balance i,
+.usage i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.ballot {
+  padding: 16px;
+  background: #f6f8f5;
+  border-radius: 11px;
+  margin-bottom: 18px;
+}
+.analysis summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.analysis p {
+  margin-top: 7px;
+  font-size: 0.94rem;
+}
+.reviewBody {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  gap: 22px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.turns button {
+  text-align: left;
+  justify-content: flex-start;
+  align-items: flex-start;
+  line-height: 1.35;
+  width: 100%;
+  margin-top: 10px;
+  padding: 13px;
+}
+.turns button > div {
+  flex: 1;
+}
+.turns button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #eef7f1;
+}
+.turns .bench1 {
+  --accent: #a04822;
+}
+.turns .bench1[aria-pressed="true"] {
+  background: #fff4ed;
+}
+.turns svg {
+  color: var(--accent);
+}
+.analysis small {
+  display: block;
+  font-size: 0.827rem;
+  line-height: 1.4;
+  margin-top: 5px;
+}
+.usage {
+  height: 5px;
+  background: #dce4dd;
+  margin-bottom: 0;
+}
+.exchange,
+.take {
+  min-width: 0;
+}
+.exchange label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.exchange select {
+  appearance: auto;
+  padding: 10px 12px;
+  margin: 6px 0 12px;
+}
+.take,
+.assignment,
+.coach {
+  padding: 17px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.take > * + *,
+.coach > * + *,
+.retry > * {
+  margin-top: 12px;
+}
+.take audio,
+.retry audio {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+}
+.take summary {
+  font-size: 0.88rem;
+  color: var(--green);
+}
+.stamp {
+  font-size: 0.82rem;
+  padding: 6px 9px;
+  color: #78411c;
+  background: #fff1d8;
+  border: none;
+}
+.criterion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.criterion p {
+  font-size: 0.88rem;
+  margin-top: 3px;
+}
+.criterion button {
+  padding: 8px 9px;
+  gap: 4px;
+  font-size: 0.81rem;
+}
+.criterion .yes[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+.criterion .no[aria-pressed="true"] {
+  background: #a14622;
+  color: white;
+}
+.assignment {
+  background: #e8f4eb;
+  border: 0;
+  margin: 18px 0 0;
+}
+.assignment h3 {
+  color: var(--green);
+}
+.coach {
+  margin-top: 16px;
+}
+.coach blockquote {
+  margin: 8px 0;
+  padding-left: 13px;
+  border-left: 3px solid #8cbfa8;
+  font:
+    1.08rem/1.4 Georgia,
+    serif;
+}
+@media (max-width: 760px) {
+  .reviewBody {
+    display: block;
+  }
+  .turns {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+  }
+  .turns h3 {
+    display: none;
+  }
+  .turns button {
+    min-width: 192px;
+    margin: 0;
+    padding: 10px;
+  }
+  .criterion {
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+  .balance strong {
+    font-size: 0.77rem;
+  }
+  .reviewHero h2 {
+    font-size: 1.34rem;
+    max-width: 100%;
+  }
+  .reviewHero {
+    padding: 14px;
+  }
+  .reviewHero .row {
+    font-size: 0.76rem;
+    gap: 5px;
+  }
+  .take {
+    padding: 12px;
+  }
+}

@@ -1,0 +1,9 @@
+av==16.1.0
+fastapi==0.168.1
+faster-whisper==1.2.1
+httpx==0.29.0
+kokoro-onnx==0.6.1
+python-multipart==0.0.34
+soundfile==0.14.0
+starlette==1.10.0
+uvicorn==0.57.0
