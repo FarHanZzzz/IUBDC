@@ -26,11 +26,74 @@ const pool = new Pool({
   connectionTimeoutMillis: 8000,
   idleTimeoutMillis: 10000,
 });
+const SCHEMA_SQL = `
+CREATE SCHEMA IF NOT EXISTS iubdc;
+CREATE TABLE IF NOT EXISTS iubdc.members(
+ uid text PRIMARY KEY, handle text UNIQUE NOT NULL, password_hash text NOT NULL, display text NOT NULL,
+ club text NOT NULL DEFAULT '', bio text NOT NULL DEFAULT '', preferred smallint NOT NULL DEFAULT 1,
+ role text NOT NULL DEFAULT 'member' CHECK(role IN ('member','super','admin')),
+ avatar bytea, avatar_mime text, avatar_v integer NOT NULL DEFAULT 0,
+ created timestamptz DEFAULT now(), last_login timestamptz, logins integer DEFAULT 0,
+ CHECK((role='super')=(handle='iubdc'))
+);
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar bytea;
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar_mime text;
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar_v integer NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS iubdc.tokens(
+ digest text PRIMARY KEY, uid text REFERENCES iubdc.members ON DELETE CASCADE, expires timestamptz NOT NULL, seen timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS token_members ON iubdc.tokens(uid);
+CREATE TABLE IF NOT EXISTS iubdc.limits(bucket text PRIMARY KEY, hits int NOT NULL, expires timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS iubdc.signals(id text PRIMARY KEY,expires bigint NOT NULL,offer text NOT NULL,answer text,owner text REFERENCES iubdc.members ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS signals_owner ON iubdc.signals(owner);
+CREATE TABLE IF NOT EXISTS iubdc.events(id text PRIMARY KEY,title text NOT NULL,starts bigint NOT NULL,format int NOT NULL,details text NOT NULL,owner text NOT NULL,stage text NOT NULL DEFAULT 'Registration',motion text);
+CREATE TABLE IF NOT EXISTS iubdc.entries(event text REFERENCES iubdc.events ON DELETE CASCADE,uid text NOT NULL,team text NOT NULL,PRIMARY KEY(event,uid),UNIQUE(event,team));
+CREATE TABLE IF NOT EXISTS iubdc.fixtures(id text PRIMARY KEY,event text REFERENCES iubdc.events ON DELETE CASCADE,gov text NOT NULL,opp text NOT NULL,winner text,invite text,expires bigint);
+CREATE INDEX IF NOT EXISTS fixtures_event ON iubdc.fixtures(event);
+CREATE TABLE IF NOT EXISTS iubdc.rounds(
+ id uuid PRIMARY KEY, owner text REFERENCES iubdc.members ON DELETE SET NULL, created timestamptz DEFAULT now(), updated timestamptz DEFAULT now(),
+ motion text NOT NULL, format int NOT NULL CHECK(format BETWEEN 0 AND 2), judge text NOT NULL, speakers jsonb NOT NULL, log jsonb DEFAULT '[]', state text DEFAULT 'Live', ballot jsonb, verdict text DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS by_date ON iubdc.rounds(created DESC);
+CREATE INDEX IF NOT EXISTS rounds_owner ON iubdc.rounds(owner);
+CREATE TABLE IF NOT EXISTS iubdc.media(
+ round_id uuid REFERENCES iubdc.rounds ON DELETE CASCADE, turn int, kind text CHECK(kind IN ('audio','image')), mime text NOT NULL, content bytea NOT NULL, PRIMARY KEY(round_id,turn,kind)
+);
+`;
+let schemaReady = false;
+async function ensureSchema(db: DB) {
+  if (schemaReady) return;
+  const checkRow = (
+    await db.query(
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='avatar_v') AS av",
+    )
+  ).rows[0];
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.av) {
+    await db.query("SELECT pg_advisory_xact_lock(8842101)");
+    await db.query(SCHEMA_SQL);
+  }
+  const secret = process.env.IUBDC_INITIAL_PASSWORD;
+  if (secret && secret.length >= 14) {
+    const exists = (
+      await db.query("SELECT 1 FROM iubdc.members WHERE handle='iubdc'")
+    ).rowCount;
+    if (!exists) {
+      const salt = randomBytes(16).toString("hex");
+      const hashHex = (await derive(secret, salt)).toString("hex");
+      await db.query(
+        "INSERT INTO iubdc.members(uid,handle,display,role,password_hash) VALUES($1,'iubdc','IUBDC','super',$2) ON CONFLICT(handle) DO NOTHING",
+        [crypto.randomUUID(), salt + ":" + hashHex],
+      );
+    }
+  }
+  schemaReady = true;
+}
 export async function transaction<T>(fn: (db: DB) => Promise<T>) {
   requireThat(dbUrl, "Club storage is not configured.", 503);
   const db = await pool.connect();
   try {
     await db.query("BEGIN");
+    await ensureSchema(db);
     await db.query("SET LOCAL search_path TO iubdc,pg_catalog");
     const result = await fn(db);
     await db.query("COMMIT");
