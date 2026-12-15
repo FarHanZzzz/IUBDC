@@ -477,7 +477,9 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
   const [resetUid, setResetUid] = useState("");
   const [notifyStatus, setNotifyStatus] = useState<{
     text: string;
+    gmailUrl?: string;
     mailto?: string;
+    from?: string;
     recipients?: string[];
   }>();
   return (
@@ -508,12 +510,16 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
               if (res.sent) {
                 form.reset();
                 setNotifyStatus({
-                  text: `Notification sent to ${res.sent} member(s).`,
+                  text: `Sent directly from ${res.from} to ${res.sent} member(s)${res.bcc?.length ? " in BCC" : ""}.`,
+                  from: res.from,
+                  recipients: res.bcc?.length ? res.bcc : [res.to],
                 });
-              } else if (res.mailto) {
+              } else if (res.gmailUrl || res.mailto) {
                 setNotifyStatus({
-                  text: `Ready for ${res.recipients.length} recipient(s). Click below to send from your Gmail app, or set GMAIL_USER and GMAIL_APP_PASSWORD on Vercel for automatic sending.`,
+                  text: `Prepared from ${res.from} with ${res.recipients.length} recipient(s)${res.bcc?.length ? " in BCC" : ""}. Click below to open Gmail compose pre-filled, or add GMAIL_APP_PASSWORD on Vercel for automatic server sending.`,
+                  gmailUrl: res.gmailUrl,
                   mailto: res.mailto,
+                  from: res.from,
                   recipients: res.recipients,
                 });
               }
@@ -523,9 +529,19 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
           }}
         >
           <label>
-            Send to
+            Send to (BCC when broadcasting to all)
             <select name="uid" defaultValue="">
-              <option value="">All members with Gmail</option>
+              <option value="">
+                All registered members with Gmail (
+                {
+                  members.filter(
+                    (p) =>
+                      p.email &&
+                      p.email.toLowerCase() !== "iubdcofficial@gmail.com",
+                  ).length
+                }
+                )
+              </option>
               {members
                 .filter((p) => p.email)
                 .map((p) => (
@@ -544,15 +560,29 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
             <textarea name="message" maxLength={2000} required />
           </label>
           {notifyStatus && (
-            <div role="status">
+            <div role="status" className="fields">
               <p>{notifyStatus.text}</p>
-              {notifyStatus.mailto && (
-                <p>
-                  <a href={notifyStatus.mailto}>Open in Gmail / Mail app</a>
-                </p>
+              {(notifyStatus.gmailUrl || notifyStatus.mailto) && (
+                <div className="row">
+                  {notifyStatus.gmailUrl && (
+                    <a
+                      className="greenBtn"
+                      href={notifyStatus.gmailUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Open Gmail ({notifyStatus.from || "iubdcofficial@gmail.com"})
+                    </a>
+                  )}
+                  {notifyStatus.mailto && (
+                    <a href={notifyStatus.mailto}>Open default Mail app</a>
+                  )}
+                </div>
               )}
               {notifyStatus.recipients && (
-                <small>{notifyStatus.recipients.join(", ")}</small>
+                <small>
+                  BCC / Recipients: {notifyStatus.recipients.join(", ")}
+                </small>
               )}
             </div>
           )}

@@ -1,5 +1,5 @@
 import { type DB, user, reply, requireThat as check, validateGmail } from "./db";
-import { mailConfigured, sendGmail } from "./mailer";
+import { OFFICIAL_GMAIL, mailConfigured, senderGmail, sendGmail } from "./mailer";
 const str = (v: unknown, n: number) =>
   typeof v === "string" ? v.trim().slice(0, n) : "";
 const uuid = (s: unknown) =>
@@ -130,27 +130,69 @@ export async function club(db: DB, req: Request, d: any) {
         const message = str(d.message, 2000);
         check(subject && message, "Enter a subject and message.");
         const targetUid = str(d.uid, 64) || null;
-        const targets = await rows(
-          "SELECT email FROM members WHERE email<>'' AND ($1::text IS NULL OR uid=$1) ORDER BY created ASC",
-          targetUid,
-        );
+        const targets = targetUid
+          ? await rows(
+              "SELECT email FROM members WHERE email<>'' AND uid=$1 ORDER BY created ASC",
+              targetUid,
+            )
+          : await rows(
+              "SELECT email FROM members WHERE email<>'' AND lower(email)<>lower($1) ORDER BY created ASC",
+              OFFICIAL_GMAIL,
+            );
         const recipients = targets.map((r: any) => String(r.email));
         check(
           recipients.length > 0,
-          "No selected members have a Gmail address saved.",
+          targetUid
+            ? "That member does not have a Gmail address saved yet."
+            : "No registered members have a Gmail address saved yet (only club account " +
+                OFFICIAL_GMAIL +
+                " exists). Debaters get added automatically as soon as they register or save Gmail in Edit profile.",
         );
+        const toAddr = targetUid ? recipients[0] : senderGmail;
+        const bccList = targetUid ? [] : recipients;
         if (mailConfigured) {
-          await sendGmail({ bcc: recipients, subject, text: message });
-          return reply({ ok: true, sent: recipients.length });
+          await sendGmail({
+            to: toAddr,
+            bcc: bccList,
+            subject,
+            text: message,
+          });
+          return reply({
+            ok: true,
+            sent: recipients.length,
+            from: senderGmail,
+            to: toAddr,
+            bcc: bccList,
+          });
         }
+        const gmailParams = new URLSearchParams({
+          view: "cm",
+          fs: "1",
+          authuser: senderGmail,
+          to: toAddr,
+          su: subject,
+          body: message,
+        });
+        if (bccList.length) gmailParams.set("bcc", bccList.join(","));
+        const gmailUrl = "https://mail.google.com/mail/?" + gmailParams.toString();
         const mailto =
-          "mailto:?bcc=" +
-          encodeURIComponent(recipients.join(",")) +
-          "&subject=" +
+          "mailto:" +
+          encodeURIComponent(toAddr) +
+          "?" +
+          (bccList.length ? "bcc=" + encodeURIComponent(bccList.join(",")) + "&" : "") +
+          "subject=" +
           encodeURIComponent(subject) +
           "&body=" +
           encodeURIComponent(message);
-        return reply({ ok: true, recipients, mailto });
+        return reply({
+          ok: true,
+          from: senderGmail,
+          to: toAddr,
+          bcc: bccList,
+          recipients,
+          gmailUrl,
+          mailto,
+        });
       }
       case "removeAvatar":
         await query(

@@ -1,8 +1,8 @@
 import nodemailer from "nodemailer";
 
-export const mailConfigured = !!(
-  process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD
-);
+export const OFFICIAL_GMAIL = "iubdcofficial@gmail.com";
+export const senderGmail = process.env.GMAIL_USER || OFFICIAL_GMAIL;
+export const mailConfigured = !!(senderGmail && process.env.GMAIL_APP_PASSWORD);
 
 export async function sendGmail({
   to,
@@ -20,13 +20,13 @@ export async function sendGmail({
   const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
-      user: process.env.GMAIL_USER,
+      user: senderGmail,
       pass: process.env.GMAIL_APP_PASSWORD,
     },
   });
   await transporter.sendMail({
-    from: `"IUBDC Debate Studio" <${process.env.GMAIL_USER}>`,
-    ...(to ? { to } : {}),
+    from: `"IUBDC Debate Studio" <${senderGmail}>`,
+    to: to || senderGmail,
     ...(bcc?.length ? { bcc } : {}),
     subject,
     text,

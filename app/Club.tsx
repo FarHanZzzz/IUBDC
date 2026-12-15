@@ -925,6 +925,12 @@ export function ClubPages({
                 </div>
               </div>
               {me.bio && <p>{me.bio}</p>}
+              {!me.email && (
+                <p className="err" role="status">
+                  Add your @gmail.com address in Edit profile so IUBDC can send
+                  you club notifications and password resets.
+                </p>
+              )}
               <button onClick={() => editProfile(!edit)}>
                 {edit ? "Cancel" : "Edit profile"}
               </button>

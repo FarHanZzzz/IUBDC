@@ -6,7 +6,7 @@ import {
   timingSafeEqual,
   createHash,
 } from "node:crypto";
-import { mailConfigured, sendGmail } from "./mailer";
+import { OFFICIAL_GMAIL, mailConfigured, sendGmail } from "./mailer";
 export type DB = PoolClient;
 export class Problem extends Error {
   constructor(
@@ -146,11 +146,15 @@ async function ensureSchema(db: DB) {
       const salt = randomBytes(16).toString("hex");
       const hashHex = (await derive(secret, salt)).toString("hex");
       await db.query(
-        "INSERT INTO iubdc.members(uid,handle,display,role,password_hash) VALUES($1,'iubdc','IUBDC','super',$2) ON CONFLICT(handle) DO NOTHING",
-        [crypto.randomUUID(), salt + ":" + hashHex],
+        "INSERT INTO iubdc.members(uid,handle,display,email,role,password_hash) VALUES($1,'iubdc','IUBDC',$2,'super',$3) ON CONFLICT(handle) DO NOTHING",
+        [crypto.randomUUID(), OFFICIAL_GMAIL, salt + ":" + hashHex],
       );
     }
   }
+  await db.query(
+    "UPDATE iubdc.members SET email=$1 WHERE handle='iubdc' AND email='' AND NOT EXISTS(SELECT 1 FROM iubdc.members WHERE lower(email)=lower($1))",
+    [OFFICIAL_GMAIL],
+  );
   schemaReady = true;
 }
 export async function transaction<T>(fn: (db: DB) => Promise<T>) {
