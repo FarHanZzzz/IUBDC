@@ -36,9 +36,6 @@ import {
   Clock3,
   Phone,
   Globe,
-  Smartphone,
-  Download,
-  Share,
   Award,
   MapPin,
 } from "lucide-react";
@@ -243,27 +240,6 @@ export function Foot() {
   );
 }
 export function Home() {
-  const [installOpen, setInstallOpen] = useState(false);
-  const [canPrompt, setCanPrompt] = useState(false);
-  useEffect(() => {
-    const syncPrompt = () => setCanPrompt(!!window.__iubdcInstallPrompt);
-    syncPrompt();
-    window.addEventListener("iubdc:installable", syncPrompt);
-    return () => window.removeEventListener("iubdc:installable", syncPrompt);
-  }, []);
-
-  const triggerInstall = async () => {
-    const deferred = window.__iubdcInstallPrompt;
-    if (deferred) {
-      await deferred.prompt().catch(() => {});
-      await deferred.userChoice.catch(() => {});
-      window.__iubdcInstallPrompt = null;
-      setCanPrompt(false);
-      return;
-    }
-    setInstallOpen(true);
-  };
-
   return (
     <>
       <section
@@ -299,8 +275,8 @@ export function Home() {
             <h1>Take the floor.</h1>
             <p>
               Where voices shape the future. Founded in 1999 at Independent
-              University, Bangladesh — pick a motion, face a live bench, or
-              practise with Gemini AI.
+              University, Bangladesh — pick a motion, claim your bench, and
+              debate live with the club.
             </p>
             <div className="heroActions">
               <a className="gold" href="/setup">
@@ -342,9 +318,9 @@ export function Home() {
           {[
             [
               "/setup?mode=ai",
-              "Solo · Gemini AI",
-              "AI practice",
-              "Hear a rebuttal and get a spoken verdict.",
+              "Solo · Voice Drill",
+              "Solo practice",
+              "Practise your speeches, build cases, and sharpen rebuttals.",
               "/mode-ai.jpg",
             ],
             [
@@ -540,101 +516,16 @@ export function Home() {
             </article>
             <article className="pillarCard">
               <span className="pillarIcon">
-                <Mic />
+                <Trophy />
               </span>
-              <h3>Gemini AI &amp; Club Archive</h3>
+              <h3>Compete in Club Tournaments</h3>
               <p>
-                Train solo with spoken AI rebuttals and adjudications, save
-                recordings, and compete in club-wide tournaments.
+                Register your team, follow live draws and brackets, and track
+                results across IUBDC competitions.
               </p>
             </article>
           </div>
         </section>
-
-        <section className="appBanner" aria-label="Mobile app installation">
-          <div className="appBannerCopy">
-            <span className="appBadge">
-              <Smartphone size={15} />
-              iPhone &amp; Android App
-            </span>
-            <h2>Use IUBDC like a native app on iPhone &amp; Android</h2>
-            <p>
-              Install to your home screen for full-screen live debates, voice
-              practice, and instant access—no app store required.
-            </p>
-          </div>
-          <div className="appBannerActions">
-            <button type="button" className="gold" onClick={triggerInstall}>
-              <Download size={18} />
-              {canPrompt ? "Install App Now" : "Install App"}
-            </button>
-            <button
-              type="button"
-              className="glass"
-              onClick={() => setInstallOpen(true)}
-            >
-              <Share size={17} />
-              iPhone &amp; Android guide
-            </button>
-          </div>
-        </section>
-
-        {installOpen && (
-          <dialog
-            className="installDialog"
-            ref={(el) => {
-              if (el && !el.open) el.showModal();
-            }}
-            onCancel={() => setInstallOpen(false)}
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setInstallOpen(false);
-            }}
-          >
-            <div className="inner">
-              <div className="row spread">
-                <h2>Install IUBDC App</h2>
-                <button
-                  type="button"
-                  aria-label="Close"
-                  className="icon"
-                  onClick={() => setInstallOpen(false)}
-                >
-                  <X />
-                </button>
-              </div>
-              <p className="installLead">
-                IUBDC runs in full-screen standalone mode on both iPhone and
-                Android with live microphone, camera, and instant updates.
-              </p>
-              <div className="installSteps">
-                <div className="installCard">
-                  <h3>iPhone &amp; iPad (Safari)</h3>
-                  <ol>
-                    <li>Open <strong>iubdc.vercel.app</strong> in Safari.</li>
-                    <li>Tap the <strong>Share</strong> icon (square with arrow).</li>
-                    <li>Scroll and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
-                  </ol>
-                </div>
-                <div className="installCard">
-                  <h3>Android (Chrome &amp; APK)</h3>
-                  <ol>
-                    <li>Open <strong>iubdc.vercel.app</strong> in Chrome and tap <strong>Install app</strong> (or menu <strong>⋮</strong> → <strong>Install app</strong>).</li>
-                    <li>Need a standalone <code>.apk</code>? Paste <code>https://iubdc.vercel.app</code> into <strong>PWABuilder.com</strong> to package the signed Android APK directly.</li>
-                  </ol>
-                </div>
-              </div>
-              <div className="row">
-                <button
-                  type="button"
-                  className="greenBtn"
-                  onClick={() => setInstallOpen(false)}
-                >
-                  Got it
-                </button>
-              </div>
-            </div>
-          </dialog>
-        )}
       </main>
     </>
   );
