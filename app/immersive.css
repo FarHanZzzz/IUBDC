@@ -193,18 +193,16 @@ summary:focus-visible {
   place-items: center;
   flex: none;
   border-radius: 15px;
-  width: clamp(45px, 4.15vw, 70px);
+  width: clamp(54px, 4.8vw, 80px);
   aspect-ratio: 1;
-  color: #115845;
-  background: #e2eee3;
+  background: transparent;
 }
-.quickModes span svg {
-  width: 48% !important;
-  height: 48% !important;
-}
-.quickModes a:nth-child(2) span {
-  background: #f6edd6;
-  color: #8d5b14;
+.quickModes span img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  display: block;
 }
 .quickModes h3 {
   font-size: clamp(1rem, 1.35vw, 1.5rem);
@@ -591,7 +589,7 @@ summary:focus-visible {
     font-size: 7vw;
   }
   .quickModes span {
-    width: 39px;
+    width: 48px;
   }
 }
 @media (max-width: 740px) {

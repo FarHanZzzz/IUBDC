@@ -188,23 +188,25 @@ export function Home() {
               "/setup?mode=ai",
               "AI practice",
               "Hear a rebuttal and get a spoken verdict.",
-              <AudioLines key="ai" />,
+              "/mode-ai.jpg",
             ],
             [
               "/setup?mode=live",
               "Live debate",
               "Choose a role and invite the other bench.",
-              <Users key="live" />,
+              "/mode-live.jpg",
             ],
             [
               "/tournaments",
               "Tournaments",
               "Register your team or view the draw.",
-              <Trophy key="t" />,
+              "/mode-tournaments.jpg",
             ],
-          ].map(([url, title, blurb, icon]) => (
-            <a key={String(url)} href={String(url)}>
-              <span>{icon}</span>
+          ].map(([url, title, blurb, img]) => (
+            <a key={url} href={url}>
+              <span>
+                <img src={img} alt="" width={80} height={80} />
+              </span>
               <div>
                 <h3>{title}</h3>
                 <small>{blurb}</small>
