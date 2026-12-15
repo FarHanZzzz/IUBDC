@@ -128,7 +128,18 @@ export class Studio {
       (t.side !== this.c.side || (this.c.autoTeam && !this.ownerOf(index)))
     );
   }
-  assign(index: number, name: string) {
+  slotOwner(index: number) {
+    return this.roster[String(index)];
+  }
+  canClaimSlot(index: number) {
+    const t = this.rounds[index];
+    if (!t || this.phase !== "Lobby" || this.mine < 0) return false;
+    if (!this.solo && t.side !== this.mine) return false;
+    const occ = this.roster[String(index)];
+    if (occ && this.myUid && occ.uid !== this.myUid) return false;
+    return true;
+  }
+  async assign(index: number, name: string) {
     const t = this.rounds[index];
     if (
       !t ||
@@ -137,14 +148,45 @@ export class Studio {
       (!this.solo && t.side !== this.mine)
     )
       return;
-    if (!this.host) {
-      this.guestLink?.send({ seat: index, label: name });
+    const occ = this.roster[String(index)];
+    if (occ && this.myUid && occ.uid !== this.myUid) {
+      this.tell("That speaker spot is already taken by another debater.");
       return;
     }
-    this.c = {
-      ...this.c,
-      names: { ...this.c.names, [index]: name.trim().slice(0, 32) },
-    };
+    const clean = name.trim().slice(0, 32);
+    const activeRoomId = this.roomId || this.watchId;
+    if (activeRoomId) {
+      try {
+        const res = await api("roomSlot", {
+          id: activeRoomId,
+          slot: index,
+          name: clean,
+        });
+        if (res.roster) this.roster = res.roster;
+        if (res.names) this.c = { ...this.c, names: res.names };
+      } catch (e) {
+        this.tell(error(e));
+        return;
+      }
+    } else if (!this.host) {
+      this.guestLink?.send({ seat: index, label: clean, uid: this.myUid });
+      return;
+    } else {
+      const nextRoster = { ...this.roster };
+      const nextNames = { ...this.c.names };
+      if (!clean) {
+        delete nextRoster[String(index)];
+        delete nextNames[index];
+      } else {
+        if (this.myUid) nextRoster[String(index)] = { uid: this.myUid, name: clean };
+        nextNames[index] = clean;
+      }
+      this.roster = nextRoster;
+      this.c = { ...this.c, names: nextNames };
+    }
+    if (!this.host && this.guestLink) {
+      this.guestLink.send({ seat: index, label: clean, uid: this.myUid });
+    }
     this.sync();
   }
   changeJudge(judge: string) {
@@ -203,10 +245,14 @@ export class Studio {
   history: Round[] = [];
   saved: number[] = [];
   name = "You";
+  myUid = "";
   notice = "";
   cloud = false;
   ice: RTCIceServer[] = [];
-  seat: Seat | "host" | "audience" = "host";
+  seat: Seat | "host" | "audience" | "member" = "host";
+  enrolledSide = -1;
+  enrolledSlot = -1;
+  roster: Record<string, { uid: string; name: string }> = {};
   local?: MediaStream;
   links: Partial<Record<Seat, Link>> = {};
   urls: Partial<Record<Seat, string>> = {};
@@ -240,6 +286,9 @@ export class Studio {
   get audience() {
     return this.seat === "audience";
   }
+  get memberSeat() {
+    return this.seat === "member";
+  }
   get rounds() {
     return order(this.c.f, this.c.seconds);
   }
@@ -249,9 +298,11 @@ export class Studio {
   get mine() {
     return this.host
       ? this.c.side
-      : this.seat === "judge" || this.seat === "audience"
-        ? -1
-        : 1 - this.c.side;
+      : this.seat === "member"
+        ? this.enrolledSide
+        : this.seat === "judge" || this.seat === "audience"
+          ? -1
+          : 1 - this.c.side;
   }
   get active() {
     return this.phase === "Speaking";
@@ -297,7 +348,9 @@ export class Studio {
     );
   }
   get guestLink() {
-    return this.seat === "host" || this.seat === "audience"
+    return this.seat === "host" ||
+      this.seat === "audience" ||
+      this.seat === "member"
       ? undefined
       : this.links[this.seat];
   }
@@ -309,10 +362,25 @@ export class Studio {
     this.history = JSON.parse(localStorage.getItem("rounds") || "[]");
     this.saved = JSON.parse(localStorage.getItem("saved") || "[]");
     this.name = localStorage.getItem("alias") || "You";
-    const watch = new URLSearchParams(location.search).get("watch") || "";
-    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(watch)) {
+    const qs = new URLSearchParams(location.search);
+    const watch = qs.get("watch") || "";
+    const member = qs.get("member") || "";
+    const slotParam = qs.get("slot");
+    const sideParam = qs.get("side");
+    if (slotParam !== null && /^\d+$/.test(slotParam))
+      this.enrolledSlot = Number(slotParam);
+    if (sideParam !== null && /^[01]$/.test(sideParam))
+      this.enrolledSide = Number(sideParam);
+    const isUuid = (v: string) =>
+      /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+    if (isUuid(watch)) {
       this.seat = "audience";
       this.watchId = watch;
+      this.joined = true;
+    } else if (isUuid(member)) {
+      this.seat = "member";
+      this.watchId = member;
+      this.roomId = member;
       this.joined = true;
     } else {
       const match = location.hash.match(/^#(opponent|judge)-([a-f0-9]{48})$/);
@@ -331,7 +399,8 @@ export class Studio {
     }
     if (["/setup", "/room", "/history"].includes(location.pathname))
       await this.connect(false);
-    if (this.audience && !this.disposed) void this.startWatch();
+    if ((this.audience || this.memberSeat) && !this.disposed)
+      void this.startWatch();
     this.draw();
   }
   tell(message: string) {
@@ -380,6 +449,7 @@ export class Studio {
       peer,
       judgeOnline,
       opponentOnline,
+      roster,
     } = this;
     return {
       phase,
@@ -399,6 +469,7 @@ export class Studio {
       peer,
       judgeOnline,
       opponentOnline,
+      roster,
       now: Date.now(),
     };
   }
@@ -423,8 +494,10 @@ export class Studio {
       "peer",
       "judgeOnline",
       "opponentOnline",
+      "roster",
     ] as const)
       (this as any)[key] = s[key];
+    if (!this.roster) this.roster = {};
     this.end = (s.end || 0) + offset;
     this.until = (s.until || 0) + offset;
     if (this.phase === "Complete" && this.local?.getTracks().length)
@@ -453,11 +526,11 @@ export class Studio {
     }
     if (
       this.phase === "Lobby" &&
-      this.c.judge === "Human judge" &&
+      this.c.judge !== "AI judge" &&
       !this.urls.judge &&
       !this.judgeOnline
     ) {
-      await this.invite("judge").catch(() => {});
+      await this.invite("judge", true).catch(() => {});
     }
     await this.pushRoom(true);
     clearInterval(this.roomHeartbeat);
@@ -511,9 +584,24 @@ export class Studio {
         judge_invite: !this.judgeOnline ? judgeHash : null,
         stage,
         round_id: this.id || null,
+        roster: this.roster,
         live_state: this.snapshotState(),
       });
       this.roomPublished = true;
+      if (res.roster && typeof res.roster === "object") {
+        const prev = JSON.stringify(this.roster);
+        this.roster = res.roster;
+        const mergedNames: Record<string, string> = { ...this.c.names };
+        for (const [k, v] of Object.entries(this.roster)) {
+          if (v?.name) mergedNames[k] = v.name;
+        }
+        this.c = { ...this.c, names: mergedNames };
+        if (JSON.stringify(this.roster) !== prev) {
+          const state = this.snapshotState();
+          Object.values(this.links).forEach((link) => link.send({ state }));
+          this.draw();
+        }
+      }
       for (const sp of res.spectators || []) {
         if (this.spectatorLinks.has(sp.id)) continue;
         const link = new Link("judge", true, this.ice, (kind) => {
@@ -549,7 +637,20 @@ export class Studio {
         );
         if (res.ok) {
           const data = await res.json();
-          if (data?.room?.live_state?.c) this.applyState(data.room.live_state);
+          if (data?.room?.id) this.roomId = data.room.id;
+          if (data?.room?.roster) this.roster = data.room.roster;
+          if (data?.room?.live_state?.c) {
+            this.applyState(data.room.live_state);
+            if (data?.room?.roster) {
+              this.roster = data.room.roster;
+              const mergedNames: Record<string, string> = { ...this.c.names };
+              for (const [k, v] of Object.entries(this.roster)) {
+                if (v?.name) mergedNames[k] = v.name;
+              }
+              this.c = { ...this.c, names: mergedNames };
+              this.draw();
+            }
+          }
         } else if (res.status === 404) {
           this.tell("This debate room has closed.");
           clearInterval(this.watchTimer);
@@ -572,7 +673,7 @@ export class Studio {
         clearTimeout(this.roomSyncTimer);
         this.roomSyncTimer = window.setTimeout(() => void this.pushRoom(true), 250);
       }
-    } else if (!this.audience) {
+    } else if (!this.audience && !this.memberSeat) {
       this.guestLink?.send({ user: this.user });
     }
     this.draw();
@@ -673,25 +774,29 @@ export class Studio {
     this.links[seat] = link;
     return link;
   }
-  async invite(seat: Seat) {
+  async invite(seat: Seat, keepMode = false) {
     if (!this.host) return;
     if (
+      !keepMode &&
       this.phase !== "Lobby" &&
       (seat === "opponent"
         ? this.c.opponent !== "Live opponent"
         : this.c.judge !== "Human judge")
     )
       throw Error("Invite other participants before starting the debate.");
-    this.update(
-      seat === "opponent"
-        ? { opponent: "Live opponent" }
-        : { judge: "Human judge" },
-    );
+    if (!keepMode) {
+      this.update(
+        seat === "opponent"
+          ? { opponent: "Live opponent" }
+          : { judge: "Human judge" },
+      );
+    }
     this.urls[seat] = await this.create(seat).invite();
     this.draw();
   }
   async join() {
-    if (this.seat === "host" || this.seat === "audience") return;
+    if (this.seat === "host" || this.seat === "audience" || this.seat === "member")
+      return;
     unlockVoice();
     if (this.seat === "opponent") await this.media("mic", false);
     await this.create(this.seat).join(this.invitation);
@@ -709,16 +814,26 @@ export class Studio {
         this.phase === "Lobby" &&
         this.rounds[msg.seat]?.side === 1 - this.mine
       ) {
-        this.c = {
-          ...this.c,
-          names: {
-            ...this.c.names,
-            [msg.seat]: String(msg.label || "")
-              .trim()
-              .slice(0, 32),
-          },
-        };
-        this.sync();
+        const key = String(msg.seat);
+        const existing = this.roster[key];
+        const senderUid = typeof msg.uid === "string" ? msg.uid : "";
+        if (!existing || !senderUid || existing.uid === senderUid) {
+          const label = String(msg.label || "")
+            .trim()
+            .slice(0, 32);
+          const nextRoster = { ...this.roster };
+          const nextNames = { ...this.c.names };
+          if (!label) {
+            delete nextRoster[key];
+            delete nextNames[msg.seat];
+          } else {
+            if (senderUid) nextRoster[key] = { uid: senderUid, name: label };
+            nextNames[msg.seat] = label;
+          }
+          this.roster = nextRoster;
+          this.c = { ...this.c, names: nextNames };
+          this.sync();
+        }
       }
       if (msg.user) {
         this.peer = {

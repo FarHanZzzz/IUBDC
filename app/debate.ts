@@ -105,6 +105,15 @@ export const orders = [
   [...open, ...whips, "Opposition reply", "Government reply"],
   [...open, "Member of Government", "Member of Opposition", ...whips],
 ];
+export function speakerSlots(f: number) {
+  return (orders[f] || orders[1])
+    .map((role, index) => ({
+      index,
+      role,
+      side: (index % 2) as 0 | 1,
+    }))
+    .filter((s) => !(f === 1 && s.role.includes("reply")));
+}
 export function order(f: number, seconds: number) {
   return orders[f].map((role, i) => {
     const reply = f === 1 && i >= 6;

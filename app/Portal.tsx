@@ -237,12 +237,14 @@ export default function Portal({ view }: { view: string }) {
       location.replace("/room" + location.hash);
       return;
     }
+    const qs = new URLSearchParams(location.search);
+    const hasWatch = !!(qs.get("watch") || qs.get("member"));
     const room = JSON.parse(sessionStorage.getItem("room") || "null");
-    if (view === "room" && !location.hash && !room) {
+    if (view === "room" && !location.hash && !hasWatch && !room) {
       location.replace("/setup");
       return;
     }
-    if (view === "room" && room && !location.hash) {
+    if (view === "room" && room && !location.hash && !hasWatch) {
       const { name, prep, ...settings } = room;
       s.c = { ...s.c, ...settings };
       setPrep(!!prep);
@@ -275,6 +277,7 @@ export default function Portal({ view }: { view: string }) {
       .then((d) => {
         if (!alive) return;
         setClub(d);
+        if (d.me) s.myUid = d.me.uid;
         if (d.me && !(s.host && view === "room")) s.name = d.me.display;
         s.draw();
       })
@@ -453,6 +456,8 @@ export default function Portal({ view }: { view: string }) {
   };
   const guest = s.seat === "judge";
   const spectator = s.audience;
+  const memberSeat = s.memberSeat;
+  const canAdmin = ["admin", "super"].includes(club?.me?.role || "");
   const remote = !host && !s.joined;
   return (
     <>
@@ -501,11 +506,14 @@ export default function Portal({ view }: { view: string }) {
                 <i />
                 {spectator
                   ? "Audience · " + (active ? "Live" : phase)
-                  : remote
-                    ? "Invite"
-                    : active
-                      ? "Live"
-                      : phase}
+                  : memberSeat
+                    ? (s.enrolledSide === 1 ? "Opposition · " : "Government · ") +
+                      (active ? "Live" : phase)
+                    : remote
+                      ? "Invite"
+                      : active
+                        ? "Live"
+                        : phase}
               </span>
             </div>
             <div className="row titleButtons">
@@ -527,7 +535,8 @@ export default function Portal({ view }: { view: string }) {
                 <button
                   onClick={() =>
                     location.assign(
-                      location.origin + (spectator ? "/sessions" : "/?leave"),
+                      location.origin +
+                        (spectator || memberSeat ? "/sessions" : "/?leave"),
                     )
                   }
                 >
@@ -601,7 +610,7 @@ export default function Portal({ view }: { view: string }) {
                     <small>Timer only</small>
                   ) : (
                     <>
-                      {!guest && !spectator && !s.timerOnly && (
+                      {!guest && !spectator && !memberSeat && !s.timerOnly && (
                         <>
                           {localMedia("mic")}
                           {localMedia("cam")}
@@ -755,15 +764,23 @@ export default function Portal({ view }: { view: string }) {
               )}
             </div>
             <aside className="panel">
-              {spectator && !done ? (
+              {(spectator || memberSeat) && !done ? (
                 <>
                   <h3>
                     <Users />
-                    Spectating as audience
+                    {memberSeat
+                      ? "Enrolled · " + sides[s.enrolledSide]
+                      : "Spectating as audience"}
                   </h3>
                   <p>
                     {formats[c.f]} · {c.judge}
                   </p>
+                  {memberSeat && s.rounds[s.enrolledSlot] && (
+                    <div className="line row spread">
+                      Your role{" "}
+                      <strong>{s.rounds[s.enrolledSlot].role}</strong>
+                    </div>
+                  )}
                   <div className="line row spread">
                     {sides[c.side]} (Host) <strong>{s.owner.name}</strong>
                   </div>
@@ -780,11 +797,13 @@ export default function Portal({ view }: { view: string }) {
                     </strong>
                   </div>
                   <p className="lobbyHint">
-                    {lobby
-                      ? "Waiting for the host to start the debate."
-                      : phase === "Review"
-                        ? "Round finished. Waiting for the judge’s ballot."
-                        : "Live debate in progress. Audio, timer, and transcripts update automatically."}
+                    {memberSeat && lobby
+                      ? "Select an open (+) spot on your side in the chamber to change your speaker role before the host starts."
+                      : lobby
+                        ? "Waiting for the host to start the debate."
+                        : phase === "Review"
+                          ? "Round finished. Waiting for the judge’s ballot."
+                          : "Live debate in progress. Audio, timer, and transcripts update automatically."}
                   </p>
                 </>
               ) : remote ? (
@@ -910,7 +929,7 @@ export default function Portal({ view }: { view: string }) {
                     {s.rounds.reduce((n, x) => n + x.duration, 0) / 60} min
                     total
                   </div>
-                  {s.roomId && (
+                  {s.roomId && canAdmin && (
                     <button
                       type="button"
                       className="plain"
@@ -1006,7 +1025,7 @@ export default function Portal({ view }: { view: string }) {
                     <button
                       className="end"
                       onClick={async () => {
-                        if (s.roomId)
+                        if (s.roomId && canAdmin)
                           await api("roomClose", { id: s.roomId }).catch(
                             () => {},
                           );

@@ -1483,7 +1483,7 @@ export function Setup({
         seconds: 60,
       });
     if (mode === "live")
-      update({ opponent: "Live opponent", judge: "Self-review" });
+      update({ opponent: "Live opponent", judge: "Human judge" });
     if (mode === "edit") {
       const old = JSON.parse(sessionStorage.getItem("room") || "null");
       if (old) {
@@ -1981,18 +1981,27 @@ export function Chamber({
               />
             </label>
             <div className="row">
-              <button
-                type="button"
-                onClick={() => {
-                  s.assign(slot, s.name);
-                  setSlot(-1);
-                }}
-              >
-                Take this seat
-              </button>
-              <button className="greenBtn" type="submit">
-                {person.trim() ? "Save speaker" : "Release seat"}
-              </button>
+              {s.canClaimSlot(slot) ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void s.assign(slot, s.name);
+                      setSlot(-1);
+                    }}
+                  >
+                    Take this seat
+                  </button>
+                  <button className="greenBtn" type="submit">
+                    {person.trim() ? "Save speaker" : "Release seat"}
+                  </button>
+                </>
+              ) : (
+                <small>
+                  This spot is already taken by{" "}
+                  {s.slotOwner(slot)?.name || s.ownerOf(slot)}.
+                </small>
+              )}
             </div>
           </form>
         </dialog>
@@ -2017,10 +2026,14 @@ export function Chamber({
                 !turn.role.includes("reply") && (
                   <button
                     key={i}
-                    disabled={
-                      s.phase !== "Lobby" ||
-                      s.mine < 0 ||
-                      (!s.solo && s.mine !== side)
+                    disabled={!s.canClaimSlot(i)}
+                    title={
+                      s.slotOwner(i) &&
+                      (!s.myUid || s.slotOwner(i)!.uid !== s.myUid)
+                        ? "Taken by " + s.slotOwner(i)!.name
+                        : s.canClaimSlot(i)
+                          ? "Enroll as " + turn.role
+                          : ""
                     }
                     onClick={() => {
                       personName(s.ownerOf(i));
@@ -2041,7 +2054,7 @@ export function Chamber({
                       {s.ownerOf(i) ||
                         (s.isVirtual(i)
                           ? "AI"
-                          : s.phase === "Lobby" && (s.solo || s.mine === side)
+                          : s.canClaimSlot(i)
                             ? "+"
                             : "")}
                     </b>

@@ -76,6 +76,7 @@ export async function POST(req: Request) {
           "roomSync",
           "roomClose",
           "roomJoin",
+          "roomSlot",
           "watchOffer",
           "watchRead",
           "watchAnswer",

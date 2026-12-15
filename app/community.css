@@ -137,6 +137,35 @@
 }
 .seatRow strong {
   font-size: 0.86rem;
+  display: block;
+  margin-bottom: 4px;
+}
+.slotLine {
+  display: block;
+  font-size: 0.74rem;
+  color: #42564f;
+  line-height: 1.35;
+}
+.slotPickers {
+  display: grid;
+  gap: 8px;
+}
+.joinSideRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.joinSideRow select {
+  flex: 1;
+  min-width: 190px;
+  padding: 9px 10px;
+  font-size: 0.85rem;
+}
+.joinSideRow .greenBtn {
+  padding: 9px 14px;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 .roomActions {
   flex-wrap: wrap;

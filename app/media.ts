@@ -28,10 +28,23 @@ type Results = {
   offer: unknown;
   discard: unknown;
   answer: unknown;
-  roomOpen: { ok: boolean; spectators?: { id: string; offer: string }[] };
-  roomSync: { ok: boolean; spectators?: { id: string; offer: string }[] };
+  roomOpen: {
+    ok: boolean;
+    spectators?: { id: string; offer: string }[];
+    roster?: Record<string, { uid: string; name: string }>;
+  };
+  roomSync: {
+    ok: boolean;
+    spectators?: { id: string; offer: string }[];
+    roster?: Record<string, { uid: string; name: string }>;
+  };
   roomClose: { ok: boolean };
-  roomJoin: { invite: string };
+  roomJoin: { invite?: string; memberUrl?: string; slot?: number; side?: number };
+  roomSlot: {
+    ok: boolean;
+    roster: Record<string, { uid: string; name: string }>;
+    names: Record<string, string>;
+  };
   watchOffer: { ok: boolean };
   watchRead: { answer: string | null };
   watchAnswer: { ok: boolean };

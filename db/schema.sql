@@ -57,11 +57,13 @@ CREATE TABLE IF NOT EXISTS rooms(
  opponent_invite text,
  judge_invite text,
  stage text NOT NULL DEFAULT 'Lobby',
+ roster jsonb NOT NULL DEFAULT '{}'::jsonb,
  live_state jsonb NOT NULL DEFAULT '{}'::jsonb,
  round_id uuid REFERENCES rounds ON DELETE SET NULL,
  created timestamptz DEFAULT now(),
  updated timestamptz DEFAULT now()
 );
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS roster jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS rooms_updated ON rooms(updated DESC);
 CREATE TABLE IF NOT EXISTS spectators(
  id text PRIMARY KEY,

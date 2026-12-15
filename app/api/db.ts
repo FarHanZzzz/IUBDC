@@ -109,11 +109,13 @@ CREATE TABLE IF NOT EXISTS iubdc.rooms(
  opponent_invite text,
  judge_invite text,
  stage text NOT NULL DEFAULT 'Lobby',
+ roster jsonb NOT NULL DEFAULT '{}'::jsonb,
  live_state jsonb NOT NULL DEFAULT '{}'::jsonb,
  round_id uuid REFERENCES iubdc.rounds ON DELETE SET NULL,
  created timestamptz DEFAULT now(),
  updated timestamptz DEFAULT now()
 );
+ALTER TABLE iubdc.rooms ADD COLUMN IF NOT EXISTS roster jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS rooms_updated ON iubdc.rooms(updated DESC);
 CREATE TABLE IF NOT EXISTS iubdc.spectators(
  id text PRIMARY KEY,
@@ -130,10 +132,10 @@ async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='roster') AS rr",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.av) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.av || !checkRow?.rr) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }

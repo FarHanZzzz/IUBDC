@@ -931,6 +931,13 @@ type Session = {
   images: number[];
   speakers: string[];
 };
+type RoomSlot = {
+  index: number;
+  role: string;
+  side: 0 | 1;
+  takenByUid: string;
+  takenByName: string;
+};
 type RoomListing = {
   id: string;
   motion: string;
@@ -941,6 +948,7 @@ type RoomListing = {
   gov_name: string;
   opp_name: string;
   judge_name: string;
+  slots?: RoomSlot[];
   gov_open: boolean;
   opp_open: boolean;
   judge_open: boolean;
@@ -954,6 +962,7 @@ const media = (id: string, kind: string, turn: number) =>
 export function Sessions({ club }: { club?: Club }) {
   const [data, set] = useState<Session[]>([]),
     [rooms, setRooms] = useState<RoomListing[]>([]),
+    [selectedSlots, setSelectedSlots] = useState<Record<string, number>>({}),
     [joining, setJoining] = useState(""),
     [query, search] = useState(""),
     [page, go] = useState(0),
@@ -1003,12 +1012,24 @@ export function Sessions({ club }: { club?: Club }) {
       clearInterval(poll);
     };
   }, [query, page, id, version]);
-  async function joinRoom(roomId: string, role: "opponent" | "judge") {
+  async function joinRoom(
+    roomId: string,
+    role: "gov" | "opp" | "judge",
+    slot?: number,
+  ) {
     setJoining(roomId + role);
     tell("");
     try {
-      const res = await request("roomJoin", { id: roomId, role });
-      location.assign("/room" + res.invite);
+      const res = await request("roomJoin", {
+        id: roomId,
+        role,
+        ...(slot !== undefined ? { slot } : {}),
+      });
+      if (res.invite) {
+        location.assign("/room" + res.invite);
+      } else if (res.memberUrl) {
+        location.assign(res.memberUrl);
+      }
     } catch (e) {
       tell((e as Error).message);
       reload((v) => v + 1);
@@ -1061,52 +1082,165 @@ export function Sessions({ club }: { club?: Club }) {
               <small>{rooms.length} active</small>
             </div>
             <div className="roomGrid">
-              {rooms.map((r) => (
-                <article key={r.id} className="panel roomCard">
-                  <div className="row spread">
-                    <span
-                      className={
-                        "roomBadge " + (r.stage === "Live" ? "live" : "")
-                      }
-                    >
-                      {r.stage === "Live" ? "Live debate" : "Open lobby"}
-                    </span>
-                    <small>{formats[r.format]}</small>
-                  </div>
-                  <h3>{r.motion}</h3>
-                  <small>Hosted by {r.host_name}</small>
-                  <div className="seatRow">
-                    <div>
-                      <small>Government</small>
-                      <strong>
-                        {r.gov_open
-                          ? "Open seat"
-                          : r.gov_name || "Occupied"}
-                      </strong>
+              {rooms.map((r) => {
+                const slots = r.slots || [];
+                const govSlots = slots.filter((s) => s.side === 0);
+                const oppSlots = slots.filter((s) => s.side === 1);
+                const openGov = govSlots.filter((s) => !s.takenByUid);
+                const openOpp = oppSlots.filter((s) => !s.takenByUid);
+                const govChoice =
+                  selectedSlots[r.id + "-0"] ?? openGov[0]?.index;
+                const oppChoice =
+                  selectedSlots[r.id + "-1"] ?? openOpp[0]?.index;
+                return (
+                  <article key={r.id} className="panel roomCard">
+                    <div className="row spread">
+                      <span
+                        className={
+                          "roomBadge " + (r.stage === "Live" ? "live" : "")
+                        }
+                      >
+                        {r.stage === "Live" ? "Live debate" : "Open lobby"}
+                      </span>
+                      <small>{formats[r.format]}</small>
                     </div>
-                    <div>
-                      <small>Opposition</small>
-                      <strong>
-                        {r.opp_open
-                          ? "Open seat"
-                          : r.opp_name || "Occupied"}
-                      </strong>
+                    <h3>{r.motion}</h3>
+                    <small>Hosted by {r.host_name}</small>
+                    <div className="seatRow">
+                      <div>
+                        <small>Government</small>
+                        <strong>
+                          {openGov.length
+                            ? `${openGov.length} open spot${openGov.length > 1 ? "s" : ""}`
+                            : r.gov_name || "Full"}
+                        </strong>
+                        {govSlots.map((s) => (
+                          <span key={s.index} className="slotLine">
+                            {s.role.replace("Government ", "Gov. ")}:{" "}
+                            {s.takenByUid ? s.takenByName : "Open"}
+                          </span>
+                        ))}
+                      </div>
+                      <div>
+                        <small>Opposition</small>
+                        <strong>
+                          {openOpp.length
+                            ? `${openOpp.length} open spot${openOpp.length > 1 ? "s" : ""}`
+                            : r.opp_name || "Full"}
+                        </strong>
+                        {oppSlots.map((s) => (
+                          <span key={s.index} className="slotLine">
+                            {s.role.replace("Opposition ", "Opp. ")}:{" "}
+                            {s.takenByUid ? s.takenByName : "Open"}
+                          </span>
+                        ))}
+                      </div>
+                      <div>
+                        <small>Judge</small>
+                        <strong>
+                          {r.judge_open
+                            ? "Open seat"
+                            : r.judge_name || r.judge_mode}
+                        </strong>
+                      </div>
                     </div>
-                    <div>
-                      <small>Judge</small>
-                      <strong>
-                        {r.judge_open
-                          ? "Open seat"
-                          : r.judge_name || r.judge_mode}
-                      </strong>
-                    </div>
-                  </div>
-                  <div className="row roomActions">
-                    {r.is_mine ? (
-                      <>
+                    {!r.is_mine && (r.gov_open || r.opp_open) && (
+                      <div className="slotPickers">
+                        {r.gov_open && (
+                          <div className="joinSideRow">
+                            <select
+                              aria-label="Government speaker role"
+                              value={govChoice ?? ""}
+                              onChange={(e) =>
+                                setSelectedSlots((prev) => ({
+                                  ...prev,
+                                  [r.id + "-0"]: Number(e.target.value),
+                                }))
+                              }
+                            >
+                              {govSlots.map((s) => (
+                                <option
+                                  key={s.index}
+                                  value={s.index}
+                                  disabled={!!s.takenByUid}
+                                >
+                                  {s.role}
+                                  {s.takenByUid
+                                    ? ` (Taken: ${s.takenByName})`
+                                    : " (Open)"}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              className="greenBtn"
+                              disabled={!!joining || govChoice === undefined}
+                              onClick={() => joinRoom(r.id, "gov", govChoice)}
+                            >
+                              {joining === r.id + "gov"
+                                ? "Joining…"
+                                : "Join as Government"}
+                            </button>
+                          </div>
+                        )}
+                        {r.opp_open && (
+                          <div className="joinSideRow">
+                            <select
+                              aria-label="Opposition speaker role"
+                              value={oppChoice ?? ""}
+                              onChange={(e) =>
+                                setSelectedSlots((prev) => ({
+                                  ...prev,
+                                  [r.id + "-1"]: Number(e.target.value),
+                                }))
+                              }
+                            >
+                              {oppSlots.map((s) => (
+                                <option
+                                  key={s.index}
+                                  value={s.index}
+                                  disabled={!!s.takenByUid}
+                                >
+                                  {s.role}
+                                  {s.takenByUid
+                                    ? ` (Taken: ${s.takenByName})`
+                                    : " (Open)"}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              className="greenBtn"
+                              disabled={!!joining || oppChoice === undefined}
+                              onClick={() => joinRoom(r.id, "opp", oppChoice)}
+                            >
+                              {joining === r.id + "opp"
+                                ? "Joining…"
+                                : "Join as Opposition"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className="row roomActions">
+                      {r.is_mine ? (
                         <a className="greenBtn" href="/room">
                           Return to room
                         </a>
+                      ) : (
+                        r.judge_open && (
+                          <button
+                            disabled={!!joining}
+                            onClick={() => joinRoom(r.id, "judge")}
+                          >
+                            {joining === r.id + "judge"
+                              ? "Joining…"
+                              : "Join as Judge"}
+                          </button>
+                        )
+                      )}
+                      <a className="gold" href={"/room?watch=" + r.id}>
+                        Spectate as audience
+                      </a>
+                      {admin && (
                         <button
                           onClick={async () => {
                             await request("roomClose", { id: r.id }).catch(
@@ -1117,49 +1251,11 @@ export function Sessions({ club }: { club?: Club }) {
                         >
                           Close room
                         </button>
-                      </>
-                    ) : (
-                      <>
-                        {r.gov_open && (
-                          <button
-                            className="greenBtn"
-                            disabled={!!joining}
-                            onClick={() => joinRoom(r.id, "opponent")}
-                          >
-                            {joining === r.id + "opponent"
-                              ? "Joining…"
-                              : "Join as Government"}
-                          </button>
-                        )}
-                        {r.opp_open && (
-                          <button
-                            className="greenBtn"
-                            disabled={!!joining}
-                            onClick={() => joinRoom(r.id, "opponent")}
-                          >
-                            {joining === r.id + "opponent"
-                              ? "Joining…"
-                              : "Join as Opposition"}
-                          </button>
-                        )}
-                        {r.judge_open && (
-                          <button
-                            disabled={!!joining}
-                            onClick={() => joinRoom(r.id, "judge")}
-                          >
-                            {joining === r.id + "judge"
-                              ? "Joining…"
-                              : "Join as Judge"}
-                          </button>
-                        )}
-                        <a className="gold" href={"/room?watch=" + r.id}>
-                          Spectate as audience
-                        </a>
-                      </>
-                    )}
-                  </div>
-                </article>
-              ))}
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           </section>
         )}
