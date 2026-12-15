@@ -28,6 +28,13 @@ type Results = {
   offer: unknown;
   discard: unknown;
   answer: unknown;
+  roomOpen: { ok: boolean; spectators?: { id: string; offer: string }[] };
+  roomSync: { ok: boolean; spectators?: { id: string; offer: string }[] };
+  roomClose: { ok: boolean };
+  roomJoin: { invite: string };
+  watchOffer: { ok: boolean };
+  watchRead: { answer: string | null };
+  watchAnswer: { ok: boolean };
 } & Record<
   "analysis" | "reaction" | "speech" | "judge" | "transcribe",
   { text: string }
@@ -220,6 +227,36 @@ export class Link {
       id,
       sdp: await this.gather(await this.pc.createAnswer()),
     });
+  }
+  async joinAsSpectator(roomId: string) {
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) =>
+      n.toString(16).padStart(2, "0"),
+    ).join("");
+    for (const kind of ["audio", "video", "audio", "video"]) {
+      this.tracks.push(this.pc.addTransceiver(kind, { direction: "recvonly" }));
+    }
+    const sdp = await this.gather(await this.pc.createOffer());
+    await api("watchOffer", { id, roomId, sdp });
+    const poll = async () => {
+      if (this.closed) return;
+      try {
+        const { answer } = await api("watchRead", { id });
+        if (this.closed) return;
+        if (!answer) {
+          setTimeout(poll, 1600);
+          return;
+        }
+        await this.pc.setRemoteDescription({ type: "answer", sdp: answer });
+      } catch {}
+    };
+    setTimeout(poll, 1400);
+  }
+  async answerSpectator(roomId: string, id: string, offerSdp: string) {
+    await this.pc.setRemoteDescription({ type: "offer", sdp: offerSdp });
+    this.tracks = this.pc.getTransceivers();
+    this.tracks.forEach((t) => (t.direction = "sendonly"));
+    const sdp = await this.gather(await this.pc.createAnswer());
+    await api("watchAnswer", { id, roomId, sdp });
   }
   close() {
     this.closed = true;

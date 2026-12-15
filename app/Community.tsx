@@ -771,10 +771,30 @@ type Session = {
   images: number[];
   speakers: string[];
 };
+type RoomListing = {
+  id: string;
+  motion: string;
+  format: number;
+  host_side: number;
+  opponent_mode: string;
+  judge_mode: string;
+  gov_name: string;
+  opp_name: string;
+  judge_name: string;
+  gov_open: boolean;
+  opp_open: boolean;
+  judge_open: boolean;
+  stage: string;
+  round_id?: string;
+  host_name: string;
+  is_mine: boolean;
+};
 const media = (id: string, kind: string, turn: number) =>
   "/api?task=archive&id=" + id + "&kind=" + kind + "&turn=" + turn;
 export function Sessions({ club }: { club?: Club }) {
   const [data, set] = useState<Session[]>([]),
+    [rooms, setRooms] = useState<RoomListing[]>([]),
+    [joining, setJoining] = useState(""),
     [query, search] = useState(""),
     [page, go] = useState(0),
     [more, next] = useState(false),
@@ -790,35 +810,52 @@ export function Sessions({ club }: { club?: Club }) {
     let alive = true;
     wait(true);
     tell("");
-    const h = setTimeout(
-      () =>
-        request(
-          "archive&id=" +
-            encodeURIComponent(id) +
-            "&q=" +
-            encodeURIComponent(query) +
-            "&page=" +
-            page,
-        )
-          .then((r) => {
-            if (alive) {
-              set(r.sessions);
-              next(r.more);
-            }
-          })
-          .catch((e) => {
-            if (alive) tell(e.message);
-          })
-          .finally(() => {
-            if (alive) wait(false);
-          }),
-      180,
-    );
+    const load = (quiet = false) =>
+      request(
+        "archive&id=" +
+          encodeURIComponent(id) +
+          "&q=" +
+          encodeURIComponent(query) +
+          "&page=" +
+          page,
+      )
+        .then((r) => {
+          if (alive) {
+            set(r.sessions);
+            setRooms(r.rooms || []);
+            next(r.more);
+          }
+        })
+        .catch((e) => {
+          if (alive && !quiet) tell(e.message);
+        })
+        .finally(() => {
+          if (alive && !quiet) wait(false);
+        });
+    const h = setTimeout(() => void load(false), 180);
+    const poll =
+      !id && page === 0
+        ? window.setInterval(() => void load(true), 5000)
+        : undefined;
     return () => {
       alive = false;
       clearTimeout(h);
+      clearInterval(poll);
     };
   }, [query, page, id, version]);
+  async function joinRoom(roomId: string, role: "opponent" | "judge") {
+    setJoining(roomId + role);
+    tell("");
+    try {
+      const res = await request("roomJoin", { id: roomId, role });
+      location.assign("/room" + res.invite);
+    } catch (e) {
+      tell((e as Error).message);
+      reload((v) => v + 1);
+    } finally {
+      setJoining("");
+    }
+  }
   const admin = ["admin", "super"].includes(club?.me?.role || "");
   return (
     <>
@@ -857,11 +894,120 @@ export function Sessions({ club }: { club?: Club }) {
         </div>
       </section>
       <main className={"wrap archive " + (id ? "detail" : "")}>
+        {!id && rooms.length > 0 && (
+          <section className="liveRooms">
+            <div className="row spread">
+              <h2>Live &amp; open debate rooms</h2>
+              <small>{rooms.length} active</small>
+            </div>
+            <div className="roomGrid">
+              {rooms.map((r) => (
+                <article key={r.id} className="panel roomCard">
+                  <div className="row spread">
+                    <span
+                      className={
+                        "roomBadge " + (r.stage === "Live" ? "live" : "")
+                      }
+                    >
+                      {r.stage === "Live" ? "Live debate" : "Open lobby"}
+                    </span>
+                    <small>{formats[r.format]}</small>
+                  </div>
+                  <h3>{r.motion}</h3>
+                  <small>Hosted by {r.host_name}</small>
+                  <div className="seatRow">
+                    <div>
+                      <small>Government</small>
+                      <strong>
+                        {r.gov_open
+                          ? "Open seat"
+                          : r.gov_name || "Occupied"}
+                      </strong>
+                    </div>
+                    <div>
+                      <small>Opposition</small>
+                      <strong>
+                        {r.opp_open
+                          ? "Open seat"
+                          : r.opp_name || "Occupied"}
+                      </strong>
+                    </div>
+                    <div>
+                      <small>Judge</small>
+                      <strong>
+                        {r.judge_open
+                          ? "Open seat"
+                          : r.judge_name || r.judge_mode}
+                      </strong>
+                    </div>
+                  </div>
+                  <div className="row roomActions">
+                    {r.is_mine ? (
+                      <>
+                        <a className="greenBtn" href="/room">
+                          Return to room
+                        </a>
+                        <button
+                          onClick={async () => {
+                            await request("roomClose", { id: r.id }).catch(
+                              () => {},
+                            );
+                            reload((v) => v + 1);
+                          }}
+                        >
+                          Close room
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        {r.gov_open && (
+                          <button
+                            className="greenBtn"
+                            disabled={!!joining}
+                            onClick={() => joinRoom(r.id, "opponent")}
+                          >
+                            {joining === r.id + "opponent"
+                              ? "Joining…"
+                              : "Join as Government"}
+                          </button>
+                        )}
+                        {r.opp_open && (
+                          <button
+                            className="greenBtn"
+                            disabled={!!joining}
+                            onClick={() => joinRoom(r.id, "opponent")}
+                          >
+                            {joining === r.id + "opponent"
+                              ? "Joining…"
+                              : "Join as Opposition"}
+                          </button>
+                        )}
+                        {r.judge_open && (
+                          <button
+                            disabled={!!joining}
+                            onClick={() => joinRoom(r.id, "judge")}
+                          >
+                            {joining === r.id + "judge"
+                              ? "Joining…"
+                              : "Join as Judge"}
+                          </button>
+                        )}
+                        <a className="gold" href={"/room?watch=" + r.id}>
+                          Spectate as audience
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
         {error ? (
           <p role="alert">{error}</p>
         ) : busy ? (
           <p>Loading sessions…</p>
-        ) : !data.length ? (
+        ) : !data.length && !rooms.length ? (
           <div className="blank">
             <Users />
             <h2>

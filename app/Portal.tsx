@@ -253,17 +253,22 @@ export default function Portal({ view }: { view: string }) {
       if (!alive) return;
       if (view === "room" && s.host && room?.name) s.name = room.name;
       loaded(true);
-      if (view === "room" && s.host && s.c.fixture) {
-        s.invite("opponent")
-          .then(() =>
-            api("club", {
-              action: "link",
-              fixture: s.c.fixture,
-              link: new URL(s.urls.opponent!).hash,
-            }),
-          )
-          .then(() => s.tell("Opponent link ready in the tournament draw."))
-          .catch(() => s.tell("Share the opponent link manually."));
+      if (view === "room" && s.host) {
+        if (s.c.fixture) {
+          s.invite("opponent")
+            .then(() =>
+              api("club", {
+                action: "link",
+                fixture: s.c.fixture,
+                link: new URL(s.urls.opponent!).hash,
+              }),
+            )
+            .then(() => s.tell("Opponent link ready in the tournament draw."))
+            .catch(() => s.tell("Share the opponent link manually."))
+            .finally(() => void s.ensureRoom());
+        } else {
+          void s.ensureRoom();
+        }
       }
     });
     api("club", { action: "read", directory: view === "profile" })
@@ -377,9 +382,13 @@ export default function Portal({ view }: { view: string }) {
       ? s.local
       : host
         ? s.links.opponent?.incoming
-        : owner
-          ? s.guestLink?.incoming
-          : s.guestLink?.relay;
+        : s.audience
+          ? owner
+            ? s.watchLink?.incoming
+            : s.watchLink?.relay
+          : owner
+            ? s.guestLink?.incoming
+            : s.guestLink?.relay;
     const name = bot
       ? c.opponent === "AI opponent"
         ? "AI speaker"
@@ -443,6 +452,7 @@ export default function Portal({ view }: { view: string }) {
     setModal("Before you start");
   };
   const guest = s.seat === "judge";
+  const spectator = s.audience;
   const remote = !host && !s.joined;
   return (
     <>
@@ -489,7 +499,13 @@ export default function Portal({ view }: { view: string }) {
               <h1>Debate room</h1>
               <span className={"status " + (live ? "live" : "")}>
                 <i />
-                {remote ? "Invite" : active ? "Live" : phase}
+                {spectator
+                  ? "Audience · " + (active ? "Live" : phase)
+                  : remote
+                    ? "Invite"
+                    : active
+                      ? "Live"
+                      : phase}
               </span>
             </div>
             <div className="row titleButtons">
@@ -509,7 +525,11 @@ export default function Portal({ view }: { view: string }) {
                 )
               ) : (
                 <button
-                  onClick={() => location.assign(location.origin + "/?leave")}
+                  onClick={() =>
+                    location.assign(
+                      location.origin + (spectator ? "/sessions" : "/?leave"),
+                    )
+                  }
                 >
                   Leave room
                 </button>
@@ -581,7 +601,7 @@ export default function Portal({ view }: { view: string }) {
                     <small>Timer only</small>
                   ) : (
                     <>
-                      {!guest && !s.timerOnly && (
+                      {!guest && !spectator && !s.timerOnly && (
                         <>
                           {localMedia("mic")}
                           {localMedia("cam")}
@@ -690,7 +710,7 @@ export default function Portal({ view }: { view: string }) {
                         </>
                       )}
                     </>
-                  ) : !guest && (s.mine !== t.side || s.solo) ? (
+                  ) : !guest && !spectator && (s.mine !== t.side || s.solo) ? (
                     <button onClick={() => s.point("offer", 1 - t.side)}>
                       <Hand />
                       Offer POI
@@ -735,7 +755,39 @@ export default function Portal({ view }: { view: string }) {
               )}
             </div>
             <aside className="panel">
-              {remote ? (
+              {spectator && !done ? (
+                <>
+                  <h3>
+                    <Users />
+                    Spectating as audience
+                  </h3>
+                  <p>
+                    {formats[c.f]} · {c.judge}
+                  </p>
+                  <div className="line row spread">
+                    {sides[c.side]} (Host) <strong>{s.owner.name}</strong>
+                  </div>
+                  <div className="line row spread">
+                    {sides[1 - c.side]}{" "}
+                    <strong>
+                      {s.opponentOnline
+                        ? s.peer.name
+                        : s.bot
+                          ? c.opponent
+                          : s.solo
+                            ? "Shared mic"
+                            : "Open seat"}
+                    </strong>
+                  </div>
+                  <p className="lobbyHint">
+                    {lobby
+                      ? "Waiting for the host to start the debate."
+                      : phase === "Review"
+                        ? "Round finished. Waiting for the judge’s ballot."
+                        : "Live debate in progress. Audio, timer, and transcripts update automatically."}
+                  </p>
+                </>
+              ) : remote ? (
                 <>
                   <h3>Join as {s.seat}</h3>
                   <p>
@@ -858,6 +910,19 @@ export default function Portal({ view }: { view: string }) {
                     {s.rounds.reduce((n, x) => n + x.duration, 0) / 60} min
                     total
                   </div>
+                  {s.roomId && (
+                    <button
+                      type="button"
+                      className="plain"
+                      onClick={async () => {
+                        await api("roomClose", { id: s.roomId }).catch(() => {});
+                        sessionStorage.removeItem("roomId");
+                        location.assign("/sessions");
+                      }}
+                    >
+                      Close room
+                    </button>
+                  )}
                 </>
               ) : done ? (
                 <>
@@ -940,7 +1005,14 @@ export default function Portal({ view }: { view: string }) {
                   {host && (
                     <button
                       className="end"
-                      onClick={() => location.assign("/setup")}
+                      onClick={async () => {
+                        if (s.roomId)
+                          await api("roomClose", { id: s.roomId }).catch(
+                            () => {},
+                          );
+                        sessionStorage.removeItem("roomId");
+                        location.assign("/setup");
+                      }}
                     >
                       New debate
                     </button>

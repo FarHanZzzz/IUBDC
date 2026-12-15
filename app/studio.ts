@@ -206,10 +206,18 @@ export class Studio {
   notice = "";
   cloud = false;
   ice: RTCIceServer[] = [];
-  seat: Seat | "host" = "host";
+  seat: Seat | "host" | "audience" = "host";
   local?: MediaStream;
   links: Partial<Record<Seat, Link>> = {};
   urls: Partial<Record<Seat, string>> = {};
+  spectatorLinks = new Map<string, Link>();
+  watchLink?: Link;
+  watchId = "";
+  roomId = "";
+  roomPublished = false;
+  private roomSyncTimer?: number;
+  private roomHeartbeat?: number;
+  private watchTimer?: number;
   peer = { mic: false, cam: false, name: "Guest" };
   owner = { mic: false, cam: false, name: "Host" };
   mic = false;
@@ -229,6 +237,9 @@ export class Studio {
   get host() {
     return this.seat === "host";
   }
+  get audience() {
+    return this.seat === "audience";
+  }
   get rounds() {
     return order(this.c.f, this.c.seconds);
   }
@@ -238,7 +249,7 @@ export class Studio {
   get mine() {
     return this.host
       ? this.c.side
-      : this.seat === "judge"
+      : this.seat === "judge" || this.seat === "audience"
         ? -1
         : 1 - this.c.side;
   }
@@ -286,7 +297,9 @@ export class Studio {
     );
   }
   get guestLink() {
-    return this.seat === "host" ? undefined : this.links[this.seat];
+    return this.seat === "host" || this.seat === "audience"
+      ? undefined
+      : this.links[this.seat];
   }
   get user() {
     return { mic: this.mic, cam: this.cam, name: this.name };
@@ -296,10 +309,17 @@ export class Studio {
     this.history = JSON.parse(localStorage.getItem("rounds") || "[]");
     this.saved = JSON.parse(localStorage.getItem("saved") || "[]");
     this.name = localStorage.getItem("alias") || "You";
-    const match = location.hash.match(/^#(opponent|judge)-([a-f0-9]{48})$/);
-    if (match) {
-      this.seat = match[1] as Seat;
-      this.invitation = match[2];
+    const watch = new URLSearchParams(location.search).get("watch") || "";
+    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(watch)) {
+      this.seat = "audience";
+      this.watchId = watch;
+      this.joined = true;
+    } else {
+      const match = location.hash.match(/^#(opponent|judge)-([a-f0-9]{48})$/);
+      if (match) {
+        this.seat = match[1] as Seat;
+        this.invitation = match[2];
+      }
     }
     this.draw();
     try {
@@ -311,6 +331,7 @@ export class Studio {
     }
     if (["/setup", "/room", "/history"].includes(location.pathname))
       await this.connect(false);
+    if (this.audience && !this.disposed) void this.startWatch();
     this.draw();
   }
   tell(message: string) {
@@ -340,57 +361,223 @@ export class Studio {
       .forEach((t) => (t.enabled = this.mic && this.canTalk));
     this.local?.getVideoTracks().forEach((t) => (t.enabled = this.cam));
   }
+  private snapshotState() {
+    const {
+      phase,
+      i,
+      end,
+      c,
+      verdict,
+      ballot,
+      id,
+      log,
+      poi,
+      until,
+      points,
+      reaction,
+      spoken,
+      owner,
+      peer,
+      judgeOnline,
+      opponentOnline,
+    } = this;
+    return {
+      phase,
+      i,
+      end,
+      c,
+      verdict,
+      ballot,
+      id,
+      log,
+      poi,
+      until,
+      points,
+      reaction,
+      spoken,
+      owner,
+      peer,
+      judgeOnline,
+      opponentOnline,
+      now: Date.now(),
+    };
+  }
+  private applyState(s: any) {
+    if (!s || !s.c) return;
+    const offset = Date.now() - (s.now || Date.now());
+    if (s.spoken && s.spoken !== this.spoken) say(s.spoken).catch(() => {});
+    if (!s.spoken && this.spoken) silence();
+    for (const key of [
+      "phase",
+      "i",
+      "c",
+      "verdict",
+      "ballot",
+      "id",
+      "log",
+      "poi",
+      "points",
+      "reaction",
+      "spoken",
+      "owner",
+      "peer",
+      "judgeOnline",
+      "opponentOnline",
+    ] as const)
+      (this as any)[key] = s[key];
+    this.end = (s.end || 0) + offset;
+    this.until = (s.until || 0) + offset;
+    if (this.phase === "Complete" && this.local?.getTracks().length)
+      this.stopMedia();
+    this.gate();
+    this.draw();
+  }
+  async ensureRoom() {
+    if (!this.host || this.disposed || location.pathname !== "/room") return;
+    if (!this.roomId) {
+      const saved = sessionStorage.getItem("roomId");
+      this.roomId =
+        saved &&
+        /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(saved)
+          ? saved
+          : crypto.randomUUID();
+      sessionStorage.setItem("roomId", this.roomId);
+    }
+    if (
+      this.phase === "Lobby" &&
+      this.c.opponent === "Live opponent" &&
+      !this.urls.opponent &&
+      !this.opponentOnline
+    ) {
+      await this.invite("opponent").catch(() => {});
+    }
+    if (
+      this.phase === "Lobby" &&
+      this.c.judge === "Human judge" &&
+      !this.urls.judge &&
+      !this.judgeOnline
+    ) {
+      await this.invite("judge").catch(() => {});
+    }
+    await this.pushRoom(true);
+    clearInterval(this.roomHeartbeat);
+    this.roomHeartbeat = window.setInterval(() => {
+      if (!this.disposed && this.host) void this.pushRoom(false);
+    }, 3500);
+  }
+  async pushRoom(immediate = false) {
+    if (!this.host || !this.roomId || this.disposed) return;
+    if (!immediate) {
+      clearTimeout(this.roomSyncTimer);
+    }
+    const oppLabel = this.opponentOnline
+      ? this.peer.name
+      : this.solo
+        ? "Shared mic"
+        : this.bot
+          ? this.c.opponent === "AI opponent"
+            ? "AI speaker"
+            : "Practice partner"
+          : "";
+    const govName = this.c.side === 0 ? this.name : oppLabel;
+    const oppName = this.c.side === 1 ? this.name : oppLabel;
+    const judgeName = this.judgeOnline
+      ? "Judge seated"
+      : this.c.judge === "Human judge"
+        ? ""
+        : this.c.judge;
+    const oppHash = this.urls.opponent
+      ? new URL(this.urls.opponent).hash
+      : null;
+    const judgeHash = this.urls.judge ? new URL(this.urls.judge).hash : null;
+    const stage =
+      this.phase === "Lobby"
+        ? "Lobby"
+        : this.phase === "Complete"
+          ? "Complete"
+          : "Live";
+    try {
+      const res = await api(this.roomPublished ? "roomSync" : "roomOpen", {
+        id: this.roomId,
+        motion: chosen(this.c).title,
+        format: this.c.f,
+        host_side: this.c.side,
+        opponent_mode: this.c.opponent,
+        judge_mode: this.c.judge,
+        gov_name: govName,
+        opp_name: oppName,
+        judge_name: judgeName,
+        opponent_invite: !this.opponentOnline ? oppHash : null,
+        judge_invite: !this.judgeOnline ? judgeHash : null,
+        stage,
+        round_id: this.id || null,
+        live_state: this.snapshotState(),
+      });
+      this.roomPublished = true;
+      for (const sp of res.spectators || []) {
+        if (this.spectatorLinks.has(sp.id)) continue;
+        const link = new Link("judge", true, this.ice, (kind) => {
+          if (kind === "lost") {
+            link.close();
+            this.spectatorLinks.delete(sp.id);
+          }
+        });
+        this.spectatorLinks.set(sp.id, link);
+        link
+          .answerSpectator(this.roomId, sp.id, sp.offer)
+          .then(() => this.attach())
+          .catch(() => {
+            link.close();
+            this.spectatorLinks.delete(sp.id);
+          });
+      }
+    } catch {}
+  }
+  async startWatch() {
+    if (!this.watchId || this.disposed) return;
+    this.watchLink?.close();
+    this.watchLink = new Link("judge", false, this.ice, (kind) => {
+      if (kind === "track") this.draw();
+    });
+    void this.watchLink.joinAsSpectator(this.watchId).catch(() => {});
+    const poll = async () => {
+      if (this.disposed) return;
+      try {
+        const res = await fetch(
+          "/api?task=roomWatch&id=" + encodeURIComponent(this.watchId),
+          { cache: "no-store" },
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.room?.live_state?.c) this.applyState(data.room.live_state);
+        } else if (res.status === 404) {
+          this.tell("This debate room has closed.");
+          clearInterval(this.watchTimer);
+        }
+      } catch {}
+    };
+    await poll();
+    clearInterval(this.watchTimer);
+    this.watchTimer = window.setInterval(poll, 2000);
+  }
   sync() {
     this.gate();
     if (this.host) {
       this.owner = this.user;
       this.judgeOnline = !!this.links.judge?.ready;
       this.opponentOnline = !!this.links.opponent?.ready;
-      const {
-        phase,
-        i,
-        end,
-        c,
-        verdict,
-        ballot,
-        id,
-        log,
-        poi,
-        until,
-        points,
-        reaction,
-        spoken,
-        owner,
-        peer,
-        judgeOnline,
-        opponentOnline,
-      } = this;
-      const state = {
-        phase,
-        i,
-        end,
-        c,
-        verdict,
-        ballot,
-        id,
-        log,
-        poi,
-        until,
-        points,
-        reaction,
-        spoken,
-        owner,
-        peer,
-        judgeOnline,
-        opponentOnline,
-        now: Date.now(),
-      };
+      const state = this.snapshotState();
       Object.values(this.links).forEach((link) => link.send({ state }));
-    } else this.guestLink?.send({ user: this.user });
+      if (this.roomPublished) {
+        clearTimeout(this.roomSyncTimer);
+        this.roomSyncTimer = window.setTimeout(() => void this.pushRoom(true), 250);
+      }
+    } else if (!this.audience) {
+      this.guestLink?.send({ user: this.user });
+    }
     this.draw();
   }
   attach() {
-    if (!Object.keys(this.links).length) return;
     if (!this.local) this.local = new MediaStream();
     for (const link of Object.values(this.links))
       link
@@ -403,6 +590,10 @@ export class Studio {
         .catch(() =>
           this.tell("Could not send a media track. Rejoin the room."),
         );
+    for (const link of this.spectatorLinks.values())
+      link
+        .attach(this.local, this.links.opponent?.incoming)
+        .catch(() => {});
   }
   async media(kind: "mic" | "cam", toggle = true) {
     if (!navigator.mediaDevices?.getUserMedia)
@@ -468,6 +659,14 @@ export class Studio {
             ? "Connection lost. Use a new invitation."
             : "Link expired. Create a new invite.",
         );
+        if (
+          this.host &&
+          this.phase === "Lobby" &&
+          ((seat === "opponent" && this.c.opponent === "Live opponent") ||
+            (seat === "judge" && this.c.judge === "Human judge"))
+        ) {
+          void this.invite(seat).catch(() => {});
+        }
       }
       if (kind === "message") this.receive(seat, data);
     });
@@ -492,7 +691,7 @@ export class Studio {
     this.draw();
   }
   async join() {
-    if (this.seat === "host") return;
+    if (this.seat === "host" || this.seat === "audience") return;
     unlockVoice();
     if (this.seat === "opponent") await this.media("mic", false);
     await this.create(this.seat).join(this.invitation);
@@ -500,34 +699,7 @@ export class Studio {
   }
   receive(seat: Seat, msg: any) {
     if (!this.host && msg.state) {
-      const s = msg.state;
-      const offset = Date.now() - s.now;
-      if (s.spoken && s.spoken !== this.spoken) say(s.spoken).catch(() => {});
-      if (!s.spoken && this.spoken) silence();
-      for (const key of [
-        "phase",
-        "i",
-        "c",
-        "verdict",
-        "ballot",
-        "id",
-        "log",
-        "poi",
-        "points",
-        "reaction",
-        "spoken",
-        "owner",
-        "peer",
-        "judgeOnline",
-        "opponentOnline",
-      ] as const)
-        (this as any)[key] = s[key];
-      this.end = s.end + offset;
-      this.until = s.until + offset;
-      if (this.phase === "Complete" && this.local?.getTracks().length)
-        this.stopMedia();
-      this.gate();
-      this.draw();
+      this.applyState(msg.state);
       return;
     }
     if (!this.host) return;
@@ -1002,8 +1174,14 @@ export class Studio {
   }
   dispose() {
     this.disposed = true;
+    clearTimeout(this.roomSyncTimer);
+    clearInterval(this.roomHeartbeat);
+    clearInterval(this.watchTimer);
     this.local?.getTracks().forEach((t) => t.stop());
     Object.values(this.links).forEach((link) => link.close());
+    this.spectatorLinks.forEach((link) => link.close());
+    this.spectatorLinks.clear();
+    this.watchLink?.close();
     this.ctx?.close();
     silence();
   }

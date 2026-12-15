@@ -1,4 +1,5 @@
 import { type DB, user, reply, requireThat as check, Problem } from "./db";
+import { activeRooms } from "./rooms";
 import { order } from "../debate";
 import { calculate } from "../score";
 const uuid = (s: unknown) =>
@@ -50,7 +51,11 @@ export async function listing(db: DB, req: Request, u: URL) {
       [id, q, offset],
     )
   ).rows;
-  return reply({ sessions: rows.slice(0, 12), more: rows.length > 12 });
+  return reply({
+    sessions: rows.slice(0, 12),
+    more: rows.length > 12,
+    rooms: !id && offset === 0 ? await activeRooms(db, me.uid, q) : [],
+  });
 }
 export async function record(db: DB, req: Request, u: URL, body: any) {
   const me = await user(db, req);

@@ -96,16 +96,48 @@ CREATE INDEX IF NOT EXISTS rounds_owner ON iubdc.rounds(owner);
 CREATE TABLE IF NOT EXISTS iubdc.media(
  round_id uuid REFERENCES iubdc.rounds ON DELETE CASCADE, turn int, kind text CHECK(kind IN ('audio','image')), mime text NOT NULL, content bytea NOT NULL, PRIMARY KEY(round_id,turn,kind)
 );
+CREATE TABLE IF NOT EXISTS iubdc.rooms(
+ id uuid PRIMARY KEY,
+ owner text REFERENCES iubdc.members ON DELETE CASCADE,
+ motion text NOT NULL,
+ format int NOT NULL CHECK(format BETWEEN 0 AND 2),
+ host_side int NOT NULL CHECK(host_side IN (0,1)),
+ opponent_mode text NOT NULL,
+ judge_mode text NOT NULL,
+ gov_name text NOT NULL DEFAULT '',
+ opp_name text NOT NULL DEFAULT '',
+ judge_name text NOT NULL DEFAULT '',
+ gov_uid text REFERENCES iubdc.members ON DELETE SET NULL,
+ opp_uid text REFERENCES iubdc.members ON DELETE SET NULL,
+ judge_uid text REFERENCES iubdc.members ON DELETE SET NULL,
+ opponent_invite text,
+ judge_invite text,
+ stage text NOT NULL DEFAULT 'Lobby',
+ live_state jsonb NOT NULL DEFAULT '{}'::jsonb,
+ round_id uuid REFERENCES iubdc.rounds ON DELETE SET NULL,
+ created timestamptz DEFAULT now(),
+ updated timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS rooms_updated ON iubdc.rooms(updated DESC);
+CREATE TABLE IF NOT EXISTS iubdc.spectators(
+ id text PRIMARY KEY,
+ room_id uuid REFERENCES iubdc.rooms ON DELETE CASCADE,
+ uid text REFERENCES iubdc.members ON DELETE CASCADE,
+ offer text NOT NULL,
+ answer text,
+ expires bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS spectators_room ON iubdc.spectators(room_id);
 `;
 let schemaReady = false;
 async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.av) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.av) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }

@@ -40,4 +40,36 @@ CREATE INDEX IF NOT EXISTS rounds_owner ON rounds(owner);
 CREATE TABLE IF NOT EXISTS media(
  round_id uuid REFERENCES rounds ON DELETE CASCADE, turn int, kind text CHECK(kind IN ('audio','image')), mime text NOT NULL, content bytea NOT NULL, PRIMARY KEY(round_id,turn,kind)
 );
+CREATE TABLE IF NOT EXISTS rooms(
+ id uuid PRIMARY KEY,
+ owner text REFERENCES members ON DELETE CASCADE,
+ motion text NOT NULL,
+ format int NOT NULL CHECK(format BETWEEN 0 AND 2),
+ host_side int NOT NULL CHECK(host_side IN (0,1)),
+ opponent_mode text NOT NULL,
+ judge_mode text NOT NULL,
+ gov_name text NOT NULL DEFAULT '',
+ opp_name text NOT NULL DEFAULT '',
+ judge_name text NOT NULL DEFAULT '',
+ gov_uid text REFERENCES members ON DELETE SET NULL,
+ opp_uid text REFERENCES members ON DELETE SET NULL,
+ judge_uid text REFERENCES members ON DELETE SET NULL,
+ opponent_invite text,
+ judge_invite text,
+ stage text NOT NULL DEFAULT 'Lobby',
+ live_state jsonb NOT NULL DEFAULT '{}'::jsonb,
+ round_id uuid REFERENCES rounds ON DELETE SET NULL,
+ created timestamptz DEFAULT now(),
+ updated timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS rooms_updated ON rooms(updated DESC);
+CREATE TABLE IF NOT EXISTS spectators(
+ id text PRIMARY KEY,
+ room_id uuid REFERENCES rooms ON DELETE CASCADE,
+ uid text REFERENCES members ON DELETE CASCADE,
+ offer text NOT NULL,
+ answer text,
+ expires bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS spectators_room ON spectators(room_id);
 COMMIT;

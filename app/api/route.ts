@@ -11,6 +11,7 @@ import {
 } from "./db";
 import { club, avatarImage, saveAvatar } from "./club";
 import { listing, record } from "./archive";
+import { roomAction, watchRoom } from "./rooms";
 import { assistant, enabled, gatewayEnabled } from "./intelligence";
 export const maxDuration = 60;
 export async function GET(req: Request) {
@@ -18,6 +19,8 @@ export async function GET(req: Request) {
     const u = new URL(req.url);
     if (u.searchParams.get("task") === "archive")
       return await transaction((db) => listing(db, req, u));
+    if (u.searchParams.get("task") === "roomWatch")
+      return await transaction((db) => watchRoom(db, req, u));
     if (u.searchParams.get("task") === "avatar")
       return await transaction((db) => avatarImage(db, req, u));
     return reply({
@@ -67,6 +70,18 @@ export async function POST(req: Request) {
       await rate("new:" + req.headers.get("x-real-ip"), 40);
     return await transaction(async (db) => {
       if (task === "club") return club(db, req, d);
+      if (
+        [
+          "roomOpen",
+          "roomSync",
+          "roomClose",
+          "roomJoin",
+          "watchOffer",
+          "watchRead",
+          "watchAnswer",
+        ].includes(task)
+      )
+        return roomAction(db, req, task, d);
       if (["open", "sync", "upload"].includes(task))
         return record(db, req, url, d);
       const { id, sdp } = d;

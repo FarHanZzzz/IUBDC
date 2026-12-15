@@ -1443,6 +1443,7 @@ export function Setup({
         localAI: s.localVoice,
       }),
     );
+    sessionStorage.removeItem("roomId");
     sessionStorage.removeItem("fixture");
     sessionStorage.removeItem("draft");
     location.assign("/room");
