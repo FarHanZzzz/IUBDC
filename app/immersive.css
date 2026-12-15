@@ -292,6 +292,166 @@ summary:focus-visible {
 .quickModes a:hover > svg {
   transform: translateX(4px);
 }
+.clubHeritage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: 22px;
+  margin-bottom: clamp(44px, 4.5vw, 76px);
+  align-items: stretch;
+}
+.heritageStory {
+  background: linear-gradient(155deg, #062e24, #0a3f31);
+  color: #fffbed;
+  border: 1px solid #ebd89b44;
+  border-radius: 18px;
+  padding: clamp(24px, 2.6vw, 36px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: 0 12px 32px #05261d1c;
+}
+.heritageEyebrow {
+  display: inline-block;
+  width: fit-content;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  background: #ebd89b1a;
+  border: 1px solid #ebd89b55;
+  padding: 5px 11px;
+  border-radius: 99px;
+}
+.heritageStory h2 {
+  font: 550 clamp(1.65rem, 2.35vw, 2.25rem)/1.12 var(--serif);
+  margin: 0;
+  color: #fff9e6;
+}
+.heritageStory p {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.62;
+  color: #dce7df;
+}
+.heritageMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.heritageMeta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff12;
+  border: 1px solid #ebd89b38;
+  color: #f4eedc;
+  font-size: 0.78rem;
+  padding: 6px 11px;
+  border-radius: 99px;
+}
+.heritageMeta svg {
+  color: var(--gold);
+  flex: none;
+}
+.flagshipGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.flagshipCard {
+  background: #fffef9;
+  border: 1px solid #d6ddcf;
+  border-radius: 15px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 6px 21px #123b2c05;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.flagshipCard:hover {
+  transform: translateY(-2px);
+  border-color: #7d9c84;
+  box-shadow: 0 12px 28px #17392c12;
+}
+.flagshipCard h3 {
+  font: 550 1.25rem/1.2 var(--serif);
+  margin: 0;
+  color: var(--ink);
+}
+.flagshipCard p {
+  margin: 0;
+  font-size: 0.89rem;
+  line-height: 1.5;
+  color: #4f635b;
+}
+.clubAchievements {
+  margin-top: clamp(44px, 4.5vw, 78px);
+}
+.achievementGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 24px;
+}
+.achievementCard {
+  background: #fffef9;
+  border: 1px solid #d6ddcf;
+  border-left: 4px solid #0d4b3a;
+  border-radius: 15px;
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 0 6px 21px #123b2c05;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.achievementCard.intl {
+  border-left-color: #c9a753;
+}
+.achievementCard:hover {
+  transform: translateY(-2px);
+  border-color: #7d9c84;
+  box-shadow: 0 12px 28px #17392c12;
+}
+.achBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: #e6efe8;
+  color: #115845;
+}
+.achBadge.warm {
+  background: #f8efda;
+  color: #825d17;
+}
+.achievementCard h3 {
+  font: 550 1.28rem/1.2 var(--serif);
+  margin: 0;
+  color: var(--ink);
+}
+.achievementCard p {
+  margin: 0;
+  font-size: 0.91rem;
+  line-height: 1.54;
+  color: #4f635b;
+}
 .studioSection {
   margin-top: clamp(44px, 4.5vw, 80px);
 }
@@ -811,11 +971,16 @@ summary:focus-visible {
     width: 48px;
   }
   .clubPillars,
+  .clubHeritage,
+  .achievementGrid,
   .installSteps {
     grid-template-columns: 1fr;
   }
 }
 @media (max-width: 740px) {
+  .flagshipGrid {
+    grid-template-columns: 1fr;
+  }
   .hero {
     min-height: clamp(490px, 73svh, 700px);
     align-items: flex-end;

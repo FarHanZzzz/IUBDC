@@ -362,6 +362,18 @@ footer .seal img {
   font-size: 0.88rem;
   opacity: 0.92;
 }
+.footLoc {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.81rem;
+  color: #c7d9ce;
+  line-height: 1.35;
+}
+.footLoc svg {
+  flex: 0 0 auto;
+  color: var(--gold);
+}
 .footSocial {
   display: flex;
   align-items: center;

@@ -39,6 +39,8 @@ import {
   Smartphone,
   Download,
   Share,
+  Award,
+  MapPin,
 } from "lucide-react";
 import stats from "./stats.json";
 import {
@@ -140,6 +142,10 @@ export function Foot() {
             <Globe size={15} />
             <span>iubdc.vercel.app</span>
           </a>
+          <span className="footLoc">
+            <MapPin size={14} />
+            <span>Club Room - 1 · IUB, Bashundhara R/A, Dhaka</span>
+          </span>
           <div className="footSocial" aria-label="IUBDC social pages">
             <a
               href="https://www.facebook.com/IUBDC"
@@ -288,12 +294,13 @@ export function Home() {
             <div className="broadcast">
               <span className="liveDot" aria-hidden="true" />
               <AudioLines />
-              IUBDC • Debate studio
+              IUBDC • Est. 1999 • Independent University, Bangladesh
             </div>
             <h1>Take the floor.</h1>
             <p>
-              Pick a motion. Speak for your side. Face a live opponent or
-              practise with an AI judge.
+              Where voices shape the future. Founded in 1999 at Independent
+              University, Bangladesh — pick a motion, face a live bench, or
+              practise with Gemini AI.
             </p>
             <div className="heroActions">
               <a className="gold" href="/setup">
@@ -311,16 +318,20 @@ export function Home() {
             </div>
             <div className="heroStats" aria-label="Club highlights">
               <div>
+                <strong>Est. 1999</strong>
+                <span>Pioneer IUB club</span>
+              </div>
+              <div>
+                <strong>1st in BD</strong>
+                <span>UADC Asian Open Champions</span>
+              </div>
+              <div>
+                <strong>WUDC 2024</strong>
+                <span>ESL Quarterfinals (300+ teams)</span>
+              </div>
+              <div>
                 <strong>46,573+</strong>
                 <span>Tournament motions</span>
-              </div>
-              <div>
-                <strong>3 Formats</strong>
-                <span>Quick Duel · AP · BP</span>
-              </div>
-              <div>
-                <strong>Live &amp; AI</strong>
-                <span>Voice chambers &amp; audience</span>
               </div>
             </div>
           </div>
@@ -364,6 +375,66 @@ export function Home() {
             </a>
           ))}
         </div>
+
+        <section
+          className="clubHeritage"
+          aria-label="Our philosophy and flagship events"
+        >
+          <article className="heritageStory">
+            <span className="heritageEyebrow">Our Philosophy · Est. 1999</span>
+            <h2>Teaching. Competing. Developing. Debating.</h2>
+            <p>
+              Founded in 1999 as one of the first student clubs at Independent
+              University, Bangladesh, IUBDC transforms debating into a lifelong
+              journey of critical analysis, empathetic listening, and speaking
+              with conviction—representing Bangladesh across Ireland, Turkey,
+              South Africa, and Indonesia.
+            </p>
+            <div className="heritageMeta">
+              <span>
+                <MapPin size={14} /> Club Room - 1, IUB (Bashundhara R/A)
+              </span>
+              <span>
+                <Users size={14} /> Faculty Coordinator: Israt Taslim (BC 8005D)
+              </span>
+              <span>
+                <CalendarDays size={14} /> Weekly &amp; bi-weekly practice ·
+                Annual recruitment
+              </span>
+            </div>
+          </article>
+          <div className="flagshipGrid">
+            {[
+              [
+                "Intra-IUB",
+                "Debattle",
+                "Flagship intra-university tournament simulating competitive parliamentary rounds.",
+              ],
+              [
+                "National Circuit",
+                "Wordplay & Shevoulution",
+                "Nationally recognized inter-university tournaments hosted by IUBDC.",
+              ],
+              [
+                "International",
+                "Ascension",
+                "International debate tournament strengthening Bangladesh’s global debating footprint.",
+              ],
+              [
+                "Beyond Debating",
+                "Workshops & Outreach",
+                "Training camps, mentorship, public speaking workshops, and community advocacy.",
+              ],
+            ].map(([tag, title, copy]) => (
+              <article key={title} className="flagshipCard">
+                <em className="modeTag">{tag}</em>
+                <h3>{title}</h3>
+                <p>{copy}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <div className="spread row sectionHead">
           <h2>Explore by topic</h2>
           <a href="/motions">
@@ -385,6 +456,59 @@ export function Home() {
             </a>
           ))}
         </div>
+
+        <section className="clubAchievements" aria-label="Club achievements">
+          <div className="spread row sectionHead">
+            <h2>Club achievements</h2>
+            <a
+              href="https://iub.ac.bd/campus-life/clubs-at-iub/iub-debate-club"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Official IUB profile <ExternalLink size={15} />
+            </a>
+          </div>
+          <div className="achievementGrid">
+            {[
+              [
+                "2024 · International",
+                true,
+                "WUDC ESL Quarterfinals",
+                "Ahmad Tousif Jami & Zobayer Ahmed advanced among 300+ teams worldwide, defeating Princeton, Columbia, Waterloo, Macquarie, and Victoria University of Wellington.",
+              ],
+              [
+                "2018 · International",
+                true,
+                "UADC Open Champions (Bandung, Indonesia)",
+                "First institution from Bangladesh to claim the United Asian Debate Championship Asian Open title.",
+              ],
+              [
+                "2022 · National",
+                false,
+                "Bangladesh Debating Council Nationals Champions",
+                "Ahmad Tousif Jami (Tournament & Final Best Speaker) & Wasi Chowdhury triumphed over BRACU, IBA (DU), and NSU.",
+              ],
+              [
+                "2025 · National",
+                false,
+                "BUTEX Entwine 3.0 Runner-Up",
+                "Aarham Ferdous Khan & Senin Chowdhury (4th Best Speaker), building on AUW Inter-Varsity (2022) and East West Contention (2018) Runner-Up finishes.",
+              ],
+            ].map(([badge, intl, title, desc]) => (
+              <article
+                key={String(title)}
+                className={"achievementCard" + (intl ? " intl" : "")}
+              >
+                <span className={"achBadge" + (intl ? " warm" : "")}>
+                  <Award size={14} />
+                  {badge}
+                </span>
+                <h3>{title}</h3>
+                <p>{desc}</p>
+              </article>
+            ))}
+          </div>
+        </section>
 
         <section className="studioSection" aria-label="Inside the studio">
           <div className="spread row sectionHead">
