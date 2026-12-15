@@ -1,5 +1,12 @@
 import { Pool, type PoolClient } from "pg";
-import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
+import {
+  scrypt,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+  createHash,
+} from "node:crypto";
+import { mailConfigured, sendGmail } from "./mailer";
 export type DB = PoolClient;
 export class Problem extends Error {
   constructor(
@@ -43,19 +50,32 @@ const pool = new Pool({
   connectionTimeoutMillis: 8000,
   idleTimeoutMillis: 10000,
 });
+export function parseGmail(v: unknown) {
+  const s = String(v || "")
+    .trim()
+    .toLowerCase();
+  return /^[a-z0-9._%+-]+@gmail\.com$/.test(s) && s.length <= 120 ? s : "";
+}
 const SCHEMA_SQL = `
 CREATE SCHEMA IF NOT EXISTS iubdc;
 CREATE TABLE IF NOT EXISTS iubdc.members(
  uid text PRIMARY KEY, handle text UNIQUE NOT NULL, password_hash text NOT NULL, display text NOT NULL,
+ email text NOT NULL DEFAULT '',
  club text NOT NULL DEFAULT '', bio text NOT NULL DEFAULT '', preferred smallint NOT NULL DEFAULT 1,
  role text NOT NULL DEFAULT 'member' CHECK(role IN ('member','super','admin')),
  avatar bytea, avatar_mime text, avatar_v integer NOT NULL DEFAULT 0,
+ reset_hash text, reset_expires timestamptz, reset_requested timestamptz,
  created timestamptz DEFAULT now(), last_login timestamptz, logins integer DEFAULT 0,
  CHECK((role='super')=(handle='iubdc'))
 );
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT '';
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar bytea;
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar_mime text;
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar_v integer NOT NULL DEFAULT 0;
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS reset_hash text;
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS reset_expires timestamptz;
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS reset_requested timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS members_email_unique ON iubdc.members(lower(email)) WHERE email <> '';
 CREATE TABLE IF NOT EXISTS iubdc.tokens(
  digest text PRIMARY KEY, uid text REFERENCES iubdc.members ON DELETE CASCADE, expires timestamptz NOT NULL, seen timestamptz DEFAULT now()
 );
@@ -82,7 +102,7 @@ async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='avatar_v') AS av",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av",
     )
   ).rows[0];
   if (!checkRow?.m || !checkRow?.idx || !checkRow?.av) {
@@ -143,7 +163,7 @@ export async function hasSession(sessionId?: string) {
 }
 export async function user(db: DB, req: Request) {
   const { rows } = await db.query(
-    "UPDATE tokens t SET seen=now() FROM members m WHERE t.digest=$1 AND t.uid=m.uid AND t.expires>now() RETURNING m.uid,m.handle,m.role,m.display,m.club,m.bio,m.preferred,(m.avatar IS NOT NULL) AS has_avatar,m.avatar_v",
+    "UPDATE tokens t SET seen=now() FROM members m WHERE t.digest=$1 AND t.uid=m.uid AND t.expires>now() RETURNING m.uid,m.handle,m.role,m.display,m.email,m.club,m.bio,m.preferred,(m.avatar IS NOT NULL) AS has_avatar,m.avatar_v",
     [token(req)],
   );
   return rows[0] as
@@ -152,6 +172,7 @@ export async function user(db: DB, req: Request) {
         handle: string;
         role: string;
         display: string;
+        email: string;
         club: string;
         bio: string;
         preferred: number;
@@ -212,6 +233,29 @@ export async function account(req: Request, data: any) {
       await db.query("DELETE FROM tokens WHERE digest=$1", [token(req)]);
       return cookie("");
     }
+    if (action === "adminResetPassword") {
+      requireThat(
+        (await user(db, req))?.role === "super",
+        "Only IUBDC can perform this action.",
+        403,
+      );
+      requireThat(
+        typeof password === "string" &&
+          password.length >= 8 &&
+          password.length <= 200,
+        "Use a password of 8–200 characters.",
+      );
+      const targetUid = String(data.uid || "").trim();
+      requireThat(targetUid, "Choose a member.");
+      const salt = randomBytes(16).toString("hex");
+      const r = await db.query(
+        "UPDATE members SET password_hash=$1,reset_hash=NULL,reset_expires=NULL,reset_requested=NULL WHERE uid=$2 AND role<>'super'",
+        [salt + ":" + (await derive(password, salt)).toString("hex"), targetUid],
+      );
+      requireThat(r.rowCount, "Cannot reset this account.");
+      await db.query("DELETE FROM tokens WHERE uid=$1", [targetUid]);
+      return reply({ ok: true });
+    }
     const handle = String(data.handle || "")
       .trim()
       .toLowerCase();
@@ -219,15 +263,62 @@ export async function account(req: Request, data: any) {
       /^[a-z0-9_]{3,32}$/.test(handle),
       "Use 3–32 letters, numbers or underscores.",
     );
+    if (action === "forgotPassword") {
+      const email = parseGmail(data.email);
+      requireThat(email, "Enter your registered @gmail.com address.");
+      const m = (
+        await db.query(
+          "SELECT uid,display,email,role FROM members WHERE handle=$1",
+          [handle],
+        )
+      ).rows[0];
+      requireThat(
+        m && m.email && m.email.toLowerCase() === email,
+        "Username and Gmail do not match an account.",
+      );
+      if (mailConfigured) {
+        const code = String(randomInt(100000, 1000000));
+        await db.query(
+          "UPDATE members SET reset_hash=$1,reset_expires=now()+interval '15 minutes',reset_requested=NULL WHERE uid=$2",
+          [hash(code), m.uid],
+        );
+        await sendGmail({
+          to: m.email,
+          subject: "IUBDC password reset code",
+          text: `Hello ${m.display},\n\nYour IUBDC password reset code is: ${code}\n\nThis code expires in 15 minutes.`,
+        });
+        return reply({ ok: true, mode: "code" });
+      }
+      await db.query("UPDATE members SET reset_requested=now() WHERE uid=$1", [
+        m.uid,
+      ]);
+      return reply({ ok: true, mode: "admin" });
+    }
     requireThat(
       typeof password === "string" &&
-        password.length >= 10 &&
+        password.length >= 8 &&
         password.length <= 200,
-      "Use a password of 10–200 characters.",
+      "Use a password of 8–200 characters.",
     );
     const salt = randomBytes(16).toString("hex");
     let uid = crypto.randomUUID() as string;
-    if (action === "changePassword") {
+    if (action === "resetPassword") {
+      const code = String(data.code || "").trim();
+      requireThat(/^\d{6}$/.test(code), "Enter the 6-digit code from Gmail.");
+      const m = (
+        await db.query(
+          "SELECT uid FROM members WHERE handle=$1 AND reset_hash=$2 AND reset_expires>now() FOR UPDATE",
+          [handle, hash(code)],
+        )
+      ).rows[0];
+      requireThat(m, "Reset code invalid or expired.", 401);
+      await db.query(
+        "UPDATE members SET password_hash=$1,reset_hash=NULL,reset_expires=NULL,reset_requested=NULL WHERE uid=$2",
+        [salt + ":" + (await derive(password, salt)).toString("hex"), m.uid],
+      );
+      await db.query("DELETE FROM tokens WHERE uid=$1", [m.uid]);
+      uid = m.uid;
+    } else if (action === "changePassword") {
       const member = await user(db, req);
       requireThat(member && member.handle === handle, "Sign in again.", 401);
       const result = await db.query(
@@ -251,8 +342,7 @@ export async function account(req: Request, data: any) {
         token(req),
       ]);
       return reply({ ok: true });
-    }
-    if (action === "register" || action === "createMember") {
+    } else if (action === "register" || action === "createMember") {
       if (action === "createMember")
         requireThat(
           (await user(db, req))?.role === "super",
@@ -260,15 +350,22 @@ export async function account(req: Request, data: any) {
           403,
         );
       requireThat(handle !== "iubdc", "That username is reserved.");
+      const email = parseGmail(data.email);
+      requireThat(email, "Enter a valid @gmail.com address.");
+      const emailTaken = (
+        await db.query("SELECT 1 FROM members WHERE lower(email)=$1", [email])
+      ).rowCount;
+      requireThat(!emailTaken, "That Gmail address is already registered.", 409);
       const h = salt + ":" + (await derive(password, salt)).toString("hex");
       const r = await db.query(
-        "INSERT INTO members(uid,handle,display,password_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+        "INSERT INTO members(uid,handle,display,email,password_hash) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
         [
           uid,
           handle,
           String(data.display || handle)
             .trim()
             .slice(0, 40) || handle,
+          email,
           h,
         ],
       );

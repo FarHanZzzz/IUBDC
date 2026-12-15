@@ -11,6 +11,7 @@ import {
   Trash2,
   Users,
   ShieldCheck,
+  Mail,
 } from "lucide-react";
 import type { Club } from "./Club";
 import { clock, formats, type Speech } from "./debate";
@@ -58,9 +59,25 @@ export function Avatar({
   );
 }
 export function Account() {
-  const [join, setJoin] = useState(false),
+  const [mode, setMode] = useState<"login" | "join" | "forgot" | "code">(
+      "login",
+    ),
+    [resetHandle, setResetHandle] = useState(""),
     [busy, setBusy] = useState(false),
+    [status, setStatus] = useState(""),
     [error, tell] = useState("");
+  const finish = () => {
+    const raw = new URLSearchParams(location.search).get("next") || "";
+    const safe =
+      raw === "setup"
+        ? "/setup"
+        : /^\/(setup|motions|tournaments|sessions|history|room|profile)(\?[^#]*)?$/.test(
+              raw,
+            )
+          ? raw
+          : "/profile";
+    location.assign(safe);
+  };
   return (
     <div className="signin panel">
       <div className="crest">
@@ -77,74 +94,183 @@ export function Account() {
           e.preventDefault();
           setBusy(true);
           tell("");
+          setStatus("");
           const d = Object.fromEntries(new FormData(e.currentTarget));
           try {
+            if (mode === "forgot") {
+              const handle = String(d.handle || "").trim().toLowerCase();
+              const res = await request("account", {
+                ...d,
+                action: "forgotPassword",
+              });
+              setResetHandle(handle);
+              if (res.mode === "code") {
+                setMode("code");
+                setStatus("We sent a 6-digit code to your Gmail.");
+              } else {
+                setStatus(
+                  "Reset request recorded. Ask the IUBDC super admin to reset your password in the Member directory.",
+                );
+              }
+              return;
+            }
+            if (mode === "code") {
+              await request("account", {
+                ...d,
+                handle: resetHandle,
+                action: "resetPassword",
+              });
+              finish();
+              return;
+            }
             await request("account", {
               ...d,
-              action: join ? "register" : "login",
+              action: mode === "join" ? "register" : "login",
             });
-            const raw = new URLSearchParams(location.search).get("next") || "";
-            const safe =
-              raw === "setup"
-                ? "/setup"
-                : /^\/(setup|motions|tournaments|sessions|history|room|profile)(\?[^#]*)?$/.test(
-                      raw,
-                    )
-                  ? raw
-                  : "/profile";
-            location.assign(safe);
-          } catch (e) {
-            tell((e as Error).message);
+            finish();
+          } catch (err) {
+            tell((err as Error).message);
           } finally {
             setBusy(false);
           }
         }}
       >
-        <h2>{join ? "Create a debater profile" : "Sign in"}</h2>
-        {join && (
-          <label>
-            Display name
-            <input name="display" maxLength={40} required />
-          </label>
+        <h2>
+          {mode === "join"
+            ? "Create a debater profile"
+            : mode === "forgot" || mode === "code"
+              ? "Reset password"
+              : "Sign in"}
+        </h2>
+        {mode === "join" && (
+          <>
+            <label>
+              Display name
+              <input name="display" maxLength={40} required />
+            </label>
+            <label>
+              Gmail address
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder="yourname@gmail.com"
+                pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                maxLength={120}
+                required
+              />
+            </label>
+          </>
         )}
-        <label>
-          Username
-          <input
-            name="handle"
-            autoComplete="username"
-            minLength={3}
-            maxLength={32}
-            pattern="[A-Za-z0-9_]+"
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            name="password"
-            autoComplete={join ? "new-password" : "current-password"}
-            placeholder="At least 10 characters"
-            minLength={10}
-            maxLength={200}
-            required
-          />
-        </label>
+        {mode === "code" ? (
+          <>
+            <label>
+              6-digit Gmail code
+              <input
+                name="code"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                placeholder="123456"
+                required
+              />
+            </label>
+            <label>
+              New password
+              <input
+                type="password"
+                name="password"
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                minLength={8}
+                maxLength={200}
+                required
+              />
+            </label>
+          </>
+        ) : (
+          <>
+            <label>
+              Username
+              <input
+                name="handle"
+                autoComplete="username"
+                defaultValue={mode === "forgot" ? resetHandle : ""}
+                minLength={3}
+                maxLength={32}
+                pattern="[A-Za-z0-9_]+"
+                required
+              />
+            </label>
+            {mode === "forgot" ? (
+              <label>
+                Registered Gmail
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  placeholder="yourname@gmail.com"
+                  pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                  maxLength={120}
+                  required
+                />
+              </label>
+            ) : (
+              <label>
+                Password
+                <input
+                  type="password"
+                  name="password"
+                  autoComplete={
+                    mode === "join" ? "new-password" : "current-password"
+                  }
+                  placeholder="At least 8 characters"
+                  minLength={8}
+                  maxLength={200}
+                  required
+                />
+              </label>
+            )}
+          </>
+        )}
+        {status && <p role="status">{status}</p>}
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
-          {busy ? "One moment…" : join ? "Create profile" : "Sign in"}
+          {busy
+            ? "One moment…"
+            : mode === "join"
+              ? "Create profile"
+              : mode === "forgot"
+                ? "Continue"
+                : mode === "code"
+                  ? "Save new password"
+                  : "Sign in"}
         </button>
+        {mode === "login" && (
+          <button
+            type="button"
+            className="plain"
+            onClick={() => {
+              tell("");
+              setStatus("");
+              setMode("forgot");
+            }}
+          >
+            Forgot password?
+          </button>
+        )}
         <button
           type="button"
           className="plain"
           onClick={() => {
             tell("");
-            setJoin(!join);
+            setStatus("");
+            setMode(mode === "login" ? "join" : "login");
           }}
         >
-          {join
-            ? "Already a member? Sign in"
-            : "New to IUBDC? Create an account"}
+          {mode === "login"
+            ? "New to IUBDC? Create an account"
+            : "Back to sign in"}
         </button>
       </form>
     </div>
@@ -205,6 +331,17 @@ export function Credentials({
               <input name="display" maxLength={40} required />
             </label>
             <label>
+              Gmail address
+              <input
+                type="email"
+                name="email"
+                placeholder="yourname@gmail.com"
+                pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                maxLength={120}
+                required
+              />
+            </label>
+            <label>
               Username
               <input name="handle" required pattern="[a-zA-Z0-9_]{3,32}" />
             </label>
@@ -216,8 +353,9 @@ export function Credentials({
             type="password"
             name="password"
             autoComplete="new-password"
+            placeholder="At least 8 characters"
             required
-            minLength={10}
+            minLength={8}
             maxLength={200}
           />
         </label>
@@ -234,6 +372,12 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
   const root = club.me.role === "super",
     members = club.people;
   const [edit, set] = useState("");
+  const [resetUid, setResetUid] = useState("");
+  const [notifyStatus, setNotifyStatus] = useState<{
+    text: string;
+    mailto?: string;
+    recipients?: string[];
+  }>();
   return (
     <section className="panel directory">
       <div className="row spread">
@@ -246,6 +390,73 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
         </button>
       </div>
       <Credentials send={send} />
+      <details className="panel">
+        <summary>
+          <Mail /> Send Gmail notification
+        </summary>
+        <form
+          className="fields"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const d = Object.fromEntries(new FormData(form));
+            setNotifyStatus(undefined);
+            try {
+              const res = await request("club", { ...d, action: "notify" });
+              if (res.sent) {
+                form.reset();
+                setNotifyStatus({
+                  text: `Notification sent to ${res.sent} member(s).`,
+                });
+              } else if (res.mailto) {
+                setNotifyStatus({
+                  text: `Ready for ${res.recipients.length} recipient(s). Click below to send from your Gmail app, or set GMAIL_USER and GMAIL_APP_PASSWORD on Vercel for automatic sending.`,
+                  mailto: res.mailto,
+                  recipients: res.recipients,
+                });
+              }
+            } catch (err) {
+              setNotifyStatus({ text: (err as Error).message });
+            }
+          }}
+        >
+          <label>
+            Send to
+            <select name="uid" defaultValue="">
+              <option value="">All members with Gmail</option>
+              {members
+                .filter((p) => p.email)
+                .map((p) => (
+                  <option key={p.uid} value={p.uid}>
+                    {p.display} ({p.email})
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Subject
+            <input name="subject" maxLength={120} required />
+          </label>
+          <label>
+            Message
+            <textarea name="message" maxLength={2000} required />
+          </label>
+          {notifyStatus && (
+            <div role="status">
+              <p>{notifyStatus.text}</p>
+              {notifyStatus.mailto && (
+                <p>
+                  <a href={notifyStatus.mailto}>Open in Gmail / Mail app</a>
+                </p>
+              )}
+              {notifyStatus.recipients && (
+                <small>{notifyStatus.recipients.join(", ")}</small>
+              )}
+            </div>
+          )}
+          <button className="greenBtn">Send notification</button>
+        </form>
+      </details>
       <div className="counts">
         {[
           ["Accounts", members.length],
@@ -270,7 +481,7 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
       />
       {members
         .filter((p) =>
-          [p.handle, p.display, p.club]
+          [p.handle, p.display, p.email || "", p.club]
             .join(" ")
             .toLowerCase()
             .includes(term.toLowerCase()),
@@ -284,8 +495,12 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
               <div>
                 <strong>{p.display}</strong>
                 <small>
-                  @{p.handle} · {p.club || "Independent"}
+                  @{p.handle} · {p.email || "No Gmail"} ·{" "}
+                  {p.club || "Independent"}
                 </small>
+                {p.reset_requested && (
+                  <small className="danger">Password reset requested</small>
+                )}
               </div>
             </div>
             <div>
@@ -311,6 +526,13 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
                 <>
                   <button onClick={() => set(edit === p.uid ? "" : p.uid)}>
                     Edit
+                  </button>
+                  <button
+                    onClick={() =>
+                      setResetUid(resetUid === p.uid ? "" : p.uid)
+                    }
+                  >
+                    Reset password
                   </button>
                   {root && (
                     <>
@@ -366,9 +588,48 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
                   defaultValue={p.display}
                   required
                 />
+                <input
+                  aria-label="Gmail"
+                  name="email"
+                  type="email"
+                  placeholder="name@gmail.com"
+                  defaultValue={p.email || ""}
+                />
                 <input aria-label="Club" name="club" defaultValue={p.club} />
                 <input aria-label="Bio" name="bio" defaultValue={p.bio} />
                 <button>Save</button>
+              </form>
+            )}
+            {resetUid === p.uid && (
+              <form
+                className="row"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  const pw = String(new FormData(form).get("password") || "");
+                  try {
+                    await request("account", {
+                      action: "adminResetPassword",
+                      uid: p.uid,
+                      password: pw,
+                    });
+                    setResetUid("");
+                    await send({ action: "read" });
+                  } catch (err) {
+                    alert((err as Error).message);
+                  }
+                }}
+              >
+                <input
+                  aria-label="New password"
+                  name="password"
+                  type="password"
+                  minLength={8}
+                  maxLength={200}
+                  placeholder="New password (at least 8 chars)"
+                  required
+                />
+                <button className="greenBtn">Set password</button>
               </form>
             )}
           </div>

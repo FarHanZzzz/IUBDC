@@ -624,6 +624,7 @@ export type Club = {
   me: {
     uid: string;
     display: string;
+    email?: string;
     club: string;
     bio: string;
     role: string;
@@ -635,6 +636,7 @@ export type Club = {
     hosted: number;
     has_avatar?: boolean;
     avatar_v?: number;
+    reset_requested?: boolean;
   };
   people: Club["me"][];
   events: {
@@ -816,6 +818,7 @@ export function ClubPages({
                         ? "Administrator"
                         : "Debater"}{" "}
                     · {me.club || "Independent"} · {formats[me.preferred]}
+                    {me.email ? " · " + me.email : ""}
                   </small>
                 </div>
               </div>
@@ -909,6 +912,17 @@ export function ClubPages({
                     defaultValue={name}
                     required
                     maxLength={40}
+                  />
+                </label>
+                <label>
+                  Gmail address
+                  <input
+                    type="email"
+                    name="email"
+                    defaultValue={me.email || ""}
+                    placeholder="yourname@gmail.com"
+                    pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                    maxLength={120}
                   />
                 </label>
                 <label>

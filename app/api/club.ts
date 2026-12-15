@@ -1,4 +1,5 @@
-import { type DB, user, reply, requireThat as check } from "./db";
+import { type DB, user, reply, requireThat as check, parseGmail } from "./db";
+import { mailConfigured, sendGmail } from "./mailer";
 const str = (v: unknown, n: number) =>
   typeof v === "string" ? v.trim().slice(0, n) : "";
 const uuid = (s: unknown) =>
@@ -75,6 +76,7 @@ export async function club(db: DB, req: Request, d: any) {
         "deleteRound",
         "deleteEvent",
         "editMember",
+        "notify",
       ].includes(op)
     )
       check(root, "Only IUBDC can perform this action.", 403);
@@ -92,17 +94,59 @@ export async function club(db: DB, req: Request, d: any) {
           name && [0, 1, 2].includes(d.format),
           "Enter a name and select a format.",
         );
+        const targetUid = op === "profile" ? uid : str(d.uid, 64);
+        const rawEmail = str(d.email, 120);
+        const email = rawEmail ? parseGmail(rawEmail) : "";
+        if (rawEmail) check(email, "Enter a valid @gmail.com address.");
+        if (email) {
+          const taken = (
+            await query(
+              "SELECT 1 FROM members WHERE lower(email)=$1 AND uid<>$2",
+              email,
+              targetUid,
+            )
+          ).rowCount;
+          check(!taken, "That Gmail address is already registered.", 409);
+        }
         const r = await query(
-          "UPDATE members SET display=$1,club=$2,bio=$3,preferred=$4 WHERE uid=$5 AND (role!='super' OR uid=$6)",
+          "UPDATE members SET display=$1,club=$2,bio=$3,preferred=$4,email=CASE WHEN $5='' THEN email ELSE $5 END WHERE uid=$6 AND (role!='super' OR uid=$7)",
           name,
           str(d.club, 80),
           str(d.bio, 240),
           d.format,
-          op === "profile" ? uid : d.uid,
+          email,
+          targetUid,
           uid,
         );
         check(r.rowCount, "Profile cannot be edited.", 403);
         break;
+      }
+      case "notify": {
+        const subject = str(d.subject, 120);
+        const message = str(d.message, 2000);
+        check(subject && message, "Enter a subject and message.");
+        const targetUid = str(d.uid, 64) || null;
+        const targets = await rows(
+          "SELECT email FROM members WHERE email<>'' AND ($1::text IS NULL OR uid=$1) ORDER BY created ASC",
+          targetUid,
+        );
+        const recipients = targets.map((r: any) => String(r.email));
+        check(
+          recipients.length > 0,
+          "No selected members have a Gmail address saved.",
+        );
+        if (mailConfigured) {
+          await sendGmail({ bcc: recipients, subject, text: message });
+          return reply({ ok: true, sent: recipients.length });
+        }
+        const mailto =
+          "mailto:?bcc=" +
+          encodeURIComponent(recipients.join(",")) +
+          "&subject=" +
+          encodeURIComponent(subject) +
+          "&body=" +
+          encodeURIComponent(message);
+        return reply({ ok: true, recipients, mailto });
       }
       case "removeAvatar":
         await query(
@@ -305,7 +349,7 @@ export async function club(db: DB, req: Request, d: any) {
   const people =
     root && d.directory
       ? await rows(
-          `SELECT uid,display,handle,club,bio,preferred,role,(m.avatar IS NOT NULL) AS has_avatar,avatar_v,created,last_login,logins,EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online,(SELECT count(*)::int FROM rounds r WHERE r.owner=m.uid) AS hosted FROM members m ORDER BY created DESC`,
+          `SELECT uid,display,handle,email,club,bio,preferred,role,(m.avatar IS NOT NULL) AS has_avatar,avatar_v,(reset_requested IS NOT NULL) AS reset_requested,created,last_login,logins,EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online,(SELECT count(*)::int FROM rounds r WHERE r.owner=m.uid) AS hosted FROM members m ORDER BY created DESC`,
         )
       : [];
   return reply({
