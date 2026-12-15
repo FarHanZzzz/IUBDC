@@ -921,7 +921,7 @@ export function ClubPages({
                     name="email"
                     defaultValue={me.email || ""}
                     placeholder="yourname@gmail.com"
-                    pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                    pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                     maxLength={120}
                   />
                 </label>

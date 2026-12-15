@@ -155,7 +155,7 @@ export function Account() {
                 name="email"
                 autoComplete="email"
                 placeholder="yourname@gmail.com"
-                pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                 maxLength={120}
                 required
               />
@@ -210,7 +210,7 @@ export function Account() {
                   name="email"
                   autoComplete="email"
                   placeholder="yourname@gmail.com"
-                  pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                  pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                   maxLength={120}
                   required
                 />
@@ -336,7 +336,7 @@ export function Credentials({
                 type="email"
                 name="email"
                 placeholder="yourname@gmail.com"
-                pattern="[A-Za-z0-9._%+-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
+                pattern="[A-Za-z0-9._%+\-]+@[Gg][Mm][Aa][Ii][Ll]\.[Cc][Oo][Mm]"
                 maxLength={120}
                 required
               />
