@@ -143,6 +143,15 @@ footer a:hover {
 .profileButton {
   background: #224e40;
   color: #faedcd !important;
+  overflow: hidden;
+  padding: 0;
+}
+.profileButton img,
+.monogram img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .menuBtn,
 .facetBtn {
@@ -279,29 +288,29 @@ footer a:hover {
   border-color: #8fa191;
   transform: translateY(-4px);
 }
-.drawing {
-  display: block;
-  margin: 4px auto 16px;
-  width: 94%;
-  max-width: 267px;
-  aspect-ratio: 1.52;
-  background: url(/topics.webp) left top / 200% 200%;
-  mix-blend-mode: multiply;
+.topicIcon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  margin-bottom: 18px;
+  background: #e2eee3;
+  color: #115845;
 }
-.art1 {
-  background-position: right top;
+.topics a:nth-child(2n) .topicIcon {
+  background: #f6edd6;
+  color: #8d5b14;
 }
-.art2 {
-  background-position: left bottom;
-}
-.art3 {
-  background-position: right bottom;
+.topicIcon svg {
+  width: 24px !important;
+  height: 24px !important;
 }
 .topics h3 {
   font: 550 clamp(1.32rem, 1.85vw, 1.65rem) / 1.05 var(--serif);
   margin-bottom: 4px;
 }
-.topics svg {
+.topics a > svg {
   position: absolute;
   right: 15px;
   bottom: 22px;
@@ -564,6 +573,18 @@ footer .seal {
   font: 2rem var(--serif);
   width: 66px;
   height: 66px;
+  overflow: hidden;
+  flex: none;
+}
+.avatarRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.avatarRow .fields {
+  flex: 1;
+  min-width: 210px;
 }
 .profileStats {
   grid-template-columns: repeat(4, 1fr);
@@ -823,12 +844,14 @@ footer .seal {
   .topics a {
     padding: 12px 13px 17px;
   }
-  .topics svg {
+  .topics a > svg {
     right: 7px;
     bottom: 17px;
   }
-  .drawing {
-    width: 100%;
+  .topicIcon {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 14px;
   }
   .topics h3 {
     max-width: 90%;
@@ -903,7 +926,7 @@ footer .seal {
   .topics h3 {
     font-size: 1.52rem;
   }
-  .topics svg {
+  .topics a > svg {
     right: 18px;
   }
   .welcomeStrip {
@@ -1001,11 +1024,18 @@ footer .seal {
     font-size: 1.28rem;
     max-width: 100%;
   }
-  .topics svg {
+  .topics a > svg {
     display: none;
   }
-  .drawing {
-    margin: 4px auto 11px;
+  .topicIcon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    margin-bottom: 11px;
+  }
+  .topicIcon svg {
+    width: 20px !important;
+    height: 20px !important;
   }
   footer .wrap {
     flex-wrap: wrap;

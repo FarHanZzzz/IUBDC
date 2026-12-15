@@ -23,6 +23,40 @@ import {
   type Metric,
 } from "./score";
 
+export function Avatar({
+  person,
+  name,
+  fallback,
+}: {
+  person?: {
+    uid: string;
+    display?: string;
+    has_avatar?: boolean;
+    avatar_v?: number;
+  };
+  name?: string;
+  fallback?: React.ReactNode;
+}) {
+  const [broken, setBroken] = useState(false);
+  const label = person?.display || name || "";
+  useEffect(
+    () => setBroken(false),
+    [person?.uid, person?.has_avatar, person?.avatar_v],
+  );
+  if (person?.has_avatar && !broken)
+    return (
+      <img
+        src={`/api?task=avatar&uid=${encodeURIComponent(person.uid)}&v=${person.avatar_v || 0}`}
+        alt={label || "Profile picture"}
+        onError={() => setBroken(true)}
+      />
+    );
+  return (
+    <>
+      {label && label !== "You" ? label[0].toUpperCase() : fallback ?? "?"}
+    </>
+  );
+}
 export function Account() {
   const [join, setJoin] = useState(false),
     [busy, setBusy] = useState(false),
@@ -238,11 +272,16 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
         )
         .map((p) => (
           <div key={p.uid} className="directoryRow">
-            <div>
-              <strong>{p.display}</strong>
-              <small>
-                @{p.handle} · {p.club || "Independent"}
-              </small>
+            <div className="directoryMember">
+              <span className="directoryAvatar">
+                <Avatar person={p} name={p.display} />
+              </span>
+              <div>
+                <strong>{p.display}</strong>
+                <small>
+                  @{p.handle} · {p.club || "Independent"}
+                </small>
+              </div>
             </div>
             <div>
               {p.role === "super"

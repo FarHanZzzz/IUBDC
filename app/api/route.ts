@@ -9,7 +9,7 @@ import {
   transaction,
   user,
 } from "./db";
-import { club } from "./club";
+import { club, avatarImage, saveAvatar } from "./club";
 import { listing, record } from "./archive";
 import { assistant, enabled } from "./intelligence";
 export const maxDuration = 60;
@@ -18,6 +18,8 @@ export async function GET(req: Request) {
     const u = new URL(req.url);
     if (u.searchParams.get("task") === "archive")
       return await transaction((db) => listing(db, u));
+    if (u.searchParams.get("task") === "avatar")
+      return await transaction((db) => avatarImage(db, u));
     return reply({
       ai: enabled,
       ice: process.env.ICE_SERVERS
@@ -53,6 +55,10 @@ export async function POST(req: Request) {
       await rate("ai:" + me.uid, 100);
       await rate("all-ai", 350);
       return await assistant(task, req);
+    }
+    if (task === "avatar") {
+      const blob = await req.blob();
+      return await transaction((db) => saveAvatar(db, req, blob));
     }
     const d = task === "upload" ? await req.blob() : await req.json();
     if (task === "account") return await account(req, d);

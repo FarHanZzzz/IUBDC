@@ -1,6 +1,59 @@
 import { type DB, user, reply, requireThat as check } from "./db";
 const str = (v: unknown, n: number) =>
   typeof v === "string" ? v.trim().slice(0, n) : "";
+const uuid = (s: unknown) =>
+  typeof s === "string" &&
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
+export async function avatarImage(db: DB, u: URL) {
+  const uid = u.searchParams.get("uid");
+  check(uuid(uid), "Invalid member.");
+  const row = (
+    await db.query(
+      "SELECT avatar,avatar_mime FROM members WHERE uid=$1 AND avatar IS NOT NULL",
+      [uid],
+    )
+  ).rows[0];
+  check(row, "Avatar unavailable.", 404);
+  return new Response(new Uint8Array(row.avatar), {
+    headers: {
+      "Content-Type": row.avatar_mime,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, max-age=300",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+    },
+  });
+}
+export async function saveAvatar(db: DB, req: Request, blob: Blob) {
+  const me = await user(db, req);
+  check(me, "Sign in first.", 401);
+  check(
+    blob.size > 0 && blob.size <= 420000,
+    "Choose a JPEG, PNG or WebP image up to 400 KB.",
+  );
+  const mime = blob.type.split(";")[0].toLowerCase();
+  const buf = Buffer.from(await blob.arrayBuffer());
+  const jpeg =
+    mime === "image/jpeg" &&
+    buf.length >= 3 &&
+    buf[0] === 0xff &&
+    buf[1] === 0xd8 &&
+    buf[2] === 0xff;
+  const png =
+    mime === "image/png" &&
+    buf.length >= 8 &&
+    buf.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+  const webp =
+    mime === "image/webp" &&
+    buf.length >= 12 &&
+    buf.toString("ascii", 0, 4) === "RIFF" &&
+    buf.toString("ascii", 8, 12) === "WEBP";
+  check(jpeg || png || webp, "Choose a JPEG, PNG or WebP image.");
+  await db.query(
+    "UPDATE members SET avatar=$1,avatar_mime=$2,avatar_v=avatar_v+1 WHERE uid=$3",
+    [buf, mime, me.uid],
+  );
+  return reply({ ok: true });
+}
 export async function club(db: DB, req: Request, d: any) {
   const me = await user(db, req),
     root = me?.role === "super",
@@ -13,18 +66,20 @@ export async function club(db: DB, req: Request, d: any) {
   const op = d.action;
   if (op !== "read") {
     check(me, "Sign in first.", 401);
-    if (["role", "deleteMember", "deleteRound", "deleteEvent"].includes(op))
-      check(root, "Only IUBDC can perform this action.", 403);
     if (
       [
-        "create",
-        "draw",
-        "cancel",
-        "winner",
-        "finish",
+        "role",
+        "deleteMember",
+        "deleteRound",
+        "deleteEvent",
         "editMember",
-        "editEvent",
       ].includes(op)
+    )
+      check(root, "Only IUBDC can perform this action.", 403);
+    if (
+      ["create", "draw", "cancel", "winner", "finish", "editEvent"].includes(
+        op,
+      )
     )
       check(admin, "Administrator access required.", 403);
     switch (op) {
@@ -47,6 +102,12 @@ export async function club(db: DB, req: Request, d: any) {
         check(r.rowCount, "Profile cannot be edited.", 403);
         break;
       }
+      case "removeAvatar":
+        await query(
+          "UPDATE members SET avatar=NULL,avatar_mime=NULL,avatar_v=avatar_v+1 WHERE uid=$1",
+          uid,
+        );
+        break;
       case "role":
       case "deleteMember": {
         if (op === "role")
@@ -229,11 +290,12 @@ export async function club(db: DB, req: Request, d: any) {
         check(false, "Action unavailable.", 403);
     }
   }
-  const member = op === "profile" ? await user(db, req) : me;
+  const member =
+    op === "profile" || op === "removeAvatar" ? await user(db, req) : me;
   const people =
-    admin && d.directory
+    root && d.directory
       ? await rows(
-          `SELECT uid,display,handle,club,bio,preferred,role,created,last_login,logins,EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online,(SELECT count(*)::int FROM rounds r WHERE r.owner=m.uid) AS hosted FROM members m ORDER BY created DESC`,
+          `SELECT uid,display,handle,club,bio,preferred,role,(m.avatar IS NOT NULL) AS has_avatar,avatar_v,created,last_login,logins,EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online,(SELECT count(*)::int FROM rounds r WHERE r.owner=m.uid) AS hosted FROM members m ORDER BY created DESC`,
         )
       : [];
   return reply({

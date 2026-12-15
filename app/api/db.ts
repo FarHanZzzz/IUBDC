@@ -49,7 +49,7 @@ export const token = (req: Request) =>
   );
 export async function user(db: DB, req: Request) {
   const { rows } = await db.query(
-    "UPDATE tokens t SET seen=now() FROM members m WHERE t.digest=$1 AND t.uid=m.uid AND t.expires>now() RETURNING m.uid,m.handle,m.role,m.display,m.club,m.bio,m.preferred",
+    "UPDATE tokens t SET seen=now() FROM members m WHERE t.digest=$1 AND t.uid=m.uid AND t.expires>now() RETURNING m.uid,m.handle,m.role,m.display,m.club,m.bio,m.preferred,(m.avatar IS NOT NULL) AS has_avatar,m.avatar_v",
     [token(req)],
   );
   return rows[0] as
@@ -58,7 +58,11 @@ export async function user(db: DB, req: Request) {
         handle: string;
         role: string;
         display: string;
+        club: string;
+        bio: string;
         preferred: number;
+        has_avatar: boolean;
+        avatar_v: number;
       }
     | undefined;
 }
@@ -157,8 +161,8 @@ export async function account(req: Request, data: any) {
     if (action === "register" || action === "createMember") {
       if (action === "createMember")
         requireThat(
-          ["admin", "super"].includes((await user(db, req))?.role || ""),
-          "Administrator access required.",
+          (await user(db, req))?.role === "super",
+          "Only IUBDC can perform this action.",
           403,
         );
       requireThat(handle !== "iubdc", "That username is reserved.");

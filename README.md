@@ -44,10 +44,10 @@ A transcript judge cannot evaluate vocal delivery. Its two-bench decisions award
 
 | Access | Debater | Admin | IUBDC super admin |
 | --- | --- | --- | --- |
-| Browse, host, register and manage own profile | Yes | Yes | Yes |
-| Create and manage tournaments, member profiles and ballots | — | Yes | Yes |
-| View member directory and sign-in counts | — | Yes | Yes |
-| Grant admin access or delete shared sessions, events and accounts | — | — | Yes |
+| Browse, host, register and manage own profile & picture | Yes | Yes | Yes |
+| Create and run tournaments, draws and ballots | — | Yes | Yes |
+| View member directory and sign-in counts | — | — | Yes |
+| Create, edit or delete accounts, grant admin access, and delete sessions or tournaments | — | — | Yes |
 
 Admin privileges are checked by the server. Sign-ins include registration. Active means a signed-in browser contacted the account service within the last five minutes. Removing an account revokes its sessions. Public records remain until the owner removes them.
 

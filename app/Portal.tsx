@@ -438,7 +438,7 @@ export default function Portal({ view }: { view: string }) {
   const remote = !host && !s.joined;
   return (
     <>
-      <Top view={view} name={s.name} />
+      <Top view={view} name={s.name} me={club?.me} />
       {view === "" ? (
         <Home />
       ) : view === "sessions" ? (

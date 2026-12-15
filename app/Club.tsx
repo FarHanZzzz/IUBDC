@@ -34,6 +34,8 @@ import {
   LibraryBig,
   Gavel,
   Clock3,
+  Globe,
+  BarChart3,
 } from "lucide-react";
 import stats from "./stats.json";
 import {
@@ -56,19 +58,26 @@ import {
   ddURL,
   helloURL,
 } from "./library";
-import { Directory, Account, Credentials } from "./Community";
+import { Directory, Account, Credentials, Avatar } from "./Community";
 import { request } from "./sessionClient";
 import type { Studio } from "./studio";
 
 export function Brand() {
   return (
     <a href="/" className="seal">
-      <img src="/favicon.svg" alt="" width={46} height={48} />
       IUBDC
     </a>
   );
 }
-export function Top({ view, name }: { view: string; name?: string }) {
+export function Top({
+  view,
+  name,
+  me,
+}: {
+  view: string;
+  name?: string;
+  me?: Club["me"];
+}) {
   const [open, set] = useState(false);
   return (
     <header className="mast">
@@ -98,7 +107,7 @@ export function Top({ view, name }: { view: string; name?: string }) {
             Debate room
           </a>
           <a className="profileButton" aria-label="My profile" href="/profile">
-            {name && name !== "You" ? name[0].toUpperCase() : <UserRound />}
+            <Avatar person={me} name={name} fallback={<UserRound />} />
           </a>
           <button
             aria-label="Navigation"
@@ -213,19 +222,32 @@ export function Home() {
           </a>
         </div>
         <div className="topics">
-          {themes.map((title, i) => (
-            <a key={title} href={"/motions?topic=" + encodeURIComponent(title)}>
-              <span className={"drawing art" + i} />
-              <div>
-                <h3>{title}</h3>
-                <small>
-                  {count((stats.topics as Record<string, number>)[title] || 0)}{" "}
-                  motions
-                </small>
-              </div>
-              <ChevronRight />
-            </a>
-          ))}
+          {themes.map((title, i) => {
+            const icon = [
+              <Landmark key="pol" />,
+              <Globe key="ir" />,
+              <Scale key="law" />,
+              <BarChart3 key="econ" />,
+            ][i];
+            return (
+              <a
+                key={title}
+                href={"/motions?topic=" + encodeURIComponent(title)}
+              >
+                <span className="topicIcon">{icon}</span>
+                <div>
+                  <h3>{title}</h3>
+                  <small>
+                    {count(
+                      (stats.topics as Record<string, number>)[title] || 0,
+                    )}{" "}
+                    motions
+                  </small>
+                </div>
+                <ChevronRight />
+              </a>
+            );
+          })}
         </div>
         <div className="welcomeStrip">
           <div>
@@ -642,6 +664,8 @@ export type Club = {
     logins: number;
     last_login: string;
     hosted: number;
+    has_avatar?: boolean;
+    avatar_v?: number;
   };
   people: Club["me"][];
   events: {
@@ -684,6 +708,29 @@ export function ClubPages({
   const [saved, num] = useState(0);
   const [copy, mark] = useState(false);
   const [edit, editProfile] = useState(false);
+  async function fitPhoto(file: File): Promise<Blob> {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
+      throw Error("Choose a JPEG, PNG or WebP image.");
+    if (file.size <= 400000) return file;
+    const img = await createImageBitmap(file);
+    try {
+      const side = Math.min(512, Math.max(img.width, img.height));
+      const scale = side / Math.max(img.width, img.height);
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * scale));
+      c.height = Math.max(1, Math.round(img.height * scale));
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      for (const type of ["image/webp", "image/jpeg"]) {
+        const out = await new Promise<Blob | null>((resolve) =>
+          c.toBlob(resolve, type, 0.85),
+        );
+        if (out && out.size <= 400000) return out;
+      }
+      throw Error("Image is too large. Choose one under 400 KB.");
+    } finally {
+      img.close();
+    }
+  }
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("event") || "";
     setCurrent(id);
@@ -710,7 +757,8 @@ export function ClubPages({
     }
   }
   const me = club?.me,
-    admin = me?.role === "super" || me?.role === "admin";
+    root = me?.role === "super",
+    admin = root || me?.role === "admin";
   const total = s.history.reduce(
     (n, r) => n + r.log.reduce((n, o) => n + (o.synthetic ? 0 : o.seconds), 0),
     0,
@@ -787,7 +835,9 @@ export function ClubPages({
           <>
             <div className="panel member">
               <div className="row">
-                <span className="monogram">{name[0]}</span>
+                <span className="monogram">
+                  <Avatar person={me} name={name} />
+                </span>
                 <div>
                   <h2>{name}</h2>
                   <small>
@@ -814,6 +864,75 @@ export function ClubPages({
                   send({ ...d, action: "profile", format: Number(d.format) });
                 }}
               >
+                <div className="avatarRow">
+                  <span className="monogram">
+                    <Avatar person={me} name={name} />
+                  </span>
+                  <div className="fields">
+                    <label>
+                      Profile picture
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={busy}
+                        onChange={async (e) => {
+                          const input = e.currentTarget;
+                          const file = input.files?.[0];
+                          if (!file) return;
+                          wait(true);
+                          tell("");
+                          try {
+                            await request("avatar", await fitPhoto(file));
+                            setClub(
+                              await api("club", {
+                                action: "read",
+                                directory: root,
+                              }),
+                            );
+                          } catch (err) {
+                            tell(
+                              err instanceof Error
+                                ? err.message
+                                : "Could not upload picture.",
+                            );
+                          } finally {
+                            input.value = "";
+                            wait(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    <small>JPEG, PNG or WebP up to 400 KB.</small>
+                    {me.has_avatar && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          wait(true);
+                          tell("");
+                          try {
+                            setClub(
+                              await api("club", {
+                                action: "removeAvatar",
+                                directory: root,
+                              }),
+                            );
+                          } catch (err) {
+                            tell(
+                              err instanceof Error
+                                ? err.message
+                                : "Could not remove picture.",
+                            );
+                          } finally {
+                            wait(false);
+                          }
+                        }}
+                      >
+                        Remove picture
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <label>
                   Display name
                   <input
@@ -873,7 +992,7 @@ export function ClubPages({
               Sign out
             </button>
             <Credentials handle={me.handle} />
-            {admin && <Directory club={club} send={send} />}
+            {root && <Directory club={club} send={send} />}
           </>
         ) : !tournament ? (
           <>
