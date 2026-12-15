@@ -130,11 +130,14 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
             : existing.opp_uid;
       const judgeUid =
         stage === "Lobby" && judgeInvite ? null : existing.judge_uid;
+      const keepOpp =
+        oppMode === "Live opponent" && !(hostSide === 0 ? oppUid : govUid);
+      const keepJudge = judgeMode === "Human judge" && !judgeUid;
       await db.query(
         `UPDATE rooms SET motion=$2,format=$3,host_side=$4,opponent_mode=$5,judge_mode=$6,
           gov_name=$7,opp_name=$8,judge_name=$9,gov_uid=$10,opp_uid=$11,judge_uid=$12,
-          opponent_invite=COALESCE($13, CASE WHEN $5='Live opponent' AND $11 IS NULL AND $4=0 THEN opponent_invite WHEN $5='Live opponent' AND $10 IS NULL AND $4=1 THEN opponent_invite ELSE NULL END),
-          judge_invite=COALESCE($14, CASE WHEN $6='Human judge' AND $12 IS NULL THEN judge_invite ELSE NULL END),
+          opponent_invite=CASE WHEN $13::text IS NOT NULL THEN $13::text WHEN $18::boolean THEN opponent_invite ELSE NULL END,
+          judge_invite=CASE WHEN $14::text IS NOT NULL THEN $14::text WHEN $19::boolean THEN judge_invite ELSE NULL END,
           stage=$15,live_state=$16,round_id=COALESCE($17,round_id),updated=now()
          WHERE id=$1`,
         [
@@ -155,6 +158,8 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
           stage,
           liveState,
           roundId,
+          keepOpp,
+          keepJudge,
         ],
       );
     } else {
