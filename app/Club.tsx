@@ -34,8 +34,6 @@ import {
   LibraryBig,
   Gavel,
   Clock3,
-  Globe,
-  BarChart3,
 } from "lucide-react";
 import stats from "./stats.json";
 import {
@@ -222,32 +220,19 @@ export function Home() {
           </a>
         </div>
         <div className="topics">
-          {themes.map((title, i) => {
-            const icon = [
-              <Landmark key="pol" />,
-              <Globe key="ir" />,
-              <Scale key="law" />,
-              <BarChart3 key="econ" />,
-            ][i];
-            return (
-              <a
-                key={title}
-                href={"/motions?topic=" + encodeURIComponent(title)}
-              >
-                <span className="topicIcon">{icon}</span>
-                <div>
-                  <h3>{title}</h3>
-                  <small>
-                    {count(
-                      (stats.topics as Record<string, number>)[title] || 0,
-                    )}{" "}
-                    motions
-                  </small>
-                </div>
-                <ChevronRight />
-              </a>
-            );
-          })}
+          {themes.map((title, i) => (
+            <a key={title} href={"/motions?topic=" + encodeURIComponent(title)}>
+              <span className={"drawing art" + i} />
+              <div>
+                <h3>{title}</h3>
+                <small>
+                  {count((stats.topics as Record<string, number>)[title] || 0)}{" "}
+                  motions
+                </small>
+              </div>
+              <ChevronRight />
+            </a>
+          ))}
         </div>
         <div className="welcomeStrip">
           <div>

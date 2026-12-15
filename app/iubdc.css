@@ -288,29 +288,29 @@ footer a:hover {
   border-color: #8fa191;
   transform: translateY(-4px);
 }
-.topicIcon {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  margin-bottom: 18px;
-  background: #e2eee3;
-  color: #115845;
+.drawing {
+  display: block;
+  margin: 4px auto 16px;
+  width: 94%;
+  max-width: 267px;
+  aspect-ratio: 1.52;
+  background: url(/topics.webp) left top / 200% 200%;
+  mix-blend-mode: multiply;
 }
-.topics a:nth-child(2n) .topicIcon {
-  background: #f6edd6;
-  color: #8d5b14;
+.art1 {
+  background-position: right top;
 }
-.topicIcon svg {
-  width: 24px !important;
-  height: 24px !important;
+.art2 {
+  background-position: left bottom;
+}
+.art3 {
+  background-position: right bottom;
 }
 .topics h3 {
   font: 550 clamp(1.32rem, 1.85vw, 1.65rem) / 1.05 var(--serif);
   margin-bottom: 4px;
 }
-.topics a > svg {
+.topics svg {
   position: absolute;
   right: 15px;
   bottom: 22px;
@@ -844,14 +844,12 @@ footer .seal {
   .topics a {
     padding: 12px 13px 17px;
   }
-  .topics a > svg {
+  .topics svg {
     right: 7px;
     bottom: 17px;
   }
-  .topicIcon {
-    width: 44px;
-    height: 44px;
-    margin-bottom: 14px;
+  .drawing {
+    width: 100%;
   }
   .topics h3 {
     max-width: 90%;
@@ -926,7 +924,7 @@ footer .seal {
   .topics h3 {
     font-size: 1.52rem;
   }
-  .topics a > svg {
+  .topics svg {
     right: 18px;
   }
   .welcomeStrip {
@@ -1024,18 +1022,11 @@ footer .seal {
     font-size: 1.28rem;
     max-width: 100%;
   }
-  .topics a > svg {
+  .topics svg {
     display: none;
   }
-  .topicIcon {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    margin-bottom: 11px;
-  }
-  .topicIcon svg {
-    width: 20px !important;
-    height: 20px !important;
+  .drawing {
+    margin: 4px auto 11px;
   }
   footer .wrap {
     flex-wrap: wrap;
