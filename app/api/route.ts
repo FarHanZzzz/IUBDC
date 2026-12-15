@@ -17,9 +17,9 @@ export async function GET(req: Request) {
   try {
     const u = new URL(req.url);
     if (u.searchParams.get("task") === "archive")
-      return await transaction((db) => listing(db, u));
+      return await transaction((db) => listing(db, req, u));
     if (u.searchParams.get("task") === "avatar")
-      return await transaction((db) => avatarImage(db, u));
+      return await transaction((db) => avatarImage(db, req, u));
     return reply({
       ai: enabled,
       voice: gatewayEnabled,
@@ -86,6 +86,8 @@ export async function POST(req: Request) {
           me.uid,
         ]);
       } else if (task === "read") {
+        const me = await user(db, req);
+        check(me, "Sign in first.", 401);
         const row = (
           await db.query(
             "SELECT offer,answer FROM signals WHERE id=$1 AND expires>$2",
@@ -95,6 +97,8 @@ export async function POST(req: Request) {
         check(row, "Request a new invite.", 404);
         return reply(row);
       } else if (task === "answer") {
+        const me = await user(db, req);
+        check(me, "Sign in first.", 401);
         check(
           (
             await db.query(

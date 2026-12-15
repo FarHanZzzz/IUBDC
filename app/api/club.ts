@@ -4,7 +4,9 @@ const str = (v: unknown, n: number) =>
 const uuid = (s: unknown) =>
   typeof s === "string" &&
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
-export async function avatarImage(db: DB, u: URL) {
+export async function avatarImage(db: DB, req: Request, u: URL) {
+  const me = await user(db, req);
+  check(me, "Sign in first.", 401);
   const uid = u.searchParams.get("uid");
   check(uuid(uid), "Invalid member.");
   const row = (
@@ -292,6 +294,14 @@ export async function club(db: DB, req: Request, d: any) {
   }
   const member =
     op === "profile" || op === "removeAvatar" ? await user(db, req) : me;
+  if (!member)
+    return reply({
+      me: null,
+      people: [],
+      events: [],
+      entries: [],
+      fixtures: [],
+    });
   const people =
     root && d.directory
       ? await rows(

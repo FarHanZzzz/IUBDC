@@ -9,7 +9,7 @@ import {
   ClubPages,
   type Club,
 } from "./Club";
-import { Sessions, BallotForm, Scores } from "./Community";
+import { Sessions, BallotForm, Scores, Account } from "./Community";
 import { api, silence } from "./media";
 import { chosen } from "./debate";
 import { getSaved, toggleSaved } from "./library";
@@ -274,6 +274,14 @@ export default function Portal({ view }: { view: string }) {
         s.draw();
       })
       .catch((e) => {
+        if (!alive) return;
+        setClub({
+          me: undefined as any,
+          people: [],
+          events: [],
+          entries: [],
+          fixtures: [],
+        });
         if (view === "profile" || view === "tournaments") s.tell(e.message);
       });
 
@@ -441,6 +449,20 @@ export default function Portal({ view }: { view: string }) {
       <Top view={view} name={s.name} me={club?.me} />
       {view === "" ? (
         <Home />
+      ) : !club ? (
+        <div className="blank">Checking session…</div>
+      ) : !club.me ? (
+        <>
+          <section className="intro">
+            <div className="wrap">
+              <h1>My profile</h1>
+              <p>Sign in as a debater to continue</p>
+            </div>
+          </section>
+          <main className="wrap community">
+            <Account />
+          </main>
+        </>
       ) : view === "sessions" ? (
         <Sessions club={club} />
       ) : view === "motions" ? (

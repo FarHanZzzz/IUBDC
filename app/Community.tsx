@@ -67,8 +67,8 @@ export function Account() {
         <Landmark />
         <h2>IUBDC</h2>
         <p>Join the club to host a round and enter tournaments.</p>
-        <a href="/sessions">
-          Browse sessions <ArrowRight />
+        <a href="/">
+          Back to home <ArrowRight />
         </a>
       </div>
       <form
@@ -83,11 +83,16 @@ export function Account() {
               ...d,
               action: join ? "register" : "login",
             });
-            location.assign(
-              new URLSearchParams(location.search).get("next") === "setup"
+            const raw = new URLSearchParams(location.search).get("next") || "";
+            const safe =
+              raw === "setup"
                 ? "/setup"
-                : "/profile",
-            );
+                : /^\/(setup|motions|tournaments|sessions|history|room|profile)(\?[^#]*)?$/.test(
+                      raw,
+                    )
+                  ? raw
+                  : "/profile";
+            location.assign(safe);
           } catch (e) {
             tell((e as Error).message);
           } finally {

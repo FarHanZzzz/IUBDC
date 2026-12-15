@@ -131,6 +131,16 @@ export const token = (req: Request) =>
       .get("cookie")
       ?.match(/(?:^|; *)iubdc_session=([a-f0-9]{64})/)?.[1] || "",
   );
+export async function hasSession(sessionId?: string) {
+  if (!dbUrl || !sessionId || !/^[a-f0-9]{64}$/.test(sessionId)) return false;
+  return transaction(async (db) => {
+    const r = await db.query(
+      "SELECT 1 FROM tokens WHERE digest=$1 AND expires>now()",
+      [hash(sessionId)],
+    );
+    return (r.rowCount || 0) > 0;
+  });
+}
 export async function user(db: DB, req: Request) {
   const { rows } = await db.query(
     "UPDATE tokens t SET seen=now() FROM members m WHERE t.digest=$1 AND t.uid=m.uid AND t.expires>now() RETURNING m.uid,m.handle,m.role,m.display,m.club,m.bio,m.preferred,(m.avatar IS NOT NULL) AS has_avatar,m.avatar_v",
