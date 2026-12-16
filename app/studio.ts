@@ -388,7 +388,6 @@ export class Studio {
     if (this.canControl) return true;
     if (this.isJudge) return false;
     if (occ) return occ.uid === this.myUid;
-    if (this.mySlots.length >= 2) return false;
     if (this.mySide !== -1 && t.side !== this.mySide) return false;
     return true;
   }

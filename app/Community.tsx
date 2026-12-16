@@ -1515,7 +1515,6 @@ export function Sessions({ club }: { club?: Club }) {
                     ) : (
                       <>
                         {!r.is_judge &&
-                          (r.my_slots?.length || 0) < 2 &&
                           (r.gov_open || r.opp_open) && (
                             <div className="slotPickers">
                               {r.gov_open && (

@@ -70,6 +70,37 @@ export async function saveAvatar(db: DB, req: Request, blob: Blob) {
   );
   return reply({ ok: true });
 }
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function parseAvailability(raw: unknown) {
+  if (!Array.isArray(raw)) return [];
+  const out: { day: string; from: string; to: string; note: string }[] = [];
+  for (const item of raw.slice(0, 10)) {
+    if (!item || typeof item !== "object") continue;
+    const day = str((item as any).day, 8);
+    const from = str((item as any).from, 5);
+    const to = str((item as any).to, 5);
+    const note = str((item as any).note, 80);
+    if (
+      !(DAYS as readonly string[]).includes(day) ||
+      !TIME_RE.test(from) ||
+      !TIME_RE.test(to) ||
+      from >= to
+    ) {
+      continue;
+    }
+    out.push({ day, from, to, note });
+  }
+  out.sort(
+    (a, b) =>
+      DAYS.indexOf(a.day as (typeof DAYS)[number]) -
+        DAYS.indexOf(b.day as (typeof DAYS)[number]) ||
+      a.from.localeCompare(b.from),
+  );
+  return out;
+}
+
 export async function club(db: DB, req: Request, d: any) {
   const me = await user(db, req),
     root = me?.role === "super",
@@ -100,6 +131,37 @@ export async function club(db: DB, req: Request, d: any) {
     )
       check(admin, "Administrator access required.", 403);
     switch (op) {
+      case "availability": {
+        const slots = parseAvailability(d.availability);
+        await query(
+          "UPDATE members SET availability=$1::jsonb WHERE uid=$2",
+          JSON.stringify(slots),
+          uid,
+        );
+        break;
+      }
+      case "follow": {
+        const targetUid = str(d.targetUid, 64);
+        check(targetUid && targetUid !== uid, "Choose another debater to follow.");
+        const exists = (
+          await query("SELECT 1 FROM members WHERE uid=$1", targetUid)
+        ).rowCount;
+        check(exists, "Debater not found.", 404);
+        if (d.follow === false) {
+          await query(
+            "DELETE FROM follows WHERE follower_uid=$1 AND following_uid=$2",
+            uid,
+            targetUid,
+          );
+        } else {
+          await query(
+            "INSERT INTO follows(follower_uid,following_uid) VALUES($1,$2) ON CONFLICT DO NOTHING",
+            uid,
+            targetUid,
+          );
+        }
+        break;
+      }
       case "profile":
       case "editMember": {
         const name = str(d.name, 40);
@@ -383,24 +445,60 @@ export async function club(db: DB, req: Request, d: any) {
     }
   }
   const member =
-    op === "profile" || op === "removeAvatar" ? await user(db, req) : me;
+    op === "profile" || op === "removeAvatar" || op === "availability"
+      ? await user(db, req)
+      : me;
   if (!member)
     return reply({
       me: null,
       people: [],
+      fellows: [],
       events: [],
       entries: [],
       fixtures: [],
     });
+  const extraMe = (
+    await rows(
+      `SELECT availability,
+              (SELECT count(*)::int FROM follows WHERE following_uid=$1) AS followers_count,
+              (SELECT count(*)::int FROM follows WHERE follower_uid=$1) AS following_count
+       FROM members WHERE uid=$1`,
+      member.uid,
+    )
+  )[0];
+  const enrichedMe = {
+    ...member,
+    availability: Array.isArray(extraMe?.availability)
+      ? extraMe.availability
+      : [],
+    followers_count: Number(extraMe?.followers_count || 0),
+    following_count: Number(extraMe?.following_count || 0),
+  };
   const people =
     root && d.directory
       ? await rows(
           `SELECT uid,display,handle,email,club,bio,preferred,role,(m.avatar IS NOT NULL) AS has_avatar,avatar_v,(reset_requested IS NOT NULL) AS reset_requested,created,last_login,logins,EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online,(SELECT count(*)::int FROM rounds r WHERE r.owner=m.uid) AS hosted FROM members m ORDER BY created DESC`,
         )
       : [];
+  const fellows =
+    d.directory || d.community
+      ? await rows(
+          `SELECT m.uid,m.display,m.handle,m.club,m.bio,m.preferred,m.role,m.availability,
+                  (m.avatar IS NOT NULL) AS has_avatar,m.avatar_v,
+                  EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online,
+                  (SELECT count(*)::int FROM follows f WHERE f.following_uid=m.uid) AS followers_count,
+                  (SELECT count(*)::int FROM follows f WHERE f.follower_uid=m.uid) AS following_count,
+                  EXISTS(SELECT 1 FROM follows f WHERE f.follower_uid=$1 AND f.following_uid=m.uid) AS is_following
+           FROM members m
+           WHERE m.uid<>$1
+           ORDER BY online DESC, followers_count DESC, m.display ASC`,
+          member.uid,
+        )
+      : [];
   return reply({
-    me: member || null,
+    me: enrichedMe,
     people,
+    fellows,
     events: (await rows("SELECT * FROM events ORDER BY starts DESC")).map(
       (e) => ({ ...e, starts: Number(e.starts) }),
     ),

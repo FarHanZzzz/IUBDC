@@ -203,6 +203,7 @@ async function findActiveLockedRoom(
   db: DB,
   uid: string,
   excludeRoomId?: string,
+  includeOwner = false,
 ): Promise<{ id: string; motion: string } | null> {
   const row = (
     await db.query(
@@ -212,13 +213,15 @@ async function findActiveLockedRoom(
          AND ($2::uuid IS NULL OR id <> $2::uuid)
          AND NOT (kicked ? $1)
          AND (
-           judge_uid = $1
+           ($3::boolean AND owner = $1)
+           OR judge_uid = $1
            OR joined_uids ? $1
            OR EXISTS (SELECT 1 FROM jsonb_each(roster) e WHERE e.value->>'uid' = $1)
+           OR EXISTS (SELECT 1 FROM room_peers p WHERE p.room_id = rooms.id AND p.uid = $1 AND p.seen > $4)
          )
        ORDER BY updated DESC
        LIMIT 1`,
-      [uid, excludeRoomId || null],
+      [uid, excludeRoomId || null, includeOwner, Date.now() - 12000],
     )
   ).rows[0];
   return row ? { id: row.id, motion: row.motion } : null;
@@ -354,35 +357,34 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     const format = Number(d?.format);
     check([0, 1, 2].includes(format), "Invalid format.");
 
-    // Single active session lock for regular debaters
-    if (!isAdminRole(me.role)) {
-      const locked = await findActiveLockedRoom(db, me.uid, id);
-      check(
-        !locked,
-        locked
-          ? `You are still in an active debate session (“${locked.motion}”). Rejoin that room or wait until it ends before creating another.`
-          : "",
-        409,
-      );
-    }
+    // Single active room creation lock applies to EVERYONE (Debaters, Admins, AND Super Admins)!
+    // Nobody can create a new room until they close or complete the active room they are currently in/own.
+    const locked = await findActiveLockedRoom(db, me.uid, id, true);
+    check(
+      !locked,
+      locked
+        ? `You already have an active debate room (“${locked.motion}”). Close or finish your current room before creating another.`
+        : "",
+      409,
+    );
 
-    // Prevent duplicate rooms (same motion & format already open in Lobby, or same owner with active room on same motion & format)
+    // Prevent duplicate rooms (same motion & format already active in Lobby or Live)
     const duplicate = (
       await db.query(
         `SELECT id, owner, stage FROM rooms
          WHERE lower(trim(motion)) = lower(trim($1))
            AND format = $2
            AND ((stage='Lobby' AND updated > now() - interval '6 hours')
-             OR (stage='Live' AND owner=$3 AND updated > now() - interval '4 hours'))
-           AND id <> $4
+             OR (stage='Live' AND updated > now() - interval '4 hours'))
+           AND id <> $3
          ORDER BY updated DESC
          LIMIT 1`,
-        [motion, format, me.uid, id],
+        [motion, format, id],
       )
     ).rows[0];
     check(
       !duplicate,
-      "An open debate room for this motion and format already exists on Debate Sessions. Join the existing room or choose a different motion.",
+      "An active debate room for this exact motion and format already exists on Debate Sessions. Join the existing room or choose a different motion.",
       409,
     );
 
@@ -408,26 +410,34 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const validSideSlots = speakerSlots(format).filter(
         (s) => s.side === hostSide,
       );
-      const requestedSlot =
-        d?.slot !== undefined && d?.slot !== null && d?.slot !== ""
-          ? Number(d.slot)
+      const validIndexSet = new Set(validSideSlots.map((s) => s.index));
+      const requestedList: number[] = Array.isArray(d?.slots)
+        ? d.slots
+            .map((x: unknown) => Number(x))
+            .filter((n: number) => validIndexSet.has(n))
+        : [];
+      if (!requestedList.length) {
+        const requestedSlot =
+          d?.slot !== undefined && d?.slot !== null && d?.slot !== ""
+            ? Number(d.slot)
+            : validSideSlots[0]?.index ?? hostSide;
+        const chosenSlot = validIndexSet.has(requestedSlot)
+          ? requestedSlot
           : validSideSlots[0]?.index ?? hostSide;
-      const chosenSlot = validSideSlots.some((s) => s.index === requestedSlot)
-        ? requestedSlot
-        : validSideSlots[0]?.index ?? hostSide;
-      roster[String(chosenSlot)] = { uid: me.uid, name: displayName };
-      if (
-        d?.secondSlot !== undefined &&
-        d?.secondSlot !== null &&
-        d?.secondSlot !== ""
-      ) {
-        const second = Number(d.secondSlot);
+        requestedList.push(chosenSlot);
         if (
-          second !== chosenSlot &&
-          validSideSlots.some((s) => s.index === second)
+          d?.secondSlot !== undefined &&
+          d?.secondSlot !== null &&
+          d?.secondSlot !== ""
         ) {
-          roster[String(second)] = { uid: me.uid, name: displayName };
+          const second = Number(d.secondSlot);
+          if (second !== chosenSlot && validIndexSet.has(second)) {
+            requestedList.push(second);
+          }
         }
+      }
+      for (const sIdx of Array.from(new Set(requestedList))) {
+        roster[String(sIdx)] = { uid: me.uid, name: displayName };
       }
       if (!isAdminRole(me.role)) joinedUids.push(me.uid);
     } else if (joinMode === "judge") {
@@ -656,14 +666,6 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         delete roster[k];
       }
     }
-    const myCount = Object.entries(roster).filter(
-      ([k, entry]) => entry.uid === me.uid && k !== slotKey,
-    ).length;
-    check(
-      myCount < 2,
-      "You can hold at most 2 speaker positions. Leave a seat first to switch.",
-      409,
-    );
 
     roster[slotKey] = { uid: me.uid, name: me.display };
     state.c.names = namesFromRoster(roster);
@@ -751,12 +753,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const otherSide = myEntries.some(([k]) => Number(k) % 2 !== slotInfo.side);
       check(
         !otherSide,
-        "Leave your seat on the other bench before switching sides.",
-        409,
-      );
-      check(
-        myEntries.length < 2,
-        "You can choose at most 2 speaker positions. Leave a seat first to switch.",
+        "Release your seat on the other bench before switching sides.",
         409,
       );
       roster[slotKey] = { uid: me.uid, name: label };

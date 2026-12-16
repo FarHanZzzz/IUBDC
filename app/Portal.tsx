@@ -278,7 +278,11 @@ export default function Portal({ view }: { view: string }) {
     updateSaved(getSaved());
     let alive = true;
 
-    api("club", { action: "read", directory: view === "profile" })
+    api("club", {
+      action: "read",
+      directory: view === "profile",
+      community: view === "profile",
+    })
       .then((d) => {
         if (!alive) return;
         setClub(d);
@@ -293,6 +297,7 @@ export default function Portal({ view }: { view: string }) {
         setClub({
           me: undefined as any,
           people: [],
+          fellows: [],
           events: [],
           entries: [],
           fixtures: [],
@@ -1233,7 +1238,7 @@ export default function Portal({ view }: { view: string }) {
                         </>
                       ) : (
                         <>
-                          <Users size={16} /> Your seats ({s.mySlots.length}/2)
+                          <Users size={16} /> Your seats ({s.mySlots.length})
                         </>
                       )}
                     </h3>
@@ -1250,17 +1255,18 @@ export default function Portal({ view }: { view: string }) {
                             disabled={busy}
                             onClick={() => run(() => s.leaveSeat(slotIdx))}
                           >
-                            Leave seat
+                            Release seat
                           </button>
                         </div>
                       ))}
                     </div>
                   )}
 
-                  {!s.isJudge && s.mySlots.length < 2 && (
+                  {!s.isJudge && (
                     <small className="lobbyHint">
-                      Click any open (+) speaker position in the chamber to
-                      claim up to 2 positions on your side.
+                      Click any open (+) position on your bench in the chamber
+                      to claim multiple seats (e.g. 1st &amp; 3rd speaker), or
+                      click Release seat anytime.
                     </small>
                   )}
 

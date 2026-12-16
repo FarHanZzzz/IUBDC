@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS iubdc.members(
  club text NOT NULL DEFAULT '', bio text NOT NULL DEFAULT '', preferred smallint NOT NULL DEFAULT 1,
  role text NOT NULL DEFAULT 'member' CHECK(role IN ('member','super','admin')),
  avatar bytea, avatar_mime text, avatar_v integer NOT NULL DEFAULT 0,
+ availability jsonb NOT NULL DEFAULT '[]'::jsonb,
  reset_hash text, reset_expires timestamptz, reset_requested timestamptz,
  created timestamptz DEFAULT now(), last_login timestamptz, logins integer DEFAULT 0,
  CHECK((role='super')=(handle='iubdc'))
@@ -68,10 +69,19 @@ ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT '
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar bytea;
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar_mime text;
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar_v integer NOT NULL DEFAULT 0;
+ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS availability jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS reset_hash text;
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS reset_expires timestamptz;
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS reset_requested timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS members_email_unique ON iubdc.members(lower(email)) WHERE email <> '';
+CREATE TABLE IF NOT EXISTS iubdc.follows(
+ follower_uid text REFERENCES iubdc.members ON DELETE CASCADE,
+ following_uid text REFERENCES iubdc.members ON DELETE CASCADE,
+ created timestamptz DEFAULT now(),
+ PRIMARY KEY(follower_uid, following_uid),
+ CHECK(follower_uid <> following_uid)
+);
+CREATE INDEX IF NOT EXISTS follows_following ON iubdc.follows(following_uid);
 CREATE TABLE IF NOT EXISTS iubdc.tokens(
  digest text PRIMARY KEY, uid text REFERENCES iubdc.members ON DELETE CASCADE, expires timestamptz NOT NULL, seen timestamptz DEFAULT now()
 );
@@ -189,10 +199,10 @@ async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, to_regclass('iubdc.follows') AS fl, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='availability') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.av || !checkRow?.rr) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.fl || !checkRow?.av || !checkRow?.rr) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }

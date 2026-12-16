@@ -1205,6 +1205,28 @@ export function Library({ club }: { club?: Club }) {
     </>
   );
 }
+export type AvailabilitySlot = {
+  day: string;
+  from: string;
+  to: string;
+  note: string;
+};
+export type FellowDebater = {
+  uid: string;
+  display: string;
+  handle: string;
+  club: string;
+  bio: string;
+  preferred: number;
+  role: string;
+  availability: AvailabilitySlot[];
+  has_avatar?: boolean;
+  avatar_v?: number;
+  online: boolean;
+  followers_count: number;
+  following_count: number;
+  is_following: boolean;
+};
 export type Club = {
   me: {
     uid: string;
@@ -1222,8 +1244,12 @@ export type Club = {
     has_avatar?: boolean;
     avatar_v?: number;
     reset_requested?: boolean;
+    availability?: AvailabilitySlot[];
+    followers_count?: number;
+    following_count?: number;
   };
   people: Club["me"][];
+  fellows?: FellowDebater[];
   events: {
     id: string;
     title: string;
@@ -1243,6 +1269,277 @@ export type Club = {
     invite: string;
   }[];
 };
+const WEEK_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+function fmt12(hhmm: string) {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  if (Number.isNaN(h)) return hhmm;
+  const ampm = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 || 12;
+  return `${h12}:${mStr || "00"} ${ampm}`;
+}
+
+function AvailabilitySection({
+  slots,
+  busy,
+  onSave,
+}: {
+  slots: AvailabilitySlot[];
+  busy: boolean;
+  onSave: (next: AvailabilitySlot[]) => Promise<void>;
+}) {
+  const [list, setList] = useState<AvailabilitySlot[]>(slots);
+  const [day, setDay] = useState<string>("Mon");
+  const [from, setFrom] = useState("18:00");
+  const [to, setTo] = useState("21:00");
+  const [note, setNote] = useState("");
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    setList(slots);
+  }, [slots]);
+
+  function addSlot() {
+    setMsg("");
+    if (!from || !to || from >= to) {
+      setMsg("End time must be later than start time.");
+      return;
+    }
+    if (list.length >= 10) {
+      setMsg("You can list up to 10 free time slots.");
+      return;
+    }
+    const next = [...list, { day, from, to, note: note.trim().slice(0, 80) }];
+    setList(next);
+    setNote("");
+    void onSave(next).then(() => setMsg("Free time saved."));
+  }
+
+  function removeSlot(idx: number) {
+    const next = list.filter((_, i) => i !== idx);
+    setList(next);
+    void onSave(next).then(() => setMsg("Updated."));
+  }
+
+  return (
+    <section className="panel fields">
+      <div className="row spread">
+        <h3>
+          <Clock3 size={18} /> My Free &amp; Available Times
+        </h3>
+        <small>{list.length} / 10 slots</small>
+      </div>
+      <small>
+        Share when you are free to debate so fellow debaters can find and reach
+        you for practice rounds.
+      </small>
+      {list.length > 0 ? (
+        <div className="availList">
+          {list.map((sl, i) => (
+            <div key={i} className="availChip">
+              <span>
+                <strong>{sl.day}</strong> · {fmt12(sl.from)} – {fmt12(sl.to)}
+                {sl.note ? ` · ${sl.note}` : ""}
+              </span>
+              <button
+                type="button"
+                className="plain danger"
+                aria-label="Remove time slot"
+                disabled={busy}
+                onClick={() => removeSlot(i)}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <small style={{ color: "#64748b" }}>
+          No free times added yet. Add a day and time range below.
+        </small>
+      )}
+      <div className="availForm">
+        <label>
+          Day
+          <select value={day} onChange={(e) => setDay(e.target.value)}>
+            {WEEK_DAYS.map((d) => (
+              <option key={d} value={d}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          From
+          <input
+            type="time"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <label>
+          To
+          <input
+            type="time"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+          />
+        </label>
+        <label className="availNoteField">
+          Note (optional)
+          <input
+            type="text"
+            maxLength={80}
+            value={note}
+            placeholder="e.g. Open for AP / BP practice"
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="greenBtn"
+          disabled={busy}
+          onClick={addSlot}
+        >
+          <Plus size={15} /> Add free time
+        </button>
+      </div>
+      {msg && <small role="status">{msg}</small>}
+    </section>
+  );
+}
+
+function FellowDebatersSection({
+  fellows,
+  busy,
+  onFollow,
+}: {
+  fellows: FellowDebater[];
+  busy: boolean;
+  onFollow: (targetUid: string, follow: boolean) => Promise<void>;
+}) {
+  const [term, setTerm] = useState("");
+  const [tab, setTab] = useState<"all" | "following" | "free">("all");
+  const q = term.trim().toLowerCase();
+  const visible = fellows.filter((f) => {
+    if (tab === "following" && !f.is_following) return false;
+    if (tab === "free" && !(f.availability && f.availability.length > 0))
+      return false;
+    if (!q) return true;
+    const availText = (f.availability || [])
+      .map((a) => `${a.day} ${a.note}`)
+      .join(" ");
+    return [f.display, f.handle, f.club, f.bio, availText]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  });
+
+  return (
+    <section className="panel fields">
+      <div className="row spread" style={{ flexWrap: "wrap", gap: 10 }}>
+        <h3>
+          <Users size={18} /> Fellow Debaters ({fellows.length})
+        </h3>
+        <div className="toggle">
+          <button
+            type="button"
+            className={tab === "all" ? "on" : ""}
+            onClick={() => setTab("all")}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            className={tab === "following" ? "on" : ""}
+            onClick={() => setTab("following")}
+          >
+            Following ({fellows.filter((f) => f.is_following).length})
+          </button>
+          <button
+            type="button"
+            className={tab === "free" ? "on" : ""}
+            onClick={() => setTab("free")}
+          >
+            Free times
+          </button>
+        </div>
+      </div>
+      <div className="searchbox">
+        <Search />
+        <input
+          type="search"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          placeholder="Search debaters by name, @username, club, or free day (e.g. Mon)"
+          aria-label="Search fellow debaters"
+        />
+      </div>
+      {!visible.length ? (
+        <small>No matching debaters found.</small>
+      ) : (
+        <div className="debaterGrid">
+          {visible.map((f) => (
+            <article key={f.uid} className="debaterCard">
+              <div className="row spread" style={{ alignItems: "flex-start" }}>
+                <div className="row" style={{ gap: 10, minWidth: 0 }}>
+                  <span className="directoryAvatar">
+                    <Avatar person={f} name={f.display} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <strong>
+                      {f.display}
+                      {f.online && (
+                        <span
+                          className="speakDot"
+                          title="Online now"
+                          style={{ marginLeft: 6 }}
+                        />
+                      )}
+                    </strong>
+                    <small style={{ display: "block" }}>
+                      @{f.handle} · {f.club || "IUBDC"} · {formats[f.preferred]}
+                    </small>
+                    <small style={{ display: "block", color: "#51645d" }}>
+                      {f.followers_count} follower
+                      {f.followers_count === 1 ? "" : "s"} ·{" "}
+                      {f.following_count} following
+                    </small>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={f.is_following ? "plain" : "greenBtn"}
+                  disabled={busy}
+                  onClick={() => void onFollow(f.uid, !f.is_following)}
+                >
+                  {f.is_following ? "Following" : "Follow"}
+                </button>
+              </div>
+              {f.bio && <p className="debaterBio">{f.bio}</p>}
+              {f.availability && f.availability.length > 0 ? (
+                <div className="availList">
+                  {f.availability.map((sl, idx) => (
+                    <span key={idx} className="availTag">
+                      <Clock3 size={11} />
+                      <strong>{sl.day}</strong> {fmt12(sl.from)}–{fmt12(sl.to)}
+                      {sl.note ? ` · ${sl.note}` : ""}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <small style={{ color: "#64748b" }}>
+                  No free schedule posted yet
+                </small>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function ClubPages({
   view,
   s,
@@ -1297,7 +1594,11 @@ export function ClubPages({
     wait(true);
     tell("");
     try {
-      const c = await api("club", { ...data, directory: view === "profile" });
+      const c = await api("club", {
+        ...data,
+        directory: view === "profile",
+        community: view === "profile",
+      });
       setClub(c);
       create(false);
       editProfile(false);
@@ -1371,6 +1672,10 @@ export function ClubPages({
                         : "Debater"}{" "}
                     · {me.club || "Independent"} · {formats[me.preferred]}
                     {me.email ? " · " + me.email : ""}
+                  </small>
+                  <small style={{ display: "block", marginTop: 4 }}>
+                    <strong>{me.followers_count || 0}</strong> followers ·{" "}
+                    <strong>{me.following_count || 0}</strong> following
                   </small>
                 </div>
               </div>
@@ -1539,6 +1844,20 @@ export function ClubPages({
                 </a>
               ))}
             </div>
+            <AvailabilitySection
+              slots={me.availability || []}
+              busy={busy}
+              onSave={(availability) =>
+                send({ action: "availability", availability })
+              }
+            />
+            <FellowDebatersSection
+              fellows={club.fellows || []}
+              busy={busy}
+              onFollow={(targetUid, follow) =>
+                send({ action: "follow", targetUid, follow })
+              }
+            />
             <button
               onClick={async () => {
                 await request("account", { action: "logout" });
@@ -1902,14 +2221,18 @@ export function Setup({
   const [field, fields] = useState({
     name: "",
     joinMode: "speaker" as "speaker" | "judge" | "observer",
-    roleIndex: 0,
-    secondRoleIndex: -1,
+    pickedSlots: [] as number[],
     side: 0,
     f: 1,
     seconds: 120,
     prep: false,
     fixture: "",
   });
+  const [activeRoom, setActiveRoom] = useState<{
+    id: string;
+    motion: string;
+    canClose: boolean;
+  } | null>(null);
   const [motion, select] = useState<Motion>();
   const [randomizing, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -1923,8 +2246,7 @@ export function Setup({
       update({
         name: draft.name || "",
         joinMode: draft.joinMode || "speaker",
-        roleIndex: Number(draft.roleIndex || 0),
-        secondRoleIndex: Number(draft.secondRoleIndex ?? -1),
+        pickedSlots: Array.isArray(draft.pickedSlots) ? draft.pickedSlots : [],
         side: draft.side === 1 ? 1 : 0,
         f: [0, 1, 2].includes(Number(draft.f)) ? Number(draft.f) : 1,
         seconds: Number(draft.seconds || 120),
@@ -1934,8 +2256,7 @@ export function Setup({
     if (fixture) {
       update({
         joinMode: "speaker",
-        roleIndex: 0,
-        secondRoleIndex: -1,
+        pickedSlots: [],
         fixture: fixture.fixture,
         side: 0,
         f: fixture.format,
@@ -1943,16 +2264,32 @@ export function Setup({
     }
   }, []);
   useEffect(() => {
-    if (club?.me) {
-      fields((x) => ({
-        ...x,
-        name: x.name || club.me.display,
-        f:
-          x.fixture || sessionStorage.getItem("draft")
-            ? x.f
-            : club.me.preferred,
-      }));
-    }
+    if (!club?.me) return;
+    fields((x) => ({
+      ...x,
+      name: x.name || club.me.display,
+      f:
+        x.fixture || sessionStorage.getItem("draft")
+          ? x.f
+          : club.me.preferred,
+    }));
+    // Check if the current user already owns or is seated in an active room (applies to everyone!)
+    request("archive&id=&q=&page=0")
+      .then((res) => {
+        const mine = (res.rooms || []).find(
+          (r: any) => r.is_mine || r.is_seated || r.is_judge,
+        );
+        if (mine) {
+          setActiveRoom({
+            id: mine.id,
+            motion: mine.motion,
+            canClose: !!mine.can_close,
+          });
+        } else {
+          setActiveRoom(null);
+        }
+      })
+      .catch(() => {});
   }, [club]);
   async function shuffle() {
     setBusy(true);
@@ -1972,13 +2309,37 @@ export function Setup({
     location.assign("/motions");
   }
   const sideSlots = speakerSlots(field.f).filter((sl) => sl.side === field.side);
-  const primarySlot = sideSlots[field.roleIndex] ?? sideSlots[0];
-  const secondarySlot =
-    field.secondRoleIndex >= 0 ? sideSlots[field.secondRoleIndex] : undefined;
+  const validSideIndices = new Set(sideSlots.map((sl) => sl.index));
+  const selectedSlots = field.pickedSlots.filter((idx) =>
+    validSideIndices.has(idx),
+  );
+  const effectiveSlots =
+    selectedSlots.length > 0
+      ? selectedSlots
+      : sideSlots[0]
+        ? [sideSlots[0].index]
+        : [];
+
+  function toggleSetupSlot(slotIndex: number) {
+    const current = effectiveSlots;
+    const exists = current.includes(slotIndex);
+    const next = exists
+      ? current.length > 1
+        ? current.filter((x) => x !== slotIndex)
+        : current
+      : [...current, slotIndex];
+    update({ pickedSlots: next });
+  }
 
   async function createAndGo(destination: "room" | "sessions") {
     if (!field.name.trim()) {
       tell("Enter your display name.");
+      return;
+    }
+    if (activeRoom) {
+      tell(
+        `You already have an active room (“${activeRoom.motion}”). Close it before creating another.`,
+      );
       return;
     }
     setCreating(true);
@@ -1998,11 +2359,7 @@ export function Setup({
         fixture: field.fixture || undefined,
         joinMode: effectiveMode,
         side: field.side,
-        slot: primarySlot?.index,
-        secondSlot:
-          secondarySlot && secondarySlot.index !== primarySlot?.index
-            ? secondarySlot.index
-            : undefined,
+        slots: effectiveMode === "speaker" ? effectiveSlots : undefined,
         displayName: field.name.trim(),
       });
       if (field.fixture && res.id) {
@@ -2037,6 +2394,35 @@ export function Setup({
         </p>
       </Intro>
       <main className="wrap prepGrid">
+        {activeRoom && (
+          <section className="panel activeSessionBanner row spread" style={{ gridColumn: "1 / -1" }}>
+            <div>
+              <strong>You already have an active debate room</strong>
+              <p>
+                “{activeRoom.motion}” is still open. Close or finish your
+                current room before creating a new one.
+              </p>
+            </div>
+            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+              <a className="greenBtn" href={"/room?room=" + activeRoom.id}>
+                Open active room
+              </a>
+              {activeRoom.canClose && (
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={async () => {
+                    if (!confirm("Close your current debate room?")) return;
+                    await api("roomClose", { id: activeRoom.id }).catch(() => {});
+                    setActiveRoom(null);
+                  }}
+                >
+                  Close current room
+                </button>
+              )}
+            </div>
+          </section>
+        )}
         <section className="panel fields">
           <h3>
             <Users />
@@ -2102,9 +2488,7 @@ export function Setup({
                       disabled={fixture}
                       key={v}
                       className={field.side === i ? "on" : ""}
-                      onClick={() =>
-                        update({ side: i, roleIndex: 0, secondRoleIndex: -1 })
-                      }
+                      onClick={() => update({ side: i, pickedSlots: [] })}
                     >
                       {i ? <Scale /> : <Landmark />}
                       {v}
@@ -2112,47 +2496,25 @@ export function Setup({
                   ))}
                 </div>
               </div>
-              <label>
-                Primary speaking position
-                <select
-                  value={field.roleIndex}
-                  onChange={(e) =>
-                    update({
-                      roleIndex: +e.target.value,
-                      secondRoleIndex:
-                        field.secondRoleIndex === +e.target.value
-                          ? -1
-                          : field.secondRoleIndex,
-                    })
-                  }
-                >
-                  {sideSlots.map((sl, i) => (
-                    <option key={sl.index} value={i}>
-                      {sl.role}
-                    </option>
+              <div className="field">
+                Choose your speaking seat(s) — pick one or multiple (e.g. 1st &amp; 3rd)
+                <div className="checklistGrid" style={{ marginTop: 6 }}>
+                  {sideSlots.map((sl) => (
+                    <label key={sl.index} className="checkItem">
+                      <input
+                        type="checkbox"
+                        checked={effectiveSlots.includes(sl.index)}
+                        onChange={() => toggleSetupSlot(sl.index)}
+                      />
+                      <span>{sl.role}</span>
+                    </label>
                   ))}
-                </select>
-              </label>
-              {sideSlots.length > 1 && (
-                <label>
-                  Second speaking position (optional — max 2 seats)
-                  <select
-                    value={field.secondRoleIndex}
-                    onChange={(e) =>
-                      update({ secondRoleIndex: +e.target.value })
-                    }
-                  >
-                    <option value={-1}>None (leave open for a teammate)</option>
-                    {sideSlots.map((sl, i) =>
-                      i === field.roleIndex ? null : (
-                        <option key={sl.index} value={i}>
-                          {sl.role}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </label>
-              )}
+                </div>
+                <small>
+                  You can release any seat or take additional open seats anytime
+                  inside the lobby.
+                </small>
+              </div>
             </>
           )}
           <div className="row spread">
@@ -2180,8 +2542,7 @@ export function Setup({
               update({
                 f: +e.target.value,
                 prep: false,
-                roleIndex: 0,
-                secondRoleIndex: -1,
+                pickedSlots: [],
               });
             }}
           >
@@ -2315,7 +2676,7 @@ export function Setup({
               <div className="row">
                 <button
                   className="primary"
-                  disabled={creating}
+                  disabled={creating || !!activeRoom}
                   onClick={() => void createAndGo("room")}
                 >
                   <Mic />
@@ -2325,7 +2686,7 @@ export function Setup({
                   <button
                     type="button"
                     className="greenBtn"
-                    disabled={creating}
+                    disabled={creating || !!activeRoom}
                     onClick={() => void createAndGo("sessions")}
                   >
                     <Plus />
@@ -2409,7 +2770,7 @@ export function Chamber({
               </p>
             )}
             <div className="row">
-              {!occ && !s.isJudge && !s.isAudience && s.mySlots.length < 2 && (s.mySide === -1 || s.mySide === scheduled[slot]?.side) && (
+              {!occ && !s.isJudge && !s.isAudience && (s.mySide === -1 || s.mySide === scheduled[slot]?.side) && (
                 <button
                   type="button"
                   className="greenBtn"
@@ -2426,7 +2787,7 @@ export function Chamber({
                   disabled={busy}
                   onClick={() => void act(() => s.leaveSeat(slot))}
                 >
-                  Leave speaker seat
+                  Release speaker seat
                 </button>
               )}
               {s.canControl && occ && !isMine && (

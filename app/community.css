@@ -1030,3 +1030,230 @@
   background: #f5f7f2;
   border: 1px solid var(--line);
 }
+
+
+/* Follow Debaters & Available Free Times */
+.availList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.availChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #edf5f0;
+  border: 1px solid #c6dfd1;
+  color: #0e4a39;
+  font-size: 0.82rem;
+}
+.availChip button {
+  padding: 0 4px;
+  font-size: 1rem;
+  line-height: 1;
+}
+.availTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #eef6f1;
+  border: 1px solid #cde2d6;
+  color: #115845;
+  font-size: 0.74rem;
+}
+.availForm {
+  display: grid;
+  grid-template-columns: 100px 125px 125px minmax(140px, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.availForm label {
+  font-size: 0.8rem;
+}
+.debaterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 14px;
+}
+.debaterCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fbfcf9;
+}
+.debaterBio {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #3b4f48;
+  line-height: 1.45;
+}
+
+/* Comprehensive Mobile Optimization (360px - 740px) */
+@media (max-width: 740px) {
+  body {
+    overflow-x: clip;
+  }
+  main.wrap {
+    padding-bottom: 84px;
+  }
+  .roomView .title {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .roomView .title > .row:first-child {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .roomView .titleButtons {
+    justify-content: flex-end;
+  }
+  .liveClockStrip {
+    top: 58px;
+    padding: 10px 14px;
+    gap: 10px;
+    border-radius: 12px;
+  }
+  .liveClockMeta strong {
+    font-size: 0.86rem;
+  }
+  .liveClockDigits {
+    font-size: 1.25rem;
+  }
+  .roomView .hall {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+    padding: 14px !important;
+  }
+  .roomView .hall .judgeSeat,
+  .roomView .hall .bench,
+  .roomView .hall .floorClock {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    translate: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+  }
+  .roomView .hall .judgeSeat {
+    min-height: 64px;
+  }
+  .roomView .hall .floorClock {
+    order: -1;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(4, 30, 23, 0.78);
+    backdrop-filter: blur(6px);
+  }
+  .roomView .hall .person {
+    height: 180px !important;
+    max-height: 195px !important;
+  }
+  .roomView .tools {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .roomView .tools .media {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .roomView .tools .time {
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .liveTilesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .judgeDeck {
+    margin: 0;
+    padding: 12px;
+  }
+  .judgeQuickBtns {
+    grid-template-columns: 1fr;
+  }
+  .swapRow {
+    grid-template-columns: 1fr;
+  }
+  .swapRow button {
+    width: 100%;
+  }
+  .roomSidebar {
+    padding-bottom: 24px;
+  }
+  .roomGrid {
+    grid-template-columns: 1fr;
+  }
+  .seatRow {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .joinSideRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .joinSideRow select,
+  .joinSideRow button {
+    width: 100%;
+  }
+  .roomActions {
+    flex-wrap: wrap;
+  }
+  .roomActions > a,
+  .roomActions > button {
+    flex: 1 1 130px;
+    justify-content: center;
+    text-align: center;
+  }
+  .activeSessionBanner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .prepGrid {
+    grid-template-columns: 1fr !important;
+  }
+  .toggle {
+    flex-wrap: wrap;
+  }
+  .toggle button {
+    flex: 1 1 105px;
+    min-height: 42px;
+  }
+  .availForm {
+    grid-template-columns: 1fr 1fr;
+  }
+  .availForm .availNoteField,
+  .availForm > button {
+    grid-column: 1 / -1;
+  }
+  .debaterGrid {
+    grid-template-columns: 1fr;
+  }
+  .localRecRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .localRecRow audio {
+    width: 100%;
+  }
+  .customCritRow {
+    flex-wrap: wrap;
+  }
+  .customCritRow input[type="text"] {
+    flex: 1 1 160px;
+  }
+}

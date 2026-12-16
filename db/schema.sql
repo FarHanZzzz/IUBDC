@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS members(
  club text NOT NULL DEFAULT '', bio text NOT NULL DEFAULT '', preferred smallint NOT NULL DEFAULT 1,
  role text NOT NULL DEFAULT 'member' CHECK(role IN ('member','super','admin')),
  avatar bytea, avatar_mime text, avatar_v integer NOT NULL DEFAULT 0,
+ availability jsonb NOT NULL DEFAULT '[]'::jsonb,
  reset_hash text, reset_expires timestamptz, reset_requested timestamptz,
  created timestamptz DEFAULT now(), last_login timestamptz, logins integer DEFAULT 0,
  CHECK((role='super')=(handle='iubdc'))
@@ -16,10 +17,19 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT '';
 ALTER TABLE members ADD COLUMN IF NOT EXISTS avatar bytea;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS avatar_mime text;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS avatar_v integer NOT NULL DEFAULT 0;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS availability jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS reset_hash text;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS reset_expires timestamptz;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS reset_requested timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS members_email_unique ON members(lower(email)) WHERE email <> '';
+CREATE TABLE IF NOT EXISTS follows(
+ follower_uid text REFERENCES members ON DELETE CASCADE,
+ following_uid text REFERENCES members ON DELETE CASCADE,
+ created timestamptz DEFAULT now(),
+ PRIMARY KEY(follower_uid, following_uid),
+ CHECK(follower_uid <> following_uid)
+);
+CREATE INDEX IF NOT EXISTS follows_following ON follows(following_uid);
 CREATE TABLE IF NOT EXISTS tokens(
  digest text PRIMARY KEY, uid text REFERENCES members ON DELETE CASCADE, expires timestamptz NOT NULL, seen timestamptz DEFAULT now()
 );
