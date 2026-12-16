@@ -123,7 +123,7 @@ export async function club(db: DB, req: Request, d: any) {
               targetUid,
             )
           ).rowCount;
-          check(!taken, "That Gmail address is already registered.", 409);
+          check(!taken, "That email address is already registered.", 409);
         }
         const r = await query(
           "UPDATE members SET display=$1,club=$2,bio=$3,preferred=$4,email=CASE WHEN $5='' THEN email ELSE $5 END WHERE uid=$6 AND (role!='super' OR uid=$7)",
@@ -156,10 +156,10 @@ export async function club(db: DB, req: Request, d: any) {
         check(
           recipients.length > 0,
           targetUid
-            ? "That member does not have a Gmail address saved yet."
-            : "No registered members have a Gmail address saved yet (only club account " +
+            ? "That member does not have an email address saved yet."
+            : "No registered members have an email address saved yet (only club account " +
                 OFFICIAL_GMAIL +
-                " exists). Debaters get added automatically as soon as they register or save Gmail in Edit profile.",
+                " exists). Debaters get added automatically as soon as they register or save their email in Edit profile.",
         );
         const toAddr = targetUid ? recipients[0] : senderGmail;
         const bccList = targetUid ? [] : recipients;

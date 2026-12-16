@@ -136,7 +136,7 @@ export function Account() {
               setResetHandle(handle);
               if (res.mode === "code") {
                 setMode("code");
-                setStatus("We sent a 6-digit code to your Gmail.");
+                setStatus("We sent a 6-digit code to your email.");
               } else {
                 setStatus(
                   "Reset request recorded. Ask the IUBDC super admin to reset your password in the Member directory.",
@@ -187,12 +187,12 @@ export function Account() {
               <input name="display" maxLength={40} required />
             </label>
             <label>
-              Gmail address
+              Gmail or .edu email
               <input
                 type="email"
                 name="email"
                 autoComplete="email"
-                placeholder="yourname@gmail.com"
+                placeholder="name@gmail.com or 2331430@iub.edu.bd"
                 maxLength={120}
                 required
                 onChange={(e) => {
@@ -212,12 +212,12 @@ export function Account() {
               />
             </label>
             <label>
-              Confirm Gmail address
+              Confirm email address
               <input
                 type="email"
                 name="emailConfirm"
                 autoComplete="email"
-                placeholder="Re-enter yourname@gmail.com"
+                placeholder="Re-enter your Gmail or .edu email"
                 maxLength={120}
                 required
                 onChange={(e) => {
@@ -240,7 +240,7 @@ export function Account() {
         {mode === "code" ? (
           <>
             <label>
-              6-digit Gmail code
+              6-digit email code
               <input
                 name="code"
                 inputMode="numeric"
@@ -279,12 +279,12 @@ export function Account() {
             </label>
             {mode === "forgot" ? (
               <label>
-                Registered Gmail
+                Registered email
                 <input
                   type="email"
                   name="email"
                   autoComplete="email"
-                  placeholder="yourname@gmail.com"
+                  placeholder="name@gmail.com or 2331430@iub.edu.bd"
                   maxLength={120}
                   required
                   onChange={(e) => {
@@ -461,11 +461,11 @@ export function Credentials({
               <input name="display" maxLength={40} required />
             </label>
             <label>
-              Gmail address
+              Gmail or .edu email
               <input
                 type="email"
                 name="email"
-                placeholder="yourname@gmail.com"
+                placeholder="name@gmail.com or 2331430@iub.edu.bd"
                 maxLength={120}
                 required
                 onChange={(e) => {
@@ -485,11 +485,11 @@ export function Credentials({
               />
             </label>
             <label>
-              Confirm Gmail address
+              Confirm email address
               <input
                 type="email"
                 name="emailConfirm"
-                placeholder="Re-enter yourname@gmail.com"
+                placeholder="Re-enter Gmail or .edu email"
                 maxLength={120}
                 required
                 onChange={(e) => {
@@ -559,7 +559,7 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
       <Credentials send={send} />
       <details className="panel">
         <summary>
-          <Mail /> Send Gmail notification
+          <Mail /> Send email notification
         </summary>
         <form
           className="fields"
@@ -588,7 +588,7 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
             Send to (BCC when broadcasting to all)
             <select name="uid" defaultValue="">
               <option value="">
-                All registered members with Gmail (
+                All registered members with email (
                 {
                   members.filter(
                     (p) =>
@@ -668,7 +668,7 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
               <div>
                 <strong>{p.display}</strong>
                 <small>
-                  @{p.handle} · {p.email || "No Gmail"} ·{" "}
+                  @{p.handle} · {p.email || "No email"} ·{" "}
                   {p.club || "Independent"}
                 </small>
                 {p.reset_requested && (
@@ -778,11 +778,11 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
                   required
                 />
                 <input
-                  aria-label="Gmail"
+                  aria-label="Email"
                   name="email"
                   type="email"
                   maxLength={120}
-                  placeholder="name@gmail.com"
+                  placeholder="name@gmail.com or 2331430@iub.edu.bd"
                   defaultValue={p.email || ""}
                   onChange={(e) => {
                     const v = e.currentTarget.value.trim();

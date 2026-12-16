@@ -1177,7 +1177,7 @@ export function ClubPages({
               {me.bio && <p>{me.bio}</p>}
               {!me.email && (
                 <p className="err" role="status">
-                  Add your @gmail.com address in Edit profile so IUBDC can send
+                  Add your Gmail or .edu email in Edit profile so IUBDC can send
                   you club notifications and password resets.
                 </p>
               )}
@@ -1282,12 +1282,12 @@ export function ClubPages({
                   />
                 </label>
                 <label>
-                  Gmail address
+                  Gmail or .edu email
                   <input
                     type="email"
                     name="email"
                     defaultValue={me.email || ""}
-                    placeholder="yourname@gmail.com"
+                    placeholder="name@gmail.com or 2331430@iub.edu.bd"
                     maxLength={120}
                     onChange={(e) => {
                       const v = e.currentTarget.value.trim();

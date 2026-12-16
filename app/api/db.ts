@@ -379,7 +379,7 @@ export async function account(req: Request, data: any) {
       ).rows[0];
       requireThat(
         m && m.email && m.email.toLowerCase() === email,
-        "Username and Gmail do not match an account.",
+        "Username and email do not match an account.",
       );
       if (mailConfigured) {
         const code = String(randomInt(100000, 1000000));
@@ -409,7 +409,7 @@ export async function account(req: Request, data: any) {
     let uid = crypto.randomUUID() as string;
     if (action === "resetPassword") {
       const code = String(data.code || "").trim();
-      requireThat(/^\d{6}$/.test(code), "Enter the 6-digit code from Gmail.");
+      requireThat(/^\d{6}$/.test(code), "Enter the 6-digit code from your email.");
       const m = (
         await db.query(
           "SELECT uid FROM members WHERE handle=$1 AND reset_hash=$2 AND reset_expires>now() FOR UPDATE",
@@ -462,13 +462,13 @@ export async function account(req: Request, data: any) {
         const confirm = validateGmail(data.emailConfirm);
         requireThat(
           confirm.ok && confirm.email === email,
-          "Gmail addresses do not match.",
+          "Email addresses do not match.",
         );
       }
       const emailTaken = (
         await db.query("SELECT 1 FROM members WHERE lower(email)=$1", [email])
       ).rowCount;
-      requireThat(!emailTaken, "That Gmail address is already registered.", 409);
+      requireThat(!emailTaken, "That email address is already registered.", 409);
       const h = salt + ":" + (await derive(password, salt)).toString("hex");
       const r = await db.query(
         "INSERT INTO members(uid,handle,display,email,password_hash) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
