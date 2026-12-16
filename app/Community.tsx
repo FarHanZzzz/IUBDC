@@ -539,11 +539,10 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
   const [edit, set] = useState("");
   const [editError, setEditError] = useState("");
   const [resetUid, setResetUid] = useState("");
+  const [notifying, setNotifying] = useState(false);
   const [notifyStatus, setNotifyStatus] = useState<{
     text: string;
-    gmailUrl?: string;
-    mailto?: string;
-    from?: string;
+    ok?: boolean;
     recipients?: string[];
   }>();
   return (
@@ -568,27 +567,20 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
             e.preventDefault();
             const form = e.currentTarget;
             const d = Object.fromEntries(new FormData(form));
+            setNotifying(true);
             setNotifyStatus(undefined);
             try {
               const res = await request("club", { ...d, action: "notify" });
-              if (res.sent) {
-                form.reset();
-                setNotifyStatus({
-                  text: `Sent directly from ${res.from} to ${res.sent} member(s)${res.bcc?.length ? " in BCC" : ""}.`,
-                  from: res.from,
-                  recipients: res.bcc?.length ? res.bcc : [res.to],
-                });
-              } else if (res.gmailUrl || res.mailto) {
-                setNotifyStatus({
-                  text: `Prepared from ${res.from} with ${res.recipients.length} recipient(s)${res.bcc?.length ? " in BCC" : ""}. Click below to open Gmail compose pre-filled, or add GMAIL_APP_PASSWORD on Vercel for automatic server sending.`,
-                  gmailUrl: res.gmailUrl,
-                  mailto: res.mailto,
-                  from: res.from,
-                  recipients: res.recipients,
-                });
-              }
+              form.reset();
+              setNotifyStatus({
+                ok: true,
+                text: `Sent directly from ${res.from} to ${res.sent} member(s)${res.bcc?.length ? " in BCC" : ""}.`,
+                recipients: res.bcc?.length ? res.bcc : [res.to],
+              });
             } catch (err) {
               setNotifyStatus({ text: (err as Error).message });
+            } finally {
+              setNotifying(false);
             }
           }}
         >
@@ -624,25 +616,8 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
             <textarea name="message" maxLength={2000} required />
           </label>
           {notifyStatus && (
-            <div role="status" className="fields">
+            <div role={notifyStatus.ok ? "status" : "alert"} className="fields">
               <p>{notifyStatus.text}</p>
-              {(notifyStatus.gmailUrl || notifyStatus.mailto) && (
-                <div className="row">
-                  {notifyStatus.gmailUrl && (
-                    <a
-                      className="greenBtn"
-                      href={notifyStatus.gmailUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open Gmail ({notifyStatus.from || "iubdcofficial@gmail.com"})
-                    </a>
-                  )}
-                  {notifyStatus.mailto && (
-                    <a href={notifyStatus.mailto}>Open default Mail app</a>
-                  )}
-                </div>
-              )}
               {notifyStatus.recipients && (
                 <small>
                   BCC / Recipients: {notifyStatus.recipients.join(", ")}
@@ -650,7 +625,9 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
               )}
             </div>
           )}
-          <button className="greenBtn">Send notification</button>
+          <button className="greenBtn" disabled={notifying}>
+            {notifying ? "Sending…" : "Send notification"}
+          </button>
         </form>
       </details>
       <div className="counts">

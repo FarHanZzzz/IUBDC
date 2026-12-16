@@ -1,5 +1,17 @@
-import { type DB, user, reply, requireThat as check, validateGmail } from "./db";
-import { OFFICIAL_GMAIL, mailConfigured, senderGmail, sendGmail } from "./mailer";
+import {
+  type DB,
+  Problem,
+  user,
+  reply,
+  requireThat as check,
+  validateGmail,
+} from "./db";
+import {
+  OFFICIAL_GMAIL,
+  isMailConfigured,
+  senderGmail,
+  sendGmail,
+} from "./mailer";
 const str = (v: unknown, n: number) =>
   typeof v === "string" ? v.trim().slice(0, n) : "";
 const uuid = (s: unknown) =>
@@ -150,48 +162,32 @@ export async function club(db: DB, req: Request, d: any) {
         );
         const toAddr = targetUid ? recipients[0] : senderGmail;
         const bccList = targetUid ? [] : recipients;
-        if (mailConfigured) {
+        check(
+          isMailConfigured(),
+          "Direct email sending needs GMAIL_APP_PASSWORD for " +
+            senderGmail +
+            " configured in Vercel Environment Variables (and .env.local for localhost).",
+          503,
+        );
+        try {
           await sendGmail({
             to: toAddr,
             bcc: bccList,
             subject,
             text: message,
           });
-          return reply({
-            ok: true,
-            sent: recipients.length,
-            from: senderGmail,
-            to: toAddr,
-            bcc: bccList,
-          });
+        } catch (err) {
+          throw new Problem(
+            err instanceof Error ? err.message : "Could not send email.",
+            502,
+          );
         }
-        const gmailParams = new URLSearchParams({
-          view: "cm",
-          fs: "1",
-          authuser: senderGmail,
-          to: toAddr,
-          su: subject,
-          body: message,
-        });
-        if (bccList.length) gmailParams.set("bcc", bccList.join(","));
-        const gmailUrl = "https://mail.google.com/mail/?" + gmailParams.toString();
-        const mailto =
-          "mailto:" +
-          encodeURIComponent(toAddr) +
-          "?" +
-          (bccList.length ? "bcc=" + encodeURIComponent(bccList.join(",")) + "&" : "") +
-          "subject=" +
-          encodeURIComponent(subject) +
-          "&body=" +
-          encodeURIComponent(message);
         return reply({
           ok: true,
+          sent: recipients.length,
           from: senderGmail,
           to: toAddr,
           bcc: bccList,
-          recipients,
-          gmailUrl,
-          mailto,
         });
       }
       case "removeAvatar":
