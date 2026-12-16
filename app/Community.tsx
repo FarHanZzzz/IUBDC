@@ -72,14 +72,21 @@ export function Account() {
     const qs = new URLSearchParams(location.search);
     const n = qs.get("next") || "";
     if (n) setNextUrl(n);
+    if (qs.get("mode") === "join") setMode("join");
     const gErr = qs.get("googleError");
     if (gErr) {
       tell(
         gErr === "not_configured"
-          ? "Google sign-in needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET configured on Vercel."
+          ? "Google sign-in is not configured yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vercel Environment Variables (and .env.local for localhost)."
           : gErr === "cancelled"
             ? "Google sign-in was cancelled."
-            : "Google sign-in could not be completed. Please try again.",
+            : gErr === "invalid_state"
+              ? "Google sign-in session expired. Please try again."
+              : gErr === "unverified_email"
+                ? "Your Google account email must be verified to sign in."
+                : gErr === "token_exchange"
+                  ? "Google sign-in rejected the callback. Check your Authorized Redirect URI and Google Client Secret."
+                  : "Google sign-in could not be completed. Please try again.",
       );
     }
   }, []);
@@ -326,10 +333,13 @@ export function Account() {
             </div>
             <a
               className="googleBtn"
-              href={
-                "/api/auth/google" +
-                (nextUrl ? "?next=" + encodeURIComponent(nextUrl) : "")
-              }
+              href={(() => {
+                const p = new URLSearchParams();
+                if (nextUrl) p.set("next", nextUrl);
+                if (mode === "join") p.set("mode", "join");
+                const q = p.toString();
+                return "/api/auth/google" + (q ? "?" + q : "");
+              })()}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path

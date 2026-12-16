@@ -14,14 +14,18 @@ function safeNext(raw: string | null): string {
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const next = safeNext(url.searchParams.get("next"));
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || url.origin;
+  const mode = url.searchParams.get("mode") === "join" ? "join" : "";
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || url.origin)
+    .trim()
+    .replace(/\/+$/, "");
 
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(
-      new URL("/profile?googleError=not_configured", origin),
-    );
+    const errUrl = new URL("/profile", origin);
+    if (mode) errUrl.searchParams.set("mode", mode);
+    errUrl.searchParams.set("googleError", "not_configured");
+    return NextResponse.redirect(errUrl);
   }
 
   const state = randomBytes(24).toString("hex");

@@ -23,7 +23,9 @@ function redirectError(req: Request, origin: string, code: string) {
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || url.origin;
+  const origin = (process.env.NEXT_PUBLIC_SITE_URL || url.origin)
+    .trim()
+    .replace(/\/+$/, "");
   const errParam = url.searchParams.get("error");
   if (errParam) {
     return redirectError(req, origin, "cancelled");
@@ -32,9 +34,13 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code") || "";
   const state = url.searchParams.get("state") || "";
   const cookieHeader = req.headers.get("cookie") || "";
-  const rawStateCookie = decodeURIComponent(
-    cookieHeader.match(/(?:^|; *)iubdc_google_state=([^;]+)/)?.[1] || "",
-  );
+  const rawMatch = cookieHeader.match(/(?:^|; *)iubdc_google_state=([^;]+)/)?.[1] || "";
+  let rawStateCookie = "";
+  try {
+    rawStateCookie = decodeURIComponent(rawMatch);
+  } catch {
+    return redirectError(req, origin, "invalid_state");
+  }
   const pipeIdx = rawStateCookie.indexOf("|");
   const expectedState =
     pipeIdx >= 0 ? rawStateCookie.slice(0, pipeIdx) : rawStateCookie;
@@ -56,8 +62,8 @@ export async function GET(req: Request) {
     return redirectError(req, origin, "invalid_state");
   }
 
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
     return redirectError(req, origin, "not_configured");
   }
@@ -75,11 +81,14 @@ export async function GET(req: Request) {
       }),
     });
     if (!tokenRes.ok) {
-      return redirectError(req, origin, "oauth_failed");
+      const detail = await tokenRes.text().catch(() => "");
+      console.error("Google OAuth error: token exchange failed", tokenRes.status, detail.slice(0, 300));
+      return redirectError(req, origin, "token_exchange");
     }
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenData.access_token) {
-      return redirectError(req, origin, "oauth_failed");
+      console.error("Google OAuth error: missing access_token");
+      return redirectError(req, origin, "token_exchange");
     }
 
     const userRes = await fetch(
@@ -89,7 +98,8 @@ export async function GET(req: Request) {
       },
     );
     if (!userRes.ok) {
-      return redirectError(req, origin, "oauth_failed");
+      console.error("Google OAuth error: userinfo failed", userRes.status);
+      return redirectError(req, origin, "userinfo_failed");
     }
     const info = (await userRes.json()) as {
       email?: string;
@@ -138,6 +148,12 @@ export async function GET(req: Request) {
           }
         }
         if (!uid) {
+          const raced = (
+            await db.query("SELECT uid FROM members WHERE lower(email)=$1", [email])
+          ).rows[0];
+          uid = raced?.uid as string | undefined;
+        }
+        if (!uid) {
           throw Error("Could not allocate username for Google account.");
         }
       }
@@ -149,7 +165,8 @@ export async function GET(req: Request) {
     res.headers.append("set-cookie", clearStateCookie(req));
     res.headers.append("set-cookie", sessionCookieHeader(req, sessionId));
     return res;
-  } catch {
+  } catch (err) {
+    console.error("Google OAuth error:", err instanceof Error ? err.message : err);
     return redirectError(req, origin, "oauth_failed");
   }
 }
