@@ -1735,6 +1735,7 @@ function DirectoryTableRow({
                   <>
                     <button
                       type="button"
+                      className="dirRoleBtn"
                       onClick={() =>
                         send({
                           action: "role",

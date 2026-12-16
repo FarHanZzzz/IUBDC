@@ -1369,8 +1369,9 @@
   padding: 28px 12px !important;
 }
 .dirNameBtn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   border: 0;
   background: transparent;
@@ -1380,6 +1381,7 @@
   text-align: left;
   color: inherit;
   cursor: pointer;
+  width: 100%;
   min-width: 210px;
   max-width: 280px;
 }
@@ -1453,6 +1455,10 @@
   align-items: center;
   gap: 5px;
 }
+.dirRoleBtn {
+  min-width: 104px;
+  justify-content: center;
+}
 .dirAnalyticsBtn:hover {
   background: #0b4133 !important;
 }
@@ -1478,6 +1484,8 @@
 
 .rolePill {
   display: inline-block;
+  min-width: 72px;
+  text-align: center;
   padding: 3px 9px;
   border-radius: 999px;
   font-size: 0.74rem;
@@ -1510,6 +1518,8 @@
 .debaterNameBtn {
   display: flex;
   align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
   gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
