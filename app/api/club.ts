@@ -13,6 +13,7 @@ import {
   senderGmail,
   sendGmail,
 } from "./mailer";
+import { teamsFor } from "../score";
 const str = (v: unknown, n: number) =>
   typeof v === "string" ? v.trim().slice(0, n) : "";
 const uuid = (s: unknown) =>
@@ -453,6 +454,7 @@ export async function club(db: DB, req: Request, d: any) {
       me: null,
       people: [],
       fellows: [],
+      myRecord: null,
       events: [],
       entries: [],
       fixtures: [],
@@ -495,10 +497,159 @@ export async function club(db: DB, req: Request, d: any) {
           member.uid,
         )
       : [];
+  let myRecord: any = null;
+  if (d.directory || d.community) {
+    const myRounds = await rows(
+      `SELECT id,owner,created,format,judge,judge_uid,motion,speakers,participants,log,state,ballot,verdict
+       FROM rounds
+       WHERE judge_uid=$1
+          OR participants ? $1
+          OR lower(judge)=lower($2)
+          OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(speakers) sp WHERE lower(sp)=lower($2))
+       ORDER BY created DESC
+       LIMIT 60`,
+      member.uid,
+      member.display,
+    );
+    const activeLobbyRooms = await rows(
+      `SELECT id,motion,format,judge_uid,roster,stage,created
+       FROM rooms
+       WHERE round_id IS NULL
+         AND ((stage='Lobby' AND updated > now() - interval '6 hours')
+           OR (stage='Live' AND updated > now() - interval '4 hours'))
+         AND (judge_uid=$1 OR EXISTS(SELECT 1 FROM jsonb_each(roster) e WHERE e.value->>'uid'=$1))`,
+      member.uid,
+    );
+
+    let debated = 0;
+    let judged = 0;
+    let wins = 0;
+    let losses = 0;
+    const recent: any[] = [];
+
+    for (const r of myRounds) {
+      const partMap =
+        r.participants && typeof r.participants === "object"
+          ? (r.participants as Record<
+              string,
+              { side: number; team: string; roles?: string[]; name?: string }
+            >)
+          : {};
+      const myPart = partMap[member.uid];
+      const isJudge =
+        r.judge_uid === member.uid ||
+        (!r.judge_uid &&
+          !myPart &&
+          String(r.judge || "").toLowerCase() === member.display.toLowerCase());
+      const teams = teamsFor(r.format);
+      let myTeam = myPart?.team || "";
+      let myRoles = Array.isArray(myPart?.roles) ? myPart.roles : [];
+      if (!isJudge && !myTeam && Array.isArray(r.speakers)) {
+        const spIdx = (r.speakers as string[]).findIndex(
+          (sp) => String(sp || "").toLowerCase() === member.display.toLowerCase(),
+        );
+        if (spIdx >= 0) {
+          myTeam =
+            r.format === 2
+              ? (spIdx < 4 ? "Opening " : "Closing ") +
+                (spIdx % 2 === 0 ? "Government" : "Opposition")
+              : spIdx % 2 === 0
+                ? "Government"
+                : "Opposition";
+        }
+      }
+      if (!isJudge && !myTeam) continue;
+
+      const ballot = r.ballot && typeof r.ballot === "object" ? r.ballot : null;
+      const teamIdx = myTeam ? teams.indexOf(myTeam) : -1;
+      let outcome: "won" | "lost" | "judged" | "pending" = "pending";
+      if (isJudge) {
+        judged++;
+        outcome = "judged";
+      } else {
+        debated++;
+        if (ballot?.winner) {
+          if (ballot.winner === myTeam) {
+            wins++;
+            outcome = "won";
+          } else {
+            losses++;
+            outcome = "lost";
+          }
+        }
+      }
+
+      const logArr = Array.isArray(r.log) ? r.log : [];
+      const highlights: { at: number; label: string; role: string }[] = [];
+      for (const sp of logArr) {
+        if (!Array.isArray(sp?.highlights)) continue;
+        const belongsToMe =
+          isJudge ||
+          (myRoles.length > 0 && myRoles.includes(sp.role)) ||
+          sp.team === myTeam ||
+          String(sp.speaker || "").toLowerCase() ===
+            member.display.toLowerCase();
+        if (!belongsToMe) continue;
+        for (const h of sp.highlights) {
+          if (h?.label) {
+            highlights.push({
+              at: Number(h.at || 0),
+              label: String(h.label),
+              role: String(sp.role || ""),
+            });
+          }
+        }
+      }
+
+      recent.push({
+        id: r.id,
+        motion: r.motion,
+        format: r.format,
+        created: r.created,
+        role: isJudge ? "judge" : "debater",
+        team: isJudge ? "Judge" : myTeam,
+        roles: myRoles,
+        outcome,
+        winner: ballot?.winner || "",
+        myScore:
+          !isJudge && teamIdx >= 0 && Array.isArray(ballot?.totals)
+            ? Number(ballot.totals[teamIdx])
+            : null,
+        teamFeedback:
+          !isJudge && teamIdx >= 0 && Array.isArray(ballot?.teamFeedback)
+            ? String(ballot.teamFeedback[teamIdx] || "")
+            : "",
+        judgeReason: String(ballot?.reason || r.verdict || ""),
+        judgeName: String(r.judge || "Human judge"),
+        checked:
+          !isJudge && teamIdx >= 0 && Array.isArray(ballot?.checked?.[teamIdx])
+            ? ballot.checked[teamIdx]
+            : [],
+        highlights,
+        ballot: ballot || undefined,
+      });
+    }
+
+    for (const rm of activeLobbyRooms) {
+      if (rm.judge_uid === member.uid) judged++;
+      else debated++;
+    }
+
+    myRecord = {
+      sessionsJoined: debated + judged,
+      debated,
+      judged,
+      wins,
+      losses,
+      recent,
+    };
+  }
+
   return reply({
     me: enrichedMe,
     people,
     fellows,
+    myRecord,
     events: (await rows("SELECT * FROM events ORDER BY starts DESC")).map(
       (e) => ({ ...e, starts: Number(e.starts) }),
     ),

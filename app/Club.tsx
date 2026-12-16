@@ -67,7 +67,7 @@ import { Directory, Account, Credentials, Avatar, Scores } from "./Community";
 import { request } from "./sessionClient";
 import { validateGmail } from "./emailValidation";
 import { getLocalRecordings, type LocalRecMeta, type Studio } from "./studio";
-import type { Ballot } from "./score";
+import { STANDARD_CHECKLIST, type Ballot } from "./score";
 
 function LocalRecPlayer({ rec }: { rec: LocalRecMeta }) {
   const [url, setUrl] = useState("");
@@ -1227,6 +1227,32 @@ export type FellowDebater = {
   following_count: number;
   is_following: boolean;
 };
+export type MyDebateEntry = {
+  id: string;
+  motion: string;
+  format: number;
+  created: string;
+  role: "debater" | "judge";
+  team: string;
+  roles: string[];
+  outcome: "won" | "lost" | "judged" | "pending";
+  winner: string;
+  myScore: number | null;
+  teamFeedback: string;
+  judgeReason: string;
+  judgeName: string;
+  checked: string[];
+  highlights: { at: number; label: string; role: string }[];
+  ballot?: Ballot;
+};
+export type MyRecord = {
+  sessionsJoined: number;
+  debated: number;
+  judged: number;
+  wins: number;
+  losses: number;
+  recent: MyDebateEntry[];
+};
 export type Club = {
   me: {
     uid: string;
@@ -1250,6 +1276,7 @@ export type Club = {
   };
   people: Club["me"][];
   fellows?: FellowDebater[];
+  myRecord?: MyRecord | null;
   events: {
     id: string;
     title: string;
@@ -1405,6 +1432,161 @@ function AvailabilitySection({
         </button>
       </div>
       {msg && <small role="status">{msg}</small>}
+    </section>
+  );
+}
+
+function MyRecordSection({ record }: { record?: MyRecord | null }) {
+  const [filter, setFilter] = useState<
+    "all" | "debater" | "judge" | "won" | "lost"
+  >("all");
+  const checklistLabels = new Map<string, string>(
+    STANDARD_CHECKLIST.map((x) => [x.id, x.label]),
+  );
+  const items = record?.recent || [];
+  const visible = items.filter((item) => {
+    if (filter === "debater") return item.role === "debater";
+    if (filter === "judge") return item.role === "judge";
+    if (filter === "won") return item.outcome === "won";
+    if (filter === "lost") return item.outcome === "lost";
+    return true;
+  });
+
+  return (
+    <section className="panel fields">
+      <div className="row spread" style={{ flexWrap: "wrap", gap: 10 }}>
+        <h3>
+          <Trophy size={18} /> My Debate Record &amp; Feedbacks
+        </h3>
+        <div className="toggle">
+          <button
+            type="button"
+            className={filter === "all" ? "on" : ""}
+            onClick={() => setFilter("all")}
+          >
+            All ({items.length})
+          </button>
+          <button
+            type="button"
+            className={filter === "debater" ? "on" : ""}
+            onClick={() => setFilter("debater")}
+          >
+            Debated ({record?.debated || 0})
+          </button>
+          <button
+            type="button"
+            className={filter === "judge" ? "on" : ""}
+            onClick={() => setFilter("judge")}
+          >
+            Judged ({record?.judged || 0})
+          </button>
+          <button
+            type="button"
+            className={filter === "won" ? "on" : ""}
+            onClick={() => setFilter("won")}
+          >
+            Won ({record?.wins || 0})
+          </button>
+          <button
+            type="button"
+            className={filter === "lost" ? "on" : ""}
+            onClick={() => setFilter("lost")}
+          >
+            Lost ({record?.losses || 0})
+          </button>
+        </div>
+      </div>
+
+      {!visible.length ? (
+        <small>
+          No sessions in this category yet. Join a debate or judge a round from{" "}
+          <Link href="/sessions">Debate Sessions</Link> to build your track
+          record and receive Judge feedback here.
+        </small>
+      ) : (
+        <div className="fields">
+          {visible.map((item) => (
+            <article key={item.id} className="recordCard">
+              <div className="row spread" style={{ flexWrap: "wrap", gap: 8 }}>
+                <small>
+                  {new Date(item.created).toLocaleString()} ·{" "}
+                  {formats[item.format]} ·{" "}
+                  {item.role === "judge"
+                    ? "You judged"
+                    : `${item.team}${item.roles.length ? " (" + item.roles.join(", ") + ")" : ""}`}
+                </small>
+                <div className="row" style={{ gap: 6 }}>
+                  {item.myScore !== null && (
+                    <span className="roomBadge">{item.myScore} pts</span>
+                  )}
+                  <span className={"outcomePill " + item.outcome}>
+                    {item.outcome === "won"
+                      ? "Won"
+                      : item.outcome === "lost"
+                        ? "Lost"
+                        : item.outcome === "judged"
+                          ? "Judged"
+                          : "In progress"}
+                  </span>
+                </div>
+              </div>
+              <h4 style={{ margin: 0 }}>{item.motion}</h4>
+              <small style={{ color: "#51645d" }}>
+                Judge: {item.judgeName}
+                {item.winner ? ` · Winner: ${item.winner}` : ""}
+              </small>
+
+              {item.checked.length > 0 && (
+                <div className="tickBadges">
+                  {item.checked.map((id) => (
+                    <span key={id} className="tickBadge">
+                      ✓ {checklistLabels.get(id) || id}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {item.teamFeedback && (
+                <div className="judgeReasonCard">
+                  <small>Judge’s feedback for {item.team}</small>
+                  <p>{item.teamFeedback}</p>
+                </div>
+              )}
+
+              {item.judgeReason && (
+                <div className="judgeReasonCard">
+                  <small>
+                    {item.role === "judge"
+                      ? "Your verdict & remarks"
+                      : "Judge’s overall remarks"}
+                  </small>
+                  <p>{item.judgeReason}</p>
+                </div>
+              )}
+
+              {item.highlights.length > 0 && (
+                <div className="historyMoments">
+                  {item.highlights.map((h, i) => (
+                    <span key={i} className="momentChip">
+                      <Gavel size={12} />
+                      {clock(h.at)} · {h.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {item.ballot && (
+                <details>
+                  <summary>View full scorecard</summary>
+                  <div style={{ marginTop: 8 }}>
+                    <Scores format={item.format} ballot={item.ballot} />
+                  </div>
+                </details>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -1829,11 +2011,17 @@ export function ClubPages({
             )}
             <div className="profileStats">
               {[
-                ["Hosted rounds", s.history.length, "/history"],
-                ["Recorded floor time", clock(total), "/history"],
+                [
+                  "Sessions joined",
+                  club.myRecord?.sessionsJoined ?? 0,
+                  "/history",
+                ],
+                ["Sessions judged", club.myRecord?.judged ?? 0, "/history"],
+                ["Wins", club.myRecord?.wins ?? 0, "/history"],
+                ["Losses", club.myRecord?.losses ?? 0, "/history"],
                 ["Saved motions", saved, "/motions?saved=1"],
                 [
-                  "Tournament entries",
+                  "Tournaments",
                   club.entries.filter((e) => e.uid === me?.uid).length,
                   "/tournaments",
                 ],
@@ -1844,6 +2032,7 @@ export function ClubPages({
                 </a>
               ))}
             </div>
+            <MyRecordSection record={club.myRecord} />
             <AvailabilitySection
               slots={me.availability || []}
               busy={busy}

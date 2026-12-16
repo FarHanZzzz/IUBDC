@@ -75,6 +75,30 @@ function buildSlots(format: number, roster: Roster) {
   });
 }
 
+function buildParticipantsMap(format: number, roster: Roster) {
+  const turns = order(format, 120);
+  const out: Record<
+    string,
+    { side: number; team: string; roles: string[]; name: string }
+  > = {};
+  for (const [slotKey, entry] of Object.entries(roster)) {
+    const idx = Number(slotKey);
+    const turn = turns[idx];
+    if (!turn || !entry?.uid) continue;
+    if (!out[entry.uid]) {
+      out[entry.uid] = {
+        side: turn.side,
+        team: turn.team,
+        roles: [turn.role],
+        name: entry.name,
+      };
+    } else if (!out[entry.uid].roles.includes(turn.role)) {
+      out[entry.uid].roles.push(turn.role);
+    }
+  }
+  return out;
+}
+
 function isAdminRole(role?: string) {
   return role === "admin" || role === "super";
 }
@@ -985,16 +1009,19 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         const speakers = turns.map(
           (t, idx) => state.c?.names?.[String(idx)] || t.team,
         );
+        const participants = buildParticipantsMap(r.format, roster);
         await db.query(
-          `INSERT INTO rounds(id,owner,motion,format,judge,speakers,state)
-           VALUES($1,$2,$3,$4,$5,$6::jsonb,'Live')`,
+          `INSERT INTO rounds(id,owner,motion,format,judge,judge_uid,speakers,participants,state)
+           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,'Live')`,
           [
             roundId,
             r.owner,
             r.motion,
             r.format,
             r.judge_name || "Human judge",
+            r.judge_uid || null,
             JSON.stringify(speakers),
+            JSON.stringify(participants),
           ],
         );
       }
@@ -1192,9 +1219,11 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         (t, idx) => state.c?.names?.[String(idx)] || t.team,
       );
       const finalJudge = r.judge_name || me.display || "Human judge";
+      const finalJudgeUid = r.judge_uid || me.uid || null;
+      const participants = buildParticipantsMap(r.format, roster);
       if (r.round_id) {
         await db.query(
-          `UPDATE rounds SET log=$2::jsonb,verdict=$3,ballot=$4::jsonb,judge=$5,speakers=$6::jsonb,state='Closed',updated=now()
+          `UPDATE rounds SET log=$2::jsonb,verdict=$3,ballot=$4::jsonb,judge=$5,judge_uid=$6,speakers=$7::jsonb,participants=$8::jsonb,state='Closed',updated=now()
            WHERE id=$1`,
           [
             r.round_id,
@@ -1202,22 +1231,26 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
             state.verdict,
             JSON.stringify(b),
             finalJudge,
+            finalJudgeUid,
             JSON.stringify(finalSpeakers),
+            JSON.stringify(participants),
           ],
         );
       } else {
         const newRoundId = crypto.randomUUID();
         state.id = newRoundId;
         await db.query(
-          `INSERT INTO rounds(id,owner,motion,format,judge,speakers,log,verdict,ballot,state)
-           VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9::jsonb,'Closed')`,
+          `INSERT INTO rounds(id,owner,motion,format,judge,judge_uid,speakers,participants,log,verdict,ballot,state)
+           VALUES($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9::jsonb,$10,$11::jsonb,'Closed')`,
           [
             newRoundId,
             r.owner,
             r.motion,
             r.format,
             finalJudge,
+            finalJudgeUid,
             JSON.stringify(finalSpeakers),
+            JSON.stringify(participants),
             JSON.stringify(state.log),
             state.verdict,
             JSON.stringify(b),

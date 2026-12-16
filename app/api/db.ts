@@ -95,8 +95,13 @@ CREATE TABLE IF NOT EXISTS iubdc.fixtures(id text PRIMARY KEY,event text REFEREN
 CREATE INDEX IF NOT EXISTS fixtures_event ON iubdc.fixtures(event);
 CREATE TABLE IF NOT EXISTS iubdc.rounds(
  id uuid PRIMARY KEY, owner text REFERENCES iubdc.members ON DELETE SET NULL, created timestamptz DEFAULT now(), updated timestamptz DEFAULT now(),
- motion text NOT NULL, format int NOT NULL CHECK(format BETWEEN 0 AND 2), judge text NOT NULL, speakers jsonb NOT NULL, log jsonb DEFAULT '[]', state text DEFAULT 'Live', ballot jsonb, verdict text DEFAULT ''
+ motion text NOT NULL, format int NOT NULL CHECK(format BETWEEN 0 AND 2), judge text NOT NULL,
+ judge_uid text REFERENCES iubdc.members ON DELETE SET NULL,
+ speakers jsonb NOT NULL, participants jsonb NOT NULL DEFAULT '{}'::jsonb,
+ log jsonb DEFAULT '[]', state text DEFAULT 'Live', ballot jsonb, verdict text DEFAULT ''
 );
+ALTER TABLE iubdc.rounds ADD COLUMN IF NOT EXISTS judge_uid text REFERENCES iubdc.members ON DELETE SET NULL;
+ALTER TABLE iubdc.rounds ADD COLUMN IF NOT EXISTS participants jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS by_date ON iubdc.rounds(created DESC);
 CREATE INDEX IF NOT EXISTS rounds_owner ON iubdc.rounds(owner);
 CREATE TABLE IF NOT EXISTS iubdc.media(
@@ -199,10 +204,10 @@ async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, to_regclass('iubdc.follows') AS fl, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='availability') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, to_regclass('iubdc.follows') AS fl, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='availability') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rounds' AND column_name='participants') AS rp_col",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.fl || !checkRow?.av || !checkRow?.rr) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.fl || !checkRow?.av || !checkRow?.rr || !checkRow?.rp_col) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }

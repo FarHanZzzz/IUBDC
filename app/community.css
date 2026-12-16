@@ -1257,3 +1257,41 @@
     flex: 1 1 160px;
   }
 }
+
+
+/* Personal Debate Record & Win/Loss/Judged Outcome Pills */
+.recordCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fbfcf9;
+}
+.recordCard h4 {
+  font: 600 1.04rem/1.3 var(--serif);
+}
+.outcomePill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.outcomePill.won {
+  background: #dcfce7;
+  color: #166534;
+}
+.outcomePill.lost {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.outcomePill.judged {
+  background: #fef3c7;
+  color: #92400e;
+}
+.outcomePill.pending {
+  background: #e2e8f0;
+  color: #334155;
+}

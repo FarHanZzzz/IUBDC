@@ -43,8 +43,13 @@ CREATE TABLE IF NOT EXISTS fixtures(id text PRIMARY KEY,event text REFERENCES ev
 CREATE INDEX IF NOT EXISTS fixtures_event ON fixtures(event);
 CREATE TABLE IF NOT EXISTS rounds(
  id uuid PRIMARY KEY, owner text REFERENCES members ON DELETE SET NULL, created timestamptz DEFAULT now(), updated timestamptz DEFAULT now(),
- motion text NOT NULL, format int NOT NULL CHECK(format BETWEEN 0 AND 2), judge text NOT NULL, speakers jsonb NOT NULL, log jsonb DEFAULT '[]', state text DEFAULT 'Live', ballot jsonb, verdict text DEFAULT ''
+ motion text NOT NULL, format int NOT NULL CHECK(format BETWEEN 0 AND 2), judge text NOT NULL,
+ judge_uid text REFERENCES members ON DELETE SET NULL,
+ speakers jsonb NOT NULL, participants jsonb NOT NULL DEFAULT '{}'::jsonb,
+ log jsonb DEFAULT '[]', state text DEFAULT 'Live', ballot jsonb, verdict text DEFAULT ''
 );
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS judge_uid text REFERENCES members ON DELETE SET NULL;
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS participants jsonb NOT NULL DEFAULT '{}'::jsonb;
 CREATE INDEX IF NOT EXISTS by_date ON rounds(created DESC);
 CREATE INDEX IF NOT EXISTS rounds_owner ON rounds(owner);
 CREATE TABLE IF NOT EXISTS media(
