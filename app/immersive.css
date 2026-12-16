@@ -1338,10 +1338,13 @@ summary:focus-visible {
   border: 1px solid #d8dfd5;
   border-radius: 16px;
   box-shadow: 0 4px 16px #123b2c06;
-  padding: 24px 20px 22px;
-  align-items: center;
-  text-align: center;
-  gap: 14px;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  gap: 0;
 }
 .homeTopics a:hover {
   border-color: #93ab98;
@@ -1351,61 +1354,61 @@ summary:focus-visible {
 .homeTopics small {
   font-variant-numeric: tabular-nums;
 }
-.topicCircle {
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
+.topicArtBox {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.52;
+  background: #f1ecdd;
+  border-bottom: 1px solid #e4decb;
   overflow: hidden;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: #efe9d8;
-  border: 1.5px solid #d5c9a3;
-  box-shadow:
-    inset 0 0 0 3px #f8f5ec,
-    0 6px 18px rgba(6, 46, 36, 0.08);
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s;
 }
-.homeTopics a:hover .topicCircle {
-  transform: scale(1.04);
-  border-color: #b8984c;
-}
-.topicCircle .drawing {
+.topicArtBox .drawing {
+  display: block;
   width: 100%;
   height: 100%;
   max-width: none;
   margin: 0;
-  aspect-ratio: 1;
+  aspect-ratio: auto;
   background-image: url(/topics.webp);
-  background-size: 215% 215%;
+  background-size: 200% 200%;
   background-repeat: no-repeat;
   mix-blend-mode: multiply;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.topicCircle .art0 {
-  background-position: 6% 8%;
+.homeTopics a:hover .topicArtBox .drawing {
+  transform: scale(1.03);
 }
-.topicCircle .art1 {
-  background-position: 94% 8%;
+.topicArtBox .art0 {
+  background-position: left top;
 }
-.topicCircle .art2 {
-  background-position: 6% 92%;
+.topicArtBox .art1 {
+  background-position: right top;
 }
-.topicCircle .art3 {
-  background-position: 94% 92%;
+.topicArtBox .art2 {
+  background-position: left bottom;
 }
-.topicCardMeta {
+.topicArtBox .art3 {
+  background-position: right bottom;
+}
+.topicCardFoot {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px 18px;
+  width: 100%;
 }
-.homeTopics a > svg {
+.topicCardFoot h3 {
+  margin: 0 0 3px;
+}
+.topicCardFoot svg {
   position: static !important;
+  flex: none;
   color: #145e49;
-  opacity: 0.7;
+  opacity: 0.72;
   transition: transform 0.2s, opacity 0.2s;
 }
-.homeTopics a:hover > svg {
+.homeTopics a:hover .topicCardFoot svg {
   transform: translateX(3px);
   opacity: 1;
 }
@@ -1895,11 +1898,11 @@ summary:focus-visible {
   .chamberClockCard {
     text-align: left;
   }
-  .topicCircle {
-    width: 88px;
-    height: 88px;
+  .topicCardFoot {
+    padding: 12px 13px 14px;
   }
-  .homeTopics a {
-    padding: 16px 12px;
+  .homeTopics a,
+  .homeTopics a:nth-child(2n) {
+    padding: 0;
   }
 }

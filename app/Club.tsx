@@ -879,19 +879,21 @@ export function Home({ me }: { me?: Club["me"] }) {
                   data-reveal=""
                   data-delay={String((i % 4) + 1)}
                 >
-                  <span className="topicCircle" aria-hidden="true">
+                  <span className="topicArtBox" aria-hidden="true">
                     <span className={"drawing art" + i} />
                   </span>
-                  <div className="topicCardMeta">
-                    <h3>{title}</h3>
-                    <small>
-                      {count(
-                        (stats.topics as Record<string, number>)[title] || 0,
-                      )}{" "}
-                      motions
-                    </small>
+                  <div className="topicCardFoot">
+                    <div>
+                      <h3>{title}</h3>
+                      <small>
+                        {count(
+                          (stats.topics as Record<string, number>)[title] || 0,
+                        )}{" "}
+                        motions
+                      </small>
+                    </div>
+                    <ChevronRight size={17} />
                   </div>
-                  <ChevronRight />
                 </Link>
               ))}
             </div>
