@@ -23,7 +23,7 @@ export default async function Page({
     ].includes(view)
   )
     notFound();
-  if (view !== "profile") {
+  if (view !== "profile" && view !== "motions") {
     const jar = await cookies();
     const ok = await hasSession(jar.get("iubdc_session")?.value).catch(
       () => false,

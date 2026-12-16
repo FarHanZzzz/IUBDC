@@ -292,11 +292,13 @@ function ArgumentCards({
 export function BriefStudio({
   archive,
   canRefresh,
+  signedIn = true,
   seed,
   onPickMotion,
 }: {
   archive: CatalogueMotion[];
   canRefresh: boolean;
+  signedIn?: boolean;
   seed?: { motion: string; info?: string; format?: number; auto?: boolean; seq: number };
   onPickMotion?: (m: BriefArchiveMotion) => void;
 }) {
@@ -575,29 +577,33 @@ export function BriefStudio({
                   const matched = archive.find(
                     (m) => m.title.toLowerCase() === brief.motion.toLowerCase(),
                   );
-                  openSetup(
-                    matched || {
-                      id: "brief-" + (result?.key || "").slice(0, 12),
-                      title: brief.motion,
-                      event: "Research Brief",
-                      topic: brief.motionType,
-                      year: String(new Date().getFullYear()),
-                      style: brief.formatLabel,
-                      tags: [brief.motionType],
-                      round: "Prep",
-                      level: "Club",
-                      info: brief.info,
-                      dd: "",
-                      hello: "",
-                      place: "",
-                      kind: brief.motionType,
-                      url: "https://hellomotions.org/",
-                    },
-                  );
+                  const targetMotion = matched || {
+                    id: "brief-" + (result?.key || "").slice(0, 12),
+                    title: brief.motion,
+                    event: "Research Brief",
+                    topic: brief.motionType,
+                    year: String(new Date().getFullYear()),
+                    style: brief.formatLabel,
+                    tags: [brief.motionType],
+                    round: "Prep",
+                    level: "Club",
+                    info: brief.info,
+                    dd: "",
+                    hello: "",
+                    place: "",
+                    kind: brief.motionType,
+                    url: "https://hellomotions.org/",
+                  };
+                  if (!signedIn) {
+                    sessionStorage.setItem("choice", JSON.stringify(targetMotion));
+                    location.assign("/profile?next=%2Fsetup");
+                    return;
+                  }
+                  openSetup(targetMotion);
                 }}
               >
                 <Mic size={16} />
-                Debate this motion
+                {signedIn ? "Debate this motion" : "Sign in to debate"}
               </button>
               <button
                 type="button"

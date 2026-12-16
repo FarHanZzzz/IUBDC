@@ -39,6 +39,10 @@ import {
   Globe,
   MapPin,
   Sparkles,
+  Crown,
+  Award,
+  Medal,
+  LogIn,
 } from "lucide-react";
 import { BriefStudio } from "./Brief";
 import stats from "./stats.json";
@@ -325,19 +329,25 @@ export function Top({
   me?: Club["me"];
 }) {
   const [open, set] = useState(false);
+  const navItems: [string, string][] = me
+    ? [
+        ["", "Home"],
+        ["setup", "Debate room"],
+        ["motions", "Motion library"],
+        ["tournaments", "Tournaments"],
+        ["sessions", "Sessions"],
+        ["history", "History"],
+      ]
+    : [
+        ["", "Home"],
+        ["motions", "Motion library"],
+      ];
   return (
     <header className="mast">
       <div className="wrap">
         <Brand />
         <nav className={open ? "expanded" : ""}>
-          {[
-            ["", "Home"],
-            ["setup", "Debate room"],
-            ["motions", "Motion library"],
-            ["tournaments", "Tournaments"],
-            ["sessions", "Sessions"],
-            ["history", "History"],
-          ].map(([path, title]) => (
+          {navItems.map(([path, title]) => (
             <Link
               href={"/" + path}
               className={view === path ? "here" : ""}
@@ -349,24 +359,35 @@ export function Top({
           ))}
         </nav>
         <div className="row">
-          <Link className="navroom" href="/setup" onClick={() => set(false)}>
-            <Mic />
-            Debate room
-          </Link>
-          {me && (
-            <NotificationBell
-              myUid={me.uid}
-              initialUnread={me.unread_notifications || 0}
-            />
+          {me ? (
+            <>
+              <Link className="navroom" href="/setup" onClick={() => set(false)}>
+                <Mic />
+                Debate room
+              </Link>
+              <NotificationBell
+                myUid={me.uid}
+                initialUnread={me.unread_notifications || 0}
+              />
+              <Link
+                className="profileButton"
+                aria-label="My profile"
+                href="/profile"
+                onClick={() => set(false)}
+              >
+                <Avatar person={me} name={name} fallback={<UserRound />} />
+              </Link>
+            </>
+          ) : (
+            <Link
+              className="gold navSigninBtn"
+              href="/profile"
+              onClick={() => set(false)}
+            >
+              <LogIn size={16} />
+              Sign in
+            </Link>
           )}
-          <Link
-            className="profileButton"
-            aria-label="My profile"
-            href="/profile"
-            onClick={() => set(false)}
-          >
-            <Avatar person={me} name={name} fallback={<UserRound />} />
-          </Link>
           <button
             aria-label="Navigation"
             className="menuBtn"
@@ -379,7 +400,7 @@ export function Top({
     </header>
   );
 }
-export function Foot() {
+export function Foot({ me }: { me?: Club["me"] }) {
   return (
     <footer className="clubFoot">
       <div className="wrap">
@@ -481,20 +502,53 @@ export function Foot() {
             <LibraryBig size={15} />
             <span>Motion library</span>
           </Link>
-          <Link href="/tournaments">
-            <Trophy size={15} />
-            <span>Tournaments</span>
-          </Link>
+          {me && (
+            <>
+              <Link href="/tournaments">
+                <Trophy size={15} />
+                <span>Tournaments</span>
+              </Link>
+              <Link href="/sessions">
+                <Users size={15} />
+                <span>Live sessions</span>
+              </Link>
+            </>
+          )}
           <Link href="/profile">
             <UserRound size={15} />
-            <span>My profile</span>
+            <span>{me ? "My profile" : "Sign in"}</span>
           </Link>
         </div>
       </div>
     </footer>
   );
 }
-export function Home() {
+export function Home({ me }: { me?: Club["me"] }) {
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!els.length) return;
+    if (
+      typeof IntersectionObserver === "undefined" ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      els.forEach((el) => el.classList.add("isVisible"));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("isVisible");
+            io.unobserve(entry.target);
+          }
+        }
+      },
+      { rootMargin: "0px 0px -48px 0px", threshold: 0.08 },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
   return (
     <>
       <section className="homeHero">
@@ -503,38 +557,45 @@ export function Home() {
           <div className="homeHeroCopy">
             <div className="homeEyebrow">
               <span className="homeRule" aria-hidden="true" />
-              IUBDC · Parliamentary Debate Studio
+              IUBDC · Independent University, Bangladesh
             </div>
             <h1>Take the floor.</h1>
             <p className="homeLead">
-              Select a tournament motion, step into a live parliamentary chamber
-              with the club, or compete in IUBDC draws and tournaments.
+              Home of Bangladesh’s first Asian Open Champions. Explore 46,000+
+              tournament motions, build grounded research briefs, and debate in
+              live Judge-led parliamentary chambers.
             </p>
             <div className="homeActions">
-              <Link className="gold" href="/setup">
-                <Mic size={18} />
-                Start a debate
-              </Link>
-              <Link className="glass" href="/motions">
-                <LibraryBig size={17} />
-                Motion library
-              </Link>
-              <Link className="homeGhostLink" href="/sessions">
-                Live sessions <ChevronRight size={16} />
-              </Link>
+              {me ? (
+                <Link className="gold" href="/motions">
+                  <LibraryBig size={17} />
+                  Motion library &amp; prep
+                </Link>
+              ) : (
+                <>
+                  <Link className="gold" href="/profile">
+                    <LogIn size={17} />
+                    Sign in to join IUBDC
+                  </Link>
+                  <Link className="glass" href="/motions">
+                    <LibraryBig size={17} />
+                    Motion library &amp; prep
+                  </Link>
+                </>
+              )}
             </div>
-            <dl className="homeMetrics" aria-label="Studio overview">
+            <dl className="homeMetrics" aria-label="Club overview">
               <div>
                 <dt>Archive motions</dt>
                 <dd>{count(stats.size)}</dd>
               </div>
               <div>
-                <dt>Formats</dt>
-                <dd>Quick Duel · AP · BP</dd>
+                <dt>International milestone</dt>
+                <dd>UADC Asian Open Champions</dd>
               </div>
               <div>
-                <dt>Live rooms</dt>
-                <dd>Benches, Judge &amp; Audience</dd>
+                <dt>Debate formats</dt>
+                <dd>Quick Duel · AP · BP</dd>
               </div>
             </dl>
           </div>
@@ -543,159 +604,264 @@ export function Home() {
 
       <div className="homeCanvas">
         <main className="wrap homeMain">
-          <section className="bentoSection" aria-label="Debate studio tools">
-            <div className="spread row sectionHead homeSecHead">
+          {/* Editorial Studio Architecture (Redesigned Workspace) */}
+          <section
+            className="editorialSection"
+            aria-label="How IUBDC debates"
+          >
+            <div className="sectionHead homeSecHead" data-reveal="">
               <div>
-                <span className="homeSecKicker">Workspace</span>
-                <h2>From preparation to ballot</h2>
+                <span className="homeSecKicker">The Club Platform</span>
+                <h2>Built for the parliamentary floor</h2>
               </div>
-              <Link href="/setup">
-                Configure a round <ChevronRight size={16} />
-              </Link>
             </div>
 
-            <div className="bentoGrid">
-              <article className="bentoTile bentoDark bentoSpan7">
-                <div className="bentoTop">
-                  <span className="bentoTag dark">Live Chamber</span>
-                  <h3>Debate on a shared parliamentary floor</h3>
-                  <p>
-                    Claim open speaker slots (PM, LO, DPM, Whip), join as a
-                    debater or human judge on camera, and let club members
-                    spectate live with synchronized floor timers.
-                  </p>
+            <div className="chamberShowcase" data-reveal="" data-delay="1">
+              <div className="chamberShowcaseCopy">
+                <span className="showcaseEyebrow">
+                  <Gavel size={13} /> Human vs Human · Judge-Led Floor
+                </span>
+                <h3>Live chambers built around real adjudication</h3>
+                <p>
+                  Take your seat on Government or Opposition across Quick Duel,
+                  Asian Parliamentary (3v3), or British Parliamentary (4-team).
+                  A dedicated Human Judge runs the synchronized floor clock,
+                  private 30-minute AP and 15-minute BP team prep breakouts,
+                  turn-based speaker cameras, and official scorecards.
+                </p>
+                <div className="chamberPills">
+                  <span>Synchronized live clock</span>
+                  <span>Discord-style speaker light</span>
+                  <span>Private team prep rooms</span>
+                  <span>Judge rubric &amp; remarks</span>
                 </div>
-                <div className="bentoSchematic" aria-hidden="true">
-                  <div className="bentoBench">
-                    <small>Opposition</small>
+              </div>
+              <div className="chamberVisual" aria-hidden="true">
+                <div className="chamberJudgeBar">
+                  <span className="chamberJudgeDot" />
+                  <strong>Human Judge · Chair &amp; Clock Control</strong>
+                </div>
+                <div className="chamberBenches">
+                  <div className="chamberBenchCard">
+                    <small>Opposition Bench</small>
                     <strong>LO · DLO · Whip</strong>
                   </div>
-                  <div className="bentoClock">
+                  <div className="chamberClockCard">
                     <small>Floor Clock</small>
                     <strong>07:00</strong>
                   </div>
-                  <div className="bentoBench">
-                    <small>Government</small>
+                  <div className="chamberBenchCard">
+                    <small>Government Bench</small>
                     <strong>PM · DPM · Whip</strong>
                   </div>
                 </div>
-                <div className="bentoFooterRow">
-                  <Link className="gold" href="/setup?mode=live">
-                    Host a live room
-                  </Link>
-                  <Link className="glass" href="/sessions">
-                    Join open sessions
-                  </Link>
-                </div>
-              </article>
+              </div>
+            </div>
 
+            <div className="editorialGrid">
               <Link
-                className="bentoTile bentoBrief bentoSpan5"
                 href="/motions?tab=prep"
+                className="editorialCard editorialHighlight"
+                data-reveal=""
+                data-delay="1"
               >
-                <div className="bentoTop">
-                  <span className="bentoTag warm">New · Grounded Prep</span>
-                  <h3>Motion Research Brief</h3>
+                <div className="editorialCardTop">
+                  <span className="circleIcon warm">
+                    <Sparkles size={20} />
+                  </span>
+                  <span className="editorialNum">01</span>
+                </div>
+                <div>
+                  <span className="bentoTag warm">Open to All · Research Prep</span>
+                  <h3>Motion Library &amp; Research Brief</h3>
                   <p>
-                    Paste any motion to pull verified Wikipedia history,
-                    Wikidata-checked human figures, related archive motions, and
-                    structured Gov &amp; Opp cases.
+                    Search 46,000+ real tournament motions and generate grounded
+                    prep briefs with verified Wikipedia history, Wikidata-checked
+                    key figures, and structured Gov &amp; Opp cases.
                   </p>
                 </div>
-                <ul className="bentoChecklist">
-                  <li>
-                    <History size={15} />
-                    <span>Country history &amp; verified dates</span>
-                  </li>
-                  <li>
-                    <UserRound size={15} />
-                    <span>Key human figures checked on Wikidata</span>
-                  </li>
-                  <li>
-                    <Scale size={15} />
-                    <span>Claim → Mechanism → Proof → Impact</span>
-                  </li>
-                </ul>
-                <span className="bentoLink">
-                  Open research brief <ChevronRight size={16} />
+                <span className="editorialFootLink">
+                  Explore motions &amp; prep <ChevronRight size={15} />
                 </span>
               </Link>
 
-              <Link
-                className="bentoTile bentoLight bentoSpan4"
-                href="/setup?mode=solo"
+              <article
+                className="editorialCard"
+                data-reveal=""
+                data-delay="2"
               >
-                <div className="bentoCardRow">
-                  <span className="bentoArt">
-                    <img src="/mode-ai.jpg" alt="" width={64} height={64} />
+                <div className="editorialCardTop">
+                  <span className="circleIcon">
+                    <Trophy size={20} />
                   </span>
-                  <div>
-                    <span className="bentoTag">Solo Practice</span>
-                    <h3>Voice drill</h3>
-                  </div>
+                  <span className="editorialNum">02</span>
                 </div>
-                <p>
-                  Practise speeches on your own mic, time every turn, and review
-                  recordings before a round.
-                </p>
-                <span className="bentoLink">
-                  Start solo drill <ChevronRight size={15} />
+                <div>
+                  <span className="bentoTag">Club Competitions</span>
+                  <h3>Tournaments &amp; Official Ballots</h3>
+                  <p>
+                    Register teams for club draws, track brackets, receive
+                    standardized tick-checklist or custom Judge rubrics, and
+                    build a permanent personal win, loss, and judging record.
+                  </p>
+                </div>
+                <span className="editorialMetaNote">
+                  Available to signed-in IUBDC debaters
                 </span>
-              </Link>
+              </article>
 
-              <Link
-                className="bentoTile bentoLight bentoSpan4"
-                href="/tournaments"
+              <article
+                className="editorialCard"
+                data-reveal=""
+                data-delay="3"
               >
-                <div className="bentoCardRow">
-                  <span className="bentoArt">
-                    <img
-                      src="/mode-tournaments.jpg"
-                      alt=""
-                      width={64}
-                      height={64}
-                    />
+                <div className="editorialCardTop">
+                  <span className="circleIcon">
+                    <Users size={20} />
                   </span>
-                  <div>
-                    <span className="bentoTag">Competitions</span>
-                    <h3>Tournaments</h3>
-                  </div>
+                  <span className="editorialNum">03</span>
                 </div>
-                <p>
-                  Register your team, follow live draws and match brackets, and
-                  review club results.
-                </p>
-                <span className="bentoLink">
-                  View tournaments <ChevronRight size={15} />
-                </span>
-              </Link>
-
-              <Link className="bentoTile bentoLight bentoSpan4" href="/sessions">
-                <div className="bentoCardRow">
-                  <span className="bentoArt">
-                    <img src="/mode-live.jpg" alt="" width={64} height={64} />
-                  </span>
-                  <div>
-                    <span className="bentoTag">Live Club Floor</span>
-                    <h3>Active sessions</h3>
-                  </div>
+                <div>
+                  <span className="bentoTag">Debater Community</span>
+                  <h3>Follows &amp; Practice Availability</h3>
+                  <p>
+                    Follow fellow debaters across IUB, publish your weekly free
+                    hours for sparring rounds, and receive instant alerts when
+                    your network is available to debate.
+                  </p>
                 </div>
-                <p>
-                  Take an open speaker seat, adjudicate a live debate on camera,
-                  or spectate as audience.
-                </p>
-                <span className="bentoLink">
-                  Open live sessions <ChevronRight size={15} />
+                <span className="editorialMetaNote">
+                  Available to signed-in IUBDC debaters
                 </span>
-              </Link>
+              </article>
             </div>
           </section>
 
+          {/* Curated IUBDC Achievements (Important Milestones Only) */}
+          <section
+            className="achievementsSection"
+            aria-label="IUBDC Achievements"
+          >
+            <div className="sectionHead homeSecHead" data-reveal="">
+              <div>
+                <span className="homeSecKicker">Legacy &amp; Recognition</span>
+                <h2>IUBDC Achievements</h2>
+                <p className="achieveSubtitle">
+                  Landmark national and international titles representing
+                  Independent University, Bangladesh.
+                </p>
+              </div>
+            </div>
+
+            <div className="achieveGroup">
+              <div className="achieveGroupHead" data-reveal="">
+                <span className="achieveGroupPill intl">
+                  <Globe size={13} /> International Recognition
+                </span>
+              </div>
+              <div className="achieveGrid">
+                <article
+                  className="achieveCard achieveIntl"
+                  data-reveal=""
+                  data-delay="1"
+                >
+                  <div className="achieveTop">
+                    <span className="circleIcon goldRing">
+                      <Crown size={22} />
+                    </span>
+                    <span className="achieveYear dark">2018 · Bandung, Indonesia</span>
+                  </div>
+                  <h3>United Asian Debate Championship (UADC)</h3>
+                  <p className="achieveAward">Asian Open Champions</p>
+                  <p className="achieveDesc">
+                    Became the <strong>first institution from Bangladesh</strong>{" "}
+                    ever to win the Asian Open Championship title — a historic
+                    defining milestone for the national debating community.
+                  </p>
+                </article>
+
+                <article
+                  className="achieveCard achieveIntl"
+                  data-reveal=""
+                  data-delay="2"
+                >
+                  <div className="achieveTop">
+                    <span className="circleIcon goldRing">
+                      <Globe size={22} />
+                    </span>
+                    <span className="achieveYear dark">2024 · 300+ Global Teams</span>
+                  </div>
+                  <h3>World University Debate Championship (WUDC)</h3>
+                  <p className="achieveAward">ESL Quarterfinalists</p>
+                  <p className="achieveDesc">
+                    Ahmad Tousif Jami &amp; Zobayer Ahmed advanced to the global
+                    ESL Quarterfinals, defeating Princeton, Columbia, Waterloo,
+                    Macquarie, and Victoria University of Wellington.
+                  </p>
+                </article>
+              </div>
+            </div>
+
+            <div className="achieveGroup">
+              <div className="achieveGroupHead" data-reveal="">
+                <span className="achieveGroupPill natl">
+                  <Award size={13} /> National Recognition
+                </span>
+              </div>
+              <div className="achieveGrid">
+                <article
+                  className="achieveCard achieveNatl"
+                  data-reveal=""
+                  data-delay="1"
+                >
+                  <div className="achieveTop">
+                    <span className="circleIcon forestRing">
+                      <Award size={22} />
+                    </span>
+                    <span className="achieveYear">2022 · Nationals</span>
+                  </div>
+                  <h3>Bangladesh Debating Council Nationals</h3>
+                  <p className="achieveAward">
+                    National Champions · Best Speaker &amp; Finals Best Speaker
+                  </p>
+                  <p className="achieveDesc">
+                    Ahmad Tousif Jami &amp; Wasi Chowdhury defeated BRAC
+                    University, IBA (DU), and NSU, with Jami sweeping both
+                    Tournament and Final Round Best Speaker honors.
+                  </p>
+                </article>
+
+                <article
+                  className="achieveCard achieveNatl"
+                  data-reveal=""
+                  data-delay="2"
+                >
+                  <div className="achieveTop">
+                    <span className="circleIcon forestRing">
+                      <Medal size={22} />
+                    </span>
+                    <span className="achieveYear">2025 · Inter-Varsity</span>
+                  </div>
+                  <h3>BUTEX Entwine 3.0</h3>
+                  <p className="achieveAward">
+                    National Runner-Up · 4th Best Speaker
+                  </p>
+                  <p className="achieveDesc">
+                    Aarham Ferdous Khan &amp; Senin Chowdhury (4th Best Speaker)
+                    reached the grand final, building on IUBDC’s consistent
+                    national finals record.
+                  </p>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          {/* Explore by Topic (Fitted Circular Medallions) */}
           <section
             className="topicSection"
             aria-label="Explore motions by topic"
           >
-            <div className="spread row sectionHead homeSecHead">
+            <div className="spread row sectionHead homeSecHead" data-reveal="">
               <div>
                 <span className="homeSecKicker">Archive</span>
                 <h2>Explore by topic</h2>
@@ -710,9 +876,13 @@ export function Home() {
                 <Link
                   key={title}
                   href={"/motions?topic=" + encodeURIComponent(title)}
+                  data-reveal=""
+                  data-delay={String((i % 4) + 1)}
                 >
-                  <span className={"drawing art" + i} />
-                  <div>
+                  <span className="topicCircle" aria-hidden="true">
+                    <span className={"drawing art" + i} />
+                  </span>
+                  <div className="topicCardMeta">
                     <h3>{title}</h3>
                     <small>
                       {count(
@@ -914,6 +1084,11 @@ export function Library({ club }: { club?: Club }) {
     sortBy("Newest");
   };
   const choose = (m: Motion) => {
+    if (!club?.me) {
+      sessionStorage.setItem("choice", JSON.stringify(m));
+      location.assign("/profile?next=%2Fsetup");
+      return;
+    }
     if (event) {
       sessionStorage.setItem("draw:" + event, JSON.stringify(m));
       location.assign("/tournaments?event=" + encodeURIComponent(event));
@@ -1003,6 +1178,7 @@ export function Library({ club }: { club?: Club }) {
         <main className="wrap briefWrap">
           <BriefStudio
             archive={list}
+            signedIn={!!club?.me}
             canRefresh={
               club?.me?.role === "admin" || club?.me?.role === "super"
             }
@@ -1113,7 +1289,11 @@ export function Library({ club }: { club?: Club }) {
                     Research brief
                   </button>
                   <button className="plain use" onClick={() => choose(m)}>
-                    {event ? "Choose for draw" : "Use motion"}
+                    {event
+                      ? "Choose for draw"
+                      : club?.me
+                        ? "Use motion"
+                        : "Sign in to debate"}
                   </button>
                 </div>
               </div>

@@ -680,7 +680,9 @@ export default function Portal({ view }: { view: string }) {
     <>
       <Top view={view} name={s.name} me={club?.me} />
       {view === "" ? (
-        <Home />
+        <Home me={club?.me} />
+      ) : view === "motions" ? (
+        <Library club={club} />
       ) : !club ? (
         <div className="blank">Checking session…</div>
       ) : !club.me ? (
@@ -697,8 +699,6 @@ export default function Portal({ view }: { view: string }) {
         </>
       ) : view === "sessions" ? (
         <Sessions club={club} />
-      ) : view === "motions" ? (
-        <Library club={club} />
       ) : view === "setup" ? (
         <Setup s={s} club={club} rules={showRules} />
       ) : view !== "room" ? (
@@ -1781,7 +1781,7 @@ export default function Portal({ view }: { view: string }) {
           </div>
         </main>
       )}
-      <Foot />
+      <Foot me={club?.me} />
       {modal && (
         <Popup title={modal} close={close}>
           {modal === "Leave room warning" && (

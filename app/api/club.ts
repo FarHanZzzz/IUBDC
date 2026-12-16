@@ -529,25 +529,30 @@ export async function club(db: DB, req: Request, d: any) {
           const avail = Array.isArray(targetRow.availability)
             ? targetRow.availability
             : [];
-          if (ins.rowCount && avail.length > 0) {
-            const existingUnread = (
-              await rows(
-                "SELECT 1 FROM notifications WHERE uid=$1 AND actor_uid=$2 AND kind='availability' AND NOT seen LIMIT 1",
-                uid,
-                targetUid,
-              )
-            ).length;
-            if (!existingUnread) {
-              await query(
-                `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
-                 VALUES($1, $2, $3, 'availability', $4, $5)`,
-                crypto.randomUUID(),
-                uid,
-                targetUid,
-                `${targetRow.display} is free to debate`,
-                formatAvailabilitySummary(avail),
-              );
-            }
+          if (ins.rowCount) {
+            // 1. Notify the person being followed (targetUid)
+            await query(
+              `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
+               VALUES($1, $2, $3, 'follow', $4, $5)`,
+              crypto.randomUUID(),
+              targetUid,
+              uid,
+              `${me.display} started following you`,
+              `@${me.handle}${me.club ? " · " + me.club : ""} is now following your profile and debate availability.`,
+            );
+            // 2. Notify the follower (uid) with confirmation + the followed debater's availability
+            await query(
+              `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
+               VALUES($1, $2, $3, $4, $5, $6)`,
+              crypto.randomUUID(),
+              uid,
+              targetUid,
+              avail.length > 0 ? "availability" : "follow",
+              `You are now following ${targetRow.display}`,
+              avail.length > 0
+                ? `Free to debate: ${formatAvailabilitySummary(avail)}`
+                : `You will be notified here when @${targetRow.handle} posts available debate times.`,
+            );
           }
         }
         break;

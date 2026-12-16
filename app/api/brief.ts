@@ -702,7 +702,6 @@ function normalizeBrief(
 
 export async function generateBrief(req: Request, d: any) {
   const me = await transaction((db) => user(db, req));
-  check(me, "Sign in to use Motion Research Brief.", 401);
 
   const motion = cleanText(d?.motion, 300);
   check(motion.length >= 3, "Enter a debate motion (at least 3 characters).");
@@ -711,7 +710,7 @@ export async function generateBrief(req: Request, d: any) {
     d?.format === 0 || d?.format === 1 || d?.format === 2 ? d.format : 1;
   const lens: "global" | "bangladesh" =
     d?.lens === "bangladesh" ? "bangladesh" : "global";
-  const canRefresh = me.role === "admin" || me.role === "super";
+  const canRefresh = me?.role === "admin" || me?.role === "super";
   const refresh = canRefresh && d?.refresh === true;
 
   const related: BriefArchiveMotion[] = Array.isArray(d?.related)
@@ -770,10 +769,18 @@ export async function generateBrief(req: Request, d: any) {
     503,
   );
 
-  const dailyLimit =
-    me.role === "admin" || me.role === "super" ? 10 : 5;
-  await rate("brief:h:" + me.uid, 3, 60);
-  await rate("brief:d:" + me.uid, dailyLimit, 1440);
+  const ip =
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "local";
+  const dailyLimit = !me
+    ? 3
+    : me.role === "admin" || me.role === "super"
+      ? 10
+      : 5;
+  const rateActor = me ? me.uid : "guest:" + ip;
+  await rate("brief:h:" + rateActor, me ? 3 : 2, 60);
+  await rate("brief:d:" + rateActor, dailyLimit, 1440);
   await rate(
     "brief:all",
     Math.max(10, Number(process.env.IUBDC_BRIEF_DAILY_CAP) || 60),
@@ -783,7 +790,7 @@ export async function generateBrief(req: Request, d: any) {
     return (
       await db.query(
         "SELECT hits FROM limits WHERE bucket=$1 AND expires>now()",
-        ["brief:d:" + me.uid],
+        [hash("brief:d:" + rateActor)],
       )
     ).rows[0];
   });
@@ -952,7 +959,7 @@ export async function generateBrief(req: Request, d: any) {
           JSON.stringify(brief),
           synth.model,
           PROMPT_VERSION,
-          me.uid,
+          me?.uid || null,
         ],
       )
     ).rows[0];

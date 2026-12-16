@@ -604,7 +604,8 @@ export function NotificationBell({
   const wrapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setUnread((prev) => (initialUnread > prev ? initialUnread : prev));
+    setUnread(initialUnread);
+    if (initialUnread > 0) void refresh(true);
   }, [initialUnread]);
 
   async function refresh(silent = false) {
@@ -789,16 +790,16 @@ export function NotificationBell({
 
           <div className="notifSection">
             <small className="notifSectionLabel">
-              <Users size={12} /> Availability updates
+              <Users size={12} /> Follow &amp; availability alerts
             </small>
             {loading && items.length === 0 ? (
               <p className="notifEmpty">Loading notifications…</p>
             ) : items.length === 0 ? (
               <div className="notifEmpty">
-                <p>No availability alerts yet.</p>
+                <p>No alerts yet.</p>
                 <small>
                   Follow fellow debaters on your profile to get notified when
-                  they post or update their free debate times.
+                  someone follows you or posts available debate times.
                 </small>
                 <a
                   href="/profile#fellows"
