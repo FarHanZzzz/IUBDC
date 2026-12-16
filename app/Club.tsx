@@ -1968,7 +1968,7 @@ export function Setup({
             </p>
             {!fixture && field.opponent !== "Practice partner" && (
               <div className="row">
-                <button onClick={browse}>
+                <button className="gold" onClick={browse}>
                   <Search />
                   Browse library
                 </button>
