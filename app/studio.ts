@@ -266,6 +266,7 @@ export class Studio {
   private watchTimer?: number;
   peer = { mic: false, cam: false, name: "Guest" };
   owner = { mic: false, cam: false, name: "Host" };
+  chair = { mic: false, cam: false, name: "Judge" };
   mic = false;
   cam = false;
   judgeOnline = false;
@@ -447,6 +448,7 @@ export class Studio {
       spoken,
       owner,
       peer,
+      chair,
       judgeOnline,
       opponentOnline,
       roster,
@@ -467,6 +469,7 @@ export class Studio {
       spoken,
       owner,
       peer,
+      chair,
       judgeOnline,
       opponentOnline,
       roster,
@@ -492,12 +495,14 @@ export class Studio {
       "spoken",
       "owner",
       "peer",
+      "chair",
       "judgeOnline",
       "opponentOnline",
       "roster",
     ] as const)
       (this as any)[key] = s[key];
     if (!this.roster) this.roster = {};
+    if (!this.chair) this.chair = { mic: false, cam: false, name: "Judge" };
     this.end = (s.end || 0) + offset;
     this.until = (s.until || 0) + offset;
     if (this.phase === "Complete" && this.local?.getTracks().length)
@@ -555,7 +560,11 @@ export class Studio {
     const govName = this.c.side === 0 ? this.name : oppLabel;
     const oppName = this.c.side === 1 ? this.name : oppLabel;
     const judgeName = this.judgeOnline
-      ? "Judge seated"
+      ? this.chair.name &&
+        this.chair.name !== "You" &&
+        this.chair.name !== "Judge"
+        ? this.chair.name
+        : "Judge seated"
       : this.c.judge === "Human judge"
         ? ""
         : this.c.judge;
@@ -687,13 +696,20 @@ export class Studio {
           this.host && link.seat === "judge"
             ? this.links.opponent?.incoming
             : undefined,
+          this.host && link.seat === "opponent"
+            ? this.links.judge?.incoming
+            : undefined,
         )
         .catch(() =>
           this.tell("Could not send a media track. Rejoin the room."),
         );
     for (const link of this.spectatorLinks.values())
       link
-        .attach(this.local, this.links.opponent?.incoming)
+        .attach(
+          this.local,
+          this.links.opponent?.incoming,
+          this.links.judge?.incoming,
+        )
         .catch(() => {});
   }
   async media(kind: "mic" | "cam", toggle = true) {
@@ -754,6 +770,10 @@ export class Studio {
         delete this.urls[seat];
         delete this.links[seat];
         if (!this.host) this.joined = false;
+        if (this.host && seat === "judge") {
+          this.chair = { mic: false, cam: false, name: "Judge" };
+          this.attach();
+        }
         this.sync();
         this.tell(
           kind === "lost"
@@ -846,6 +866,14 @@ export class Studio {
       if (msg.finish && this.active && this.current.side !== this.mine)
         this.finish();
       if (msg.poi) this.point(msg.poi, 1 - this.mine);
+    }
+    if (seat === "judge" && msg.user) {
+      this.chair = {
+        name: String(msg.user.name || "Judge").slice(0, 30),
+        mic: false,
+        cam: !!msg.user.cam,
+      };
+      this.sync();
     }
     if (seat === "judge" && this.c.judge === "Human judge") {
       if (

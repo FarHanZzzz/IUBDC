@@ -126,6 +126,7 @@ export class Link {
   channel?: RTCDataChannel;
   incoming = new MediaStream();
   relay = new MediaStream();
+  judgeVideo = new MediaStream();
   tracks: RTCRtpTransceiver[] = [];
   closed = false;
   constructor(
@@ -136,8 +137,13 @@ export class Link {
   ) {
     this.pc = new RTCPeerConnection({ iceServers: ice });
     this.pc.ontrack = (e) => {
-      const extra = Number(e.transceiver.mid) >= 2;
-      const target = extra ? this.relay : this.incoming;
+      const mid = Number(e.transceiver.mid);
+      const target =
+        (this.seat === "opponent" && mid === 2) || mid === 4
+          ? this.judgeVideo
+          : mid >= 2
+            ? this.relay
+            : this.incoming;
       target.addTrack(e.track);
       e.track.onunmute = () => event("track");
       event("track");
@@ -171,15 +177,27 @@ export class Link {
   send(value: any) {
     if (this.ready) this.channel!.send(JSON.stringify(value));
   }
-  async attach(stream: MediaStream, other?: MediaStream) {
-    const tracks = [
-      stream.getAudioTracks()[0],
-      stream.getVideoTracks()[0],
-      other?.getAudioTracks()[0],
-      other?.getVideoTracks()[0],
-    ];
+  async attach(stream: MediaStream, other?: MediaStream, judge?: MediaStream) {
+    const tracks =
+      this.seat === "opponent"
+        ? [
+            stream.getAudioTracks()[0],
+            stream.getVideoTracks()[0],
+            judge?.getVideoTracks()[0],
+          ]
+        : [
+            stream.getAudioTracks()[0],
+            stream.getVideoTracks()[0],
+            other?.getAudioTracks()[0],
+            other?.getVideoTracks()[0],
+            judge?.getVideoTracks()[0],
+          ];
     await Promise.all(
-      this.tracks.map((t, i) => t.sender.replaceTrack(tracks[i] || null)),
+      this.tracks.map((t, i) =>
+        t.direction === "recvonly"
+          ? Promise.resolve()
+          : t.sender.replaceTrack(tracks[i] || null),
+      ),
     );
   }
   async gather(desc: RTCSessionDescriptionInit) {
@@ -202,7 +220,7 @@ export class Link {
     ).join("");
     for (const kind of this.seat === "judge"
       ? ["audio", "video", "audio", "video"]
-      : ["audio", "video"]) {
+      : ["audio", "video", "video"]) {
       this.tracks.push(
         this.pc.addTransceiver(kind, {
           direction: this.tracks.length >= 2 ? "sendonly" : "sendrecv",
@@ -245,7 +263,7 @@ export class Link {
     const id = Array.from(crypto.getRandomValues(new Uint8Array(24)), (n) =>
       n.toString(16).padStart(2, "0"),
     ).join("");
-    for (const kind of ["audio", "video", "audio", "video"]) {
+    for (const kind of ["audio", "video", "audio", "video", "video"]) {
       this.tracks.push(this.pc.addTransceiver(kind, { direction: "recvonly" }));
     }
     const sdp = await this.gather(await this.pc.createOffer());

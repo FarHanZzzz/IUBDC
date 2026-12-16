@@ -459,6 +459,38 @@ export default function Portal({ view }: { view: string }) {
   const memberSeat = s.memberSeat;
   const canAdmin = ["admin", "super"].includes(club?.me?.role || "");
   const remote = !host && !s.joined;
+  const judgeStream = guest
+    ? s.local
+    : host
+      ? s.links.judge?.incoming
+      : spectator || memberSeat
+        ? s.watchLink?.judgeVideo
+        : s.guestLink?.judgeVideo;
+  const judgeCamOn =
+    (guest && s.cam) ||
+    (c.judge === "Human judge" && s.judgeOnline && s.chair.cam);
+  const judgeLabel = guest
+    ? s.name === "You"
+      ? "Judge (you)"
+      : s.name + " (Judge)"
+    : c.judge === "Human judge"
+      ? s.judgeOnline
+        ? s.chair.name && s.chair.name !== "You" && s.chair.name !== "Judge"
+          ? "Judge · " + s.chair.name
+          : "Judge seated"
+        : "Judge invited"
+      : c.judge === "AI judge"
+        ? "Rowan · AI judge"
+        : "Self-review";
+  const judgeView = (
+    <div className={"judgeSeat" + (judgeCamOn ? " hasVideo" : "")}>
+      {judgeCamOn && <Film stream={judgeStream} show={judgeCamOn} muted />}
+      <div className="judgeTag">
+        <Gavel />
+        <span>{judgeLabel}</span>
+      </div>
+    </div>
+  );
   return (
     <>
       <Top view={view} name={s.name} me={club?.me} />
@@ -603,16 +635,16 @@ export default function Portal({ view }: { view: string }) {
           </section>
           <div className="layout">
             <div className="floor">
-              <Chamber s={s} card={card} />
+              <Chamber s={s} card={card} judge={judgeView} />
               <div className="tools row spread">
                 <div className="row media">
                   {s.timerOnly ? (
                     <small>Timer only</small>
                   ) : (
                     <>
-                      {!guest && !spectator && !memberSeat && !s.timerOnly && (
+                      {!spectator && !memberSeat && !s.timerOnly && (
                         <>
-                          {localMedia("mic")}
+                          {!guest && localMedia("mic")}
                           {localMedia("cam")}
                           <span className="bar" />
                         </>
@@ -1294,9 +1326,9 @@ export default function Portal({ view }: { view: string }) {
                 camera is shared whenever enabled.
               </p>
               <div className="row">
-                {!guest && (
+                {!spectator && !memberSeat && (
                   <>
-                    {localMedia("mic")}
+                    {!guest && localMedia("mic")}
                     {localMedia("cam")}
                   </>
                 )}
@@ -1319,8 +1351,11 @@ export default function Portal({ view }: { view: string }) {
                 </button>
               </div>
               <p>
-                {s.local?.getAudioTracks()[0]?.label || "Microphone off"} ·{" "}
-                {s.local?.getVideoTracks()[0]?.label || "Camera off"}
+                {guest
+                  ? s.local?.getVideoTracks()[0]?.label || "Camera off"
+                  : (s.local?.getAudioTracks()[0]?.label || "Microphone off") +
+                    " · " +
+                    (s.local?.getVideoTracks()[0]?.label || "Camera off")}
               </p>
             </>
           )}

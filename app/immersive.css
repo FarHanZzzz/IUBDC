@@ -688,6 +688,47 @@ summary:focus-visible {
   background: #0a3229f5;
   box-shadow: 0 6px 18px #02140ab3;
 }
+.judgeTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.judgeTag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hall .judgeSeat.hasVideo {
+  top: 4%;
+  width: clamp(160px, 24%, 240px);
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid #d6c997d9;
+  z-index: 2;
+}
+.hall .judgeSeat.hasVideo .judgeTag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  justify-content: center;
+  padding: 18px 10px 7px;
+  font-size: 0.78rem;
+  background: linear-gradient(
+    0deg,
+    #041d17e8 0%,
+    #041d1799 58%,
+    transparent 100%
+  );
+}
+.hall .judgeSeat.hasVideo .judgeTag svg {
+  width: 15px;
+  height: 15px;
+}
 .floorClock strong {
   font-size: clamp(2.8rem, 5.35vw, 7rem);
 }
@@ -974,6 +1015,19 @@ summary:focus-visible {
   .roomView .hall {
     min-height: 460px;
     height: 56svh;
+  }
+  .hall .judgeSeat.hasVideo {
+    top: 3%;
+    width: clamp(132px, 42%, 176px);
+  }
+  .hall .judgeSeat.hasVideo .judgeTag {
+    font-size: 0.7rem;
+    padding: 14px 7px 5px;
+    gap: 5px;
+  }
+  .hall .judgeSeat.hasVideo .judgeTag svg {
+    width: 13px;
+    height: 13px;
   }
   .hall .bench {
     width: 32%;

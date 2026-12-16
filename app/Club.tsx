@@ -2120,9 +2120,11 @@ export function Setup({
 export function Chamber({
   s,
   card,
+  judge,
 }: {
   s: Studio;
   card: (n: number) => ReactNode;
+  judge?: ReactNode;
 }) {
   const [slot, setSlot] = useState(-1);
   const [person, personName] = useState("");
@@ -2194,16 +2196,18 @@ export function Chamber({
           </form>
         </dialog>
       )}
-      <div className="judgeSeat">
-        <Gavel />
-        {s.c.judge === "Human judge"
-          ? s.judgeOnline
-            ? "Judge seated"
-            : "Judge invited"
-          : s.c.judge === "AI judge"
-            ? "Rowan · AI judge"
-            : "Self-review"}
-      </div>
+      {judge ?? (
+        <div className="judgeSeat">
+          <Gavel />
+          {s.c.judge === "Human judge"
+            ? s.judgeOnline
+              ? "Judge seated"
+              : "Judge invited"
+            : s.c.judge === "AI judge"
+              ? "Rowan · AI judge"
+              : "Self-review"}
+        </div>
+      )}
       {[1, 0].map((side) => (
         <div key={side} className={"bench seat" + side}>
           {card(side)}
