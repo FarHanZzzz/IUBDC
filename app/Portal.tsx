@@ -10,12 +10,17 @@ import {
   type Club,
 } from "./Club";
 import { Sessions, BallotForm, Scores, Account } from "./Community";
-import { api, silence } from "./media";
-import { chosen } from "./debate";
+import { api, silence, say, storage } from "./media";
+import { chosen, formats, clock, order, tips, sides, type Round, type Speech } from "./debate";
 import { getSaved, toggleSaved } from "./library";
-import { useEffect, useReducer, useState, useRef, type ReactNode } from "react";
 import {
-  AudioLines,
+  useEffect,
+  useReducer,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
+import {
   Maximize2,
   Minimize2,
   Mic,
@@ -23,57 +28,40 @@ import {
   Video,
   VideoOff,
   BookOpen,
-  History,
-  LibraryBig,
-  Shuffle,
   Bookmark,
   ChevronDown,
   Settings2,
   Play,
   Users,
-  UserPlus,
   Timer,
-  Scale,
   ScrollText,
   X,
   Check,
   Landmark,
   Volume2,
-  Copy,
-  Search,
-  Trash2,
-  Clock3,
   ExternalLink,
   Headphones,
-  UserRound,
   Hand,
-  PanelTop,
   Info,
   Pause,
   Download,
-  Shield,
   Flag,
   Gavel,
-  Radio,
-  ChevronRight,
+  ShieldCheck,
+  ArrowLeftRight,
+  Eye,
+  UserX,
+  Lock,
+  Unlock,
+  LogOut,
 } from "lucide-react";
-import {
-  formats,
-  motions,
-  clock,
-  order,
-  tips,
-  sides,
-  type Round,
-  type Speech,
-} from "./debate";
 import { Studio } from "./studio";
 import { RoundAnalysis } from "./RoundAnalysis";
-import { storage, say, type Seat } from "./media";
+
 function Film({
   stream,
   show,
-  muted = false,
+  muted = true,
 }: {
   stream?: MediaStream;
   show: boolean;
@@ -81,7 +69,8 @@ function Film({
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    const el = ref.current!;
+    const el = ref.current;
+    if (!el) return;
     el.srcObject = stream || null;
     if (stream) el.play().catch(() => {});
   }, [stream, show]);
@@ -95,20 +84,32 @@ function Film({
     />
   );
 }
+
+function RemoteAudio({ stream }: { stream: MediaStream }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.srcObject = stream;
+    el.play().catch(() => {});
+  }, [stream]);
+  return <audio ref={ref} autoPlay playsInline />;
+}
+
 function Clip({ id }: { id: string }) {
   const [url, set] = useState("");
   useEffect(() => {
-    let url = "";
+    let u = "";
     let alive = true;
     storage(id).then((blob) => {
       if (blob && alive) {
-        url = URL.createObjectURL(blob);
-        set(url);
+        u = URL.createObjectURL(blob);
+        set(u);
       }
     });
     return () => {
       alive = false;
-      if (url) URL.revokeObjectURL(url);
+      if (u) URL.revokeObjectURL(u);
     };
   }, [id]);
   return url ? (
@@ -126,26 +127,28 @@ function Clip({ id }: { id: string }) {
     <small>Recording unavailable on this device</small>
   );
 }
+
 function Log({ log, local }: { log: Speech[]; local: boolean }) {
   return (
     <>
-      {log.map((s, i) => (
+      {log.map((sp, i) => (
         <div className="entry" key={i}>
           <div className="row">
             <strong>
-              {s.role}
-              {s.speaker && " · " + s.speaker}
+              {sp.role}
+              {sp.speaker && " · " + sp.speaker}
             </strong>
-            <small>{clock(s.seconds)}</small>
+            <small>{clock(sp.seconds)}</small>
           </div>
-          {local && s.clip && <Clip id={s.clip} />}
-          {s.text && <p>{s.text}</p>}
-          {s.feedback && <p className="feedback">{s.feedback}</p>}
+          {local && sp.clip && <Clip id={sp.clip} />}
+          {sp.text && <p>{sp.text}</p>}
+          {sp.feedback && <p className="feedback">{sp.feedback}</p>}
         </div>
       ))}
     </>
   );
 }
+
 function Select({
   label,
   value,
@@ -172,8 +175,8 @@ function Select({
           disabled={disabled}
           onChange={(e) => on(e.target.value)}
         >
-          {options.map((s) => (
-            <option key={s}>{s}</option>
+          {options.map((opt) => (
+            <option key={opt}>{opt}</option>
           ))}
         </select>
         <ChevronDown />
@@ -181,6 +184,7 @@ function Select({
     </label>
   );
 }
+
 function Popup({
   title,
   close,
@@ -214,6 +218,7 @@ function Popup({
     </dialog>
   );
 }
+
 export default function Portal({ view }: { view: string }) {
   const [club, setClub] = useState<Club>();
   const [saved, updateSaved] = useState<string[]>([]);
@@ -221,64 +226,35 @@ export default function Portal({ view }: { view: string }) {
   const [, draw] = useReducer((x) => x + 1, 0);
   const [s] = useState(() => new Studio(draw));
   const [modal, setModal] = useState("");
-  const [seat, setSeat] = useState<Seat>("opponent");
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
-  const [only, setOnly] = useState(false);
   const [rules, setRules] = useState(0);
   const [record, setRecord] = useState<Round>();
   const [wide, setWide] = useState(false);
-  const [prep, setPrep] = useState(false);
-
   const [sound, setSound] = useState(false);
   const [now, setNow] = useState(0);
+  const [swapA, setSwapA] = useState(0);
+  const [swapB, setSwapB] = useState(1);
+  const [startWithPrep, setStartWithPrep] = useState(false);
+
   useEffect(() => {
-    if (view === "" && location.hash.match(/^#(opponent|judge)-/)) {
-      location.replace("/room" + location.hash);
-      return;
-    }
     const qs = new URLSearchParams(location.search);
-    const hasWatch = !!(qs.get("watch") || qs.get("member"));
-    const room = JSON.parse(sessionStorage.getItem("room") || "null");
-    if (view === "room" && !location.hash && !hasWatch && !room) {
-      location.replace("/setup");
+    const idParam = qs.get("room") || qs.get("watch") || qs.get("member") || "";
+    const savedId = sessionStorage.getItem("roomId") || "";
+    if (view === "room" && !idParam && !savedId) {
+      location.replace("/sessions");
       return;
-    }
-    if (view === "room" && room && !location.hash && !hasWatch) {
-      const { name, prep, ...settings } = room;
-      s.c = { ...s.c, ...settings };
-      setPrep(!!prep);
     }
     updateSaved(getSaved());
     let alive = true;
-    s.init().then(() => {
-      if (!alive) return;
-      if (view === "room" && s.host && room?.name) s.name = room.name;
-      loaded(true);
-      if (view === "room" && s.host) {
-        if (s.c.fixture) {
-          s.invite("opponent")
-            .then(() =>
-              api("club", {
-                action: "link",
-                fixture: s.c.fixture,
-                link: new URL(s.urls.opponent!).hash,
-              }),
-            )
-            .then(() => s.tell("Opponent link ready in the tournament draw."))
-            .catch(() => s.tell("Share the opponent link manually."))
-            .finally(() => void s.ensureRoom());
-        } else {
-          void s.ensureRoom();
-        }
-      }
-    });
+
     api("club", { action: "read", directory: view === "profile" })
       .then((d) => {
         if (!alive) return;
         setClub(d);
-        if (d.me) s.myUid = d.me.uid;
-        if (d.me && !(s.host && view === "room")) s.name = d.me.display;
+        if (d.me) {
+          s.myUid = d.me.uid;
+          s.name = d.me.display;
+        }
         s.draw();
       })
       .catch((e) => {
@@ -293,6 +269,12 @@ export default function Portal({ view }: { view: string }) {
         if (view === "profile" || view === "tournaments") s.tell(e.message);
       });
 
+    s.init().then(() => {
+      if (!alive) return;
+      setStartWithPrep(s.prep);
+      loaded(true);
+    });
+
     const timer =
       view === "room"
         ? setInterval(() => {
@@ -306,12 +288,12 @@ export default function Portal({ view }: { view: string }) {
       s.dispose();
     };
   }, [s, view]);
-  const { c, phase, current: t, host, active } = s;
-  const m = chosen(c),
-    lobby = phase === "Lobby",
-    done = phase === "Complete",
-    live = !lobby && !done,
-    config = lobby && host;
+
+  const { c, phase, current: t, active } = s;
+  const m = chosen(c);
+  const lobby = phase === "Lobby";
+  const done = phase === "Complete";
+  const live = !lobby && !done;
   const close = () => setModal("");
   const run = async (fn: () => Promise<any>) => {
     try {
@@ -322,10 +304,6 @@ export default function Portal({ view }: { view: string }) {
     } finally {
       setBusy(false);
     }
-  };
-  const invite = (role: Seat = "opponent") => {
-    setSeat(role);
-    setModal("Invite people");
   };
   const showRules = () => {
     setRules(c.f);
@@ -341,15 +319,19 @@ export default function Portal({ view }: { view: string }) {
       <Bookmark fill={s.saved.includes(i) ? "currentColor" : "none"} />
     </button>
   );
+
   const mic = () => run(() => s.media("mic"));
   const camera = () => run(() => s.media("cam"));
   const localMedia = (kind: "mic" | "cam") => {
-    const audio = kind === "mic",
-      on = s[kind];
+    const audio = kind === "mic";
+    const on = s[kind];
+    const locked = audio && !s.canUnmute && !on;
     const label = audio
-      ? on
-        ? "Mute microphone"
-        : "Enable microphone"
+      ? locked
+        ? "Microphones locked by Judge"
+        : on
+          ? "Mute microphone"
+          : "Enable microphone"
       : on
         ? "Turn camera off"
         : "Turn camera on";
@@ -358,64 +340,65 @@ export default function Portal({ view }: { view: string }) {
         className={"circle " + (on ? "enabled" : "")}
         aria-label={label}
         title={label}
+        disabled={locked || busy}
         onClick={audio ? mic : camera}
       >
-        {audio ? on ? <Mic /> : <MicOff /> : on ? <Video /> : <VideoOff />}
+        {audio ? (
+          locked ? (
+            <Lock />
+          ) : on ? (
+            <Mic />
+          ) : (
+            <MicOff />
+          )
+        ) : on ? (
+          <Video />
+        ) : (
+          <VideoOff />
+        )}
       </button>
     );
   };
-  const setupBlocked =
-    c.opponent === "Live opponent" && !s.opponentOnline
-      ? "opponent"
-      : c.judge === "Human judge" && !s.judgeOnline
-        ? "judge"
-        : null;
+
+  // Resolve active speaker card per side (0 = Government, 1 = Opposition)
   const card = (side: number) => {
-    const owner = c.side === side;
-    const mine = s.solo && host && active ? side === t.side : s.mine === side;
-    const bot =
-      (!owner && s.bot) ||
-      (t.side === side &&
-        s.robotTurn &&
-        (active || phase === "Preparing" || phase === "Ready"));
-    const person = mine ? s.user : owner ? s.owner : s.peer;
-    const connected = owner || s.opponentOnline;
-    const show =
-      !bot &&
-      person.cam &&
-      (s.solo ? side === (active ? t.side : c.side) : connected);
-    const stream = mine
+    const sideSlotEntries = Object.entries(s.roster).filter(
+      ([k]) => Number(k) % 2 === side,
+    );
+    const activeTurnOwner =
+      t.side === side ? s.slotOwner(s.i) : undefined;
+    // Pick the active floor speaker, or an online speaker on that side with cam on, or the first seated speaker on that side
+    const onlineSidePeers = sideSlotEntries
+      .map(([, v]) => s.peers.find((p) => p.uid === v.uid))
+      .filter((p): p is NonNullable<typeof p> => !!p);
+    const primaryUid =
+      activeTurnOwner?.uid ||
+      onlineSidePeers.find((p) => p.cam)?.uid ||
+      onlineSidePeers[0]?.uid ||
+      sideSlotEntries[0]?.[1]?.uid ||
+      "";
+    const isMe = !!primaryUid && primaryUid === s.myUid;
+    const peerInfo = primaryUid
+      ? s.peers.find((p) => p.uid === primaryUid)
+      : undefined;
+    const stream = isMe
       ? s.local
-      : host
-        ? s.links.opponent?.incoming
-        : s.audience
-          ? owner
-            ? s.watchLink?.incoming
-            : s.watchLink?.relay
-          : owner
-            ? s.guestLink?.incoming
-            : s.guestLink?.relay;
-    const name = bot
-      ? c.opponent === "AI opponent"
-        ? "AI speaker"
-        : "Practice partner"
-      : t.side === side && (active || phase === "Ready") && s.ownerOf(s.i)
-        ? s.ownerOf(s.i)
-        : s.solo && active
-          ? sides[side]
-          : mine
-            ? s.name === "You"
-              ? "You"
-              : s.name + " (you)"
-            : !owner && s.solo
-              ? "Shared mic"
-              : connected
-                ? person.name === "You"
-                  ? owner
-                    ? "Host"
-                    : "Guest"
-                  : person.name
-                : "Open seat";
+      : primaryUid
+        ? s.mesh.getStreamForUid(primaryUid, s.peers)
+        : undefined;
+    const camOn = isMe ? s.cam : !!peerInfo?.cam;
+    const micOn = isMe ? s.mic && s.canUnmute : !!peerInfo?.mic;
+    const displayName =
+      (activeTurnOwner?.name &&
+        (activeTurnOwner.uid === s.myUid
+          ? activeTurnOwner.name + " (you)"
+          : activeTurnOwner.name)) ||
+      (primaryUid &&
+        (primaryUid === s.myUid
+          ? s.name + " (you)"
+          : sideSlotEntries.find(([, v]) => v.uid === primaryUid)?.[1]?.name ||
+            peerInfo?.display)) ||
+      "Open bench";
     const speaking = active && (t.side === side || s.poi === "accepted");
     return (
       <article
@@ -425,23 +408,21 @@ export default function Portal({ view }: { view: string }) {
         <div className="portrait">
           <img alt="" src="/speakers.webp" />
         </div>
-        <Film stream={stream} show={show} muted={mine} />
+        <Film stream={stream} show={camOn} muted />
         <div className="shade" />
         <div className="badge">
           {side ? <Flag /> : <Landmark />}
           {sides[side]}
         </div>
         <div className="foot">
-          <strong>{name}</strong>
+          <strong>{displayName}</strong>
           {speaking ? (
             <div className="wave">
               {[1, 2, 3, 4, 5].map((i) => (
                 <i key={i} />
               ))}
             </div>
-          ) : bot ? (
-            <AudioLines />
-          ) : person.mic && connected ? (
+          ) : micOn ? (
             <Mic />
           ) : (
             <MicOff />
@@ -450,50 +431,126 @@ export default function Portal({ view }: { view: string }) {
       </article>
     );
   };
-  const start = () => {
-    if (setupBlocked) {
-      invite(setupBlocked);
-      return;
-    }
-    setModal("Before you start");
-  };
-  const guest = s.seat === "judge";
-  const spectator = s.audience;
-  const memberSeat = s.memberSeat;
-  const canAdmin = ["admin", "super"].includes(club?.me?.role || "");
-  const remote = !host && !s.joined;
-  const judgeStream = guest
+
+  // Judge seat video + mic indicator
+  const judgePeer = s.judgeUid
+    ? s.peers.find((p) => p.uid === s.judgeUid)
+    : undefined;
+  const judgeStream = s.isJudge
     ? s.local
-    : host
-      ? s.links.judge?.incoming
-      : spectator || memberSeat
-        ? s.watchLink?.judgeVideo
-        : s.guestLink?.judgeVideo;
-  const judgeCamOn =
-    (guest && s.cam) ||
-    (c.judge === "Human judge" && s.judgeOnline && s.chair.cam);
-  const judgeLabel = guest
-    ? s.name === "You"
-      ? "Judge (you)"
-      : s.name + " (Judge)"
-    : c.judge === "Human judge"
-      ? s.judgeOnline
-        ? s.chair.name && s.chair.name !== "You" && s.chair.name !== "Judge"
-          ? "Judge · " + s.chair.name
-          : "Judge seated"
-        : "Judge invited"
-      : c.judge === "AI judge"
-        ? "Rowan · AI judge"
-        : "Self-review";
+    : s.judgeUid
+      ? s.mesh.getStreamForUid(s.judgeUid, s.peers)
+      : undefined;
+  const judgeCamOn = s.isJudge ? s.cam : !!judgePeer?.cam;
+  const judgeMicOn = s.isJudge ? s.mic : !!judgePeer?.mic;
+  const judgeLabel = s.isJudge
+    ? `${s.name} (Judge · you)`
+    : s.judgeUid
+      ? `Judge · ${s.judgeName}`
+      : "Judge seat open";
   const judgeView = (
     <div className={"judgeSeat" + (judgeCamOn ? " hasVideo" : "")}>
       {judgeCamOn && <Film stream={judgeStream} show={judgeCamOn} muted />}
       <div className="judgeTag">
         <Gavel />
         <span>{judgeLabel}</span>
+        {judgeMicOn && <Mic size={13} />}
       </div>
     </div>
   );
+
+  // Build deduplicated participant roster (online peers + seated members) for Live Camera Strip & Judge Controls
+  const uniqueParticipants = (() => {
+    const map = new Map<
+      string,
+      {
+        uid: string;
+        display: string;
+        club_role: string;
+        room_role: string;
+        mic: boolean;
+        cam: boolean;
+        online: boolean;
+        slots: number[];
+        stream?: MediaStream;
+      }
+    >();
+    for (const p of s.peers) {
+      const existing = map.get(p.uid);
+      const isMe = p.uid === s.myUid;
+      const peerStream = isMe
+        ? s.local
+        : s.mesh.getStream(p.peer_id) || s.mesh.getStreamForUid(p.uid, s.peers);
+      if (!existing) {
+        map.set(p.uid, {
+          uid: p.uid,
+          display: p.display,
+          club_role: p.club_role,
+          room_role: p.room_role,
+          mic: isMe ? s.mic && s.canUnmute : p.mic,
+          cam: isMe ? s.cam : p.cam,
+          online: true,
+          slots: [],
+          stream: peerStream,
+        });
+      } else {
+        existing.mic = existing.mic || (isMe ? s.mic && s.canUnmute : p.mic);
+        existing.cam = existing.cam || (isMe ? s.cam : p.cam);
+        if (!existing.stream && peerStream) existing.stream = peerStream;
+      }
+    }
+    for (const [k, v] of Object.entries(s.roster)) {
+      const idx = Number(k);
+      let entry = map.get(v.uid);
+      if (!entry) {
+        entry = {
+          uid: v.uid,
+          display: v.name,
+          club_role: "member",
+          room_role: "speaker",
+          mic: false,
+          cam: false,
+          online: false,
+          slots: [],
+        };
+        map.set(v.uid, entry);
+      }
+      entry.slots.push(idx);
+    }
+    if (s.judgeUid && !map.has(s.judgeUid)) {
+      map.set(s.judgeUid, {
+        uid: s.judgeUid,
+        display: s.judgeName || "Judge",
+        club_role: "member",
+        room_role: "judge",
+        mic: false,
+        cam: false,
+        online: false,
+        slots: [],
+      });
+    }
+    return Array.from(map.values());
+  })();
+
+  const activeMediaTiles = uniqueParticipants.filter(
+    (p) => p.online && p.room_role !== "audience",
+  );
+  const remoteAudioStreams = s.mesh.allRemoteStreams(s.peerId);
+  const currentFloorUid = s.slotOwner(s.i)?.uid;
+  const isMyFloorTurn = !!s.myUid && currentFloorUid === s.myUid;
+  const myClubAdmin = ["admin", "super"].includes(club?.me?.role || "");
+  const myStatusLabel = s.isJudge
+    ? "Judge"
+    : s.isAdminInRoom
+      ? "Moderator"
+      : s.isAudience
+        ? "Audience"
+        : s.mySide === 0
+          ? "Government"
+          : s.mySide === 1
+            ? "Opposition"
+            : "Lobby";
+
   return (
     <>
       <Top view={view} name={s.name} me={club?.me} />
@@ -532,24 +589,46 @@ export default function Portal({ view }: { view: string }) {
         />
       ) : !ready ? (
         <div className="blank">Opening chamber…</div>
+      ) : s.roomClosed || s.kicked ? (
+        <main className="wrap community">
+          <div className="blank">
+            <Gavel />
+            <h2>
+              {s.kicked
+                ? "Removed from debate room"
+                : "This debate room has closed"}
+            </h2>
+            <p>
+              {s.kicked
+                ? "The Judge or Moderator removed you from this session."
+                : "Return to Debate Sessions to join or open another chamber."}
+            </p>
+            <a className="gold" href="/sessions">
+              Back to Debate Sessions
+            </a>
+          </div>
+        </main>
       ) : (
         <main className={"wrap roomView" + (wide ? " theater" : "")}>
+          {/* Hidden audio players for every connected remote peer */}
+          <div style={{ display: "none" }} aria-hidden="true">
+            {remoteAudioStreams.map(({ peerId, stream }) => (
+              <RemoteAudio key={peerId} stream={stream} />
+            ))}
+          </div>
+
           <div className="row spread title">
             <div className="row">
               <h1>Debate room</h1>
               <span className={"status " + (live ? "live" : "")}>
                 <i />
-                {spectator
-                  ? "Audience · " + (active ? "Live" : phase)
-                  : memberSeat
-                    ? (s.enrolledSide === 1 ? "Opposition · " : "Government · ") +
-                      (active ? "Live" : phase)
-                    : remote
-                      ? "Invite"
-                      : active
-                        ? "Live"
-                        : phase}
+                {myStatusLabel} · {active ? "Live" : phase}
               </span>
+              {s.muteLocked && (
+                <span className="status">
+                  <Lock size={12} /> Mics locked
+                </span>
+              )}
             </div>
             <div className="row titleButtons">
               <button
@@ -559,27 +638,18 @@ export default function Portal({ view }: { view: string }) {
               >
                 {wide ? <Minimize2 /> : <Maximize2 />}
               </button>
-              {host ? (
-                lobby && (
-                  <button className="invite" onClick={() => invite()}>
-                    <UserPlus />
-                    Invite people
-                  </button>
-                )
-              ) : (
-                <button
-                  onClick={() =>
-                    location.assign(
-                      location.origin +
-                        (spectator || memberSeat ? "/sessions" : "/?leave"),
-                    )
-                  }
-                >
-                  Leave room
-                </button>
-              )}
+              <button
+                onClick={() => {
+                  s.dispose();
+                  location.assign("/sessions");
+                }}
+              >
+                <LogOut size={16} />
+                Leave room
+              </button>
             </div>
           </div>
+
           <section className="banner">
             <div className="eyebrow">
               <ScrollText />
@@ -606,20 +676,6 @@ export default function Portal({ view }: { view: string }) {
               )}
             </div>
             <div className="bannerActions">
-              {config && !c.fixture && (
-                <a
-                  className="glass"
-                  href="/setup?mode=edit"
-                  onClick={() =>
-                    sessionStorage.setItem(
-                      "room",
-                      JSON.stringify({ ...s.c, name: s.name, prep }),
-                    )
-                  }
-                >
-                  Edit setup
-                </a>
-              )}
               {c.selected ? (
                 <button
                   aria-label="Bookmark"
@@ -636,95 +692,117 @@ export default function Portal({ view }: { view: string }) {
               )}
             </div>
           </section>
+
           <div className="layout">
             <div className="floor">
               <Chamber s={s} card={card} judge={judgeView} />
+
               <div className="tools row spread">
                 <div className="row media">
-                  {s.timerOnly ? (
-                    <small>Timer only</small>
-                  ) : (
+                  {s.canSendMedia ? (
                     <>
-                      {!spectator && !memberSeat && !s.timerOnly && (
-                        <>
-                          {!guest && localMedia("mic")}
-                          {localMedia("cam")}
-                          <span className="bar" />
-                        </>
-                      )}
-                      <button
-                        className="plain"
-                        onClick={() => setModal("Audio & video")}
-                      >
-                        <Settings2 />
-                        Devices
-                      </button>
+                      {localMedia("mic")}
+                      {localMedia("cam")}
+                      <span className="bar" />
                     </>
+                  ) : (
+                    <small>Audience spectate mode (mic &amp; camera off)</small>
                   )}
+                  <button
+                    className="plain"
+                    onClick={() => setModal("Audio & video")}
+                  >
+                    <Settings2 />
+                    Devices
+                  </button>
                 </div>
                 <div className="row time">
                   <Timer />
-                  {live &&
-                  phase !== "Ready" &&
-                  phase !== "Preparing" &&
-                  phase !== "Review"
+                  {live && phase !== "Ready" && phase !== "Review"
                     ? clock(s.remaining)
                     : clock(t.duration)}
                   <small>{active ? "left" : live ? "" : "per speech"}</small>
                 </div>
               </div>
-              {s.spoken && <p className="entry">{s.spoken}</p>}
-              {c.judge === "AI judge" && (
-                <div className="chair row">
-                  <svg viewBox="0 0 64 64" aria-label="AI judge avatar">
-                    <circle cx="32" cy="32" r="32" fill="#cee4d7" />
-                    <path fill="#222f32" d="M5 61Q10 43 32 43T59 61" />
-                    <path fill="#fff" d="M22 43h20L32 60Z" />
-                    <rect
-                      x="15"
-                      y="9"
-                      width="34"
-                      height="39"
-                      rx="16"
-                      fill="#995b39"
-                    />
-                    <path
-                      fill="#202825"
-                      d="M14 27Q7 5 32 5T50 27L43 16Q33 23 19 19Z"
-                    />
-                    <g stroke="#262527" fill="none" strokeWidth="2">
-                      <circle cx="24" cy="29" r="6" />
-                      <circle cx="40" cy="29" r="6" />
-                      <path d="M30 29h4M28 39q4 3 8 0" />
-                    </g>
-                  </svg>
-                  <div>
-                    <strong>Rowan · AI judge</strong>
+
+              {/* Multi-participant Live Camera & Mic Tiles */}
+              {activeMediaTiles.length > 0 && (
+                <section className="panel liveTilesPanel">
+                  <div className="row spread">
+                    <h3>
+                      <Users size={16} />
+                      Live chamber cameras ({activeMediaTiles.length} active)
+                    </h3>
                     <small>
-                      {phase === "Preparing"
-                        ? "Reviewing speech…"
-                        : done
-                          ? "Decision ready"
-                          : "Feedback after each speech"}
+                      {s.peers.length} total in room · click mic/camera above
+                      anytime
                     </small>
                   </div>
-                </div>
+                  <div className="liveTilesGrid">
+                    {activeMediaTiles.map((p) => {
+                      const isMe = p.uid === s.myUid;
+                      const roleTag =
+                        p.uid === s.judgeUid
+                          ? "Judge"
+                          : ["admin", "super"].includes(p.club_role) &&
+                              p.slots.length === 0
+                            ? "Moderator"
+                            : p.slots.length > 0
+                              ? (p.slots[0] % 2 === 0 ? "Gov" : "Opp") +
+                                " · " +
+                                p.slots
+                                  .map((idx) =>
+                                    (s.rounds[idx]?.role || "")
+                                      .replace("Government ", "Gov. ")
+                                      .replace("Opposition ", "Opp. "),
+                                  )
+                                  .join(", ")
+                              : "Lobby";
+                      return (
+                        <div
+                          key={p.uid}
+                          className={
+                            "liveTile" +
+                            (p.cam ? " hasCam" : "") +
+                            (p.mic ? " micLive" : "")
+                          }
+                        >
+                          {p.cam && p.stream ? (
+                            <Film stream={p.stream} show muted />
+                          ) : (
+                            <div className="liveTileBlank">
+                              <span>
+                                {(p.display || "?").slice(0, 1).toUpperCase()}
+                              </span>
+                            </div>
+                          )}
+                          <div className="liveTileFoot">
+                            <div>
+                              <strong>
+                                {p.display}
+                                {isMe ? " (you)" : ""}
+                              </strong>
+                              <small>{roleTag}</small>
+                            </div>
+                            <span className="liveTileMic">
+                              {p.mic ? <Mic size={14} /> : <MicOff size={14} />}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
               )}
+
               {s.reaction && (
                 <div className="reaction" key={s.reaction + s.points.join()}>
                   <Gavel />
                   {s.reaction}
-                  <button
-                    className="icon"
-                    aria-label="Read feedback"
-                    disabled={active || phase === "Preparing"}
-                    onClick={() => run(() => say(s.reaction, true))}
-                  >
-                    <Volume2 />
-                  </button>
                 </div>
               )}
-              {c.judge === "Human judge" && live && (
+
+              {live && (
                 <div className="row spread marks">
                   Judge highlights{" "}
                   <strong>
@@ -732,7 +810,8 @@ export default function Portal({ view }: { view: string }) {
                   </strong>
                 </div>
               )}
-              {active && t.poi && !s.bot && (
+
+              {active && t.poi && (
                 <div className="poi row">
                   {s.poi === "accepted" ? (
                     "Point of information · " +
@@ -743,19 +822,26 @@ export default function Portal({ view }: { view: string }) {
                   ) : s.poi === "offered" ? (
                     <>
                       {"POI offered"}
-                      {(s.mine === t.side || s.solo) && (
+                      {(s.mySide === t.side || s.canControl) && (
                         <>
-                          <button onClick={() => s.point("accept", t.side)}>
+                          <button
+                            onClick={() => run(() => s.point("accept"))}
+                          >
                             Accept
                           </button>
-                          <button onClick={() => s.point("decline", t.side)}>
+                          <button
+                            onClick={() => run(() => s.point("decline"))}
+                          >
                             Decline
                           </button>
                         </>
                       )}
                     </>
-                  ) : !guest && !spectator && (s.mine !== t.side || s.solo) ? (
-                    <button onClick={() => s.point("offer", 1 - t.side)}>
+                  ) : !s.isJudge &&
+                    !s.isAudience &&
+                    s.mySide !== -1 &&
+                    s.mySide !== t.side ? (
+                    <button onClick={() => run(() => s.point("offer"))}>
                       <Hand />
                       Offer POI
                     </button>
@@ -764,6 +850,7 @@ export default function Portal({ view }: { view: string }) {
                   )}
                 </div>
               )}
+
               <section className="panel sequence">
                 <div className="row spread">
                   <h3>Speaking order</h3>
@@ -791,400 +878,183 @@ export default function Portal({ view }: { view: string }) {
                   ))}
                 </div>
               </section>
+
               {!!s.log.length && (
                 <section className="panel">
                   <h3>Round log</h3>
-                  <Log log={s.log} local={host} />
+                  <Log log={s.log} local={false} />
                 </section>
               )}
             </div>
-            <aside className="panel">
-              {(spectator || memberSeat) && !done ? (
-                <>
-                  <h3>
-                    <Users />
-                    {memberSeat
-                      ? "Enrolled · " + sides[s.enrolledSide]
-                      : "Spectating as audience"}
-                  </h3>
-                  <p>
-                    {formats[c.f]} · {c.judge}
-                  </p>
-                  {memberSeat && s.rounds[s.enrolledSlot] && (
-                    <div className="line row spread">
-                      Your role{" "}
-                      <strong>{s.rounds[s.enrolledSlot].role}</strong>
-                    </div>
-                  )}
-                  <div className="line row spread">
-                    {sides[c.side]} (Host) <strong>{s.owner.name}</strong>
-                  </div>
-                  <div className="line row spread">
-                    {sides[1 - c.side]}{" "}
-                    <strong>
-                      {s.opponentOnline
-                        ? s.peer.name
-                        : s.bot
-                          ? c.opponent
-                          : s.solo
-                            ? "Shared mic"
-                            : "Open seat"}
-                    </strong>
-                  </div>
-                  <p className="lobbyHint">
-                    {memberSeat && lobby
-                      ? "Select an open (+) spot on your side in the chamber to change your speaker role before the host starts."
-                      : lobby
-                        ? "Waiting for the host to start the debate."
-                        : phase === "Review"
-                          ? "Round finished. Waiting for the judge’s ballot."
-                          : "Live debate in progress. Audio, timer, and transcripts update automatically."}
-                  </p>
-                </>
-              ) : remote ? (
-                <>
-                  <h3>Join as {s.seat}</h3>
-                  <p>
-                    This is a public session. Names, speech recordings,
-                    transcripts, illustrated chamber screenshots and results are
-                    published. AI may process speech on the host’s computer or
-                    through Vercel AI Gateway. Join only if you agree.
-                  </p>
-                  <button
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => run(() => s.join())}
-                  >
-                    Join room
-                  </button>
-                </>
-              ) : config ? (
-                <>
-                  <h3>
-                    <Landmark />
-                    Ready room
-                  </h3>
-                  <div className="line row spread">
-                    Format <strong>{formats[c.f]}</strong>
-                  </div>
-                  <div className="line row spread">
-                    Side <strong>{sides[c.side]}</strong>
-                  </div>
-                  <div className="line row spread">
-                    Opponent{" "}
-                    {s.opponentOnline || c.fixture ? (
-                      <strong>
-                        {s.opponentOnline ? "Connected" : c.opponent}
-                      </strong>
-                    ) : (
-                      <select
-                        aria-label="Opponent"
-                        value={c.opponent}
-                        onChange={(e) => s.switchTo(e.target.value)}
-                      >
-                        {[
-                          "Pass the mic",
-                          "Live opponent",
-                          "AI opponent",
-                          ...(c.opponent === "Practice partner"
-                            ? ["Practice partner"]
-                            : []),
-                        ].map((kind) => (
-                          <option
-                            key={kind}
-                            value={kind}
-                            disabled={kind === "AI opponent" && !s.cloud}
-                          >
-                            {kind}
-                            {kind === "AI opponent" && !s.cloud
-                              ? " (Coming soon)"
-                              : ""}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                  <div className="line row spread">
-                    Judge{" "}
-                    {s.judgeOnline || c.fixture ? (
-                      <strong>{s.judgeOnline ? "Connected" : c.judge}</strong>
-                    ) : (
-                      <select
-                        aria-label="Judge"
-                        value={c.judge}
-                        onChange={(e) => s.changeJudge(e.target.value)}
-                      >
-                        {["Self-review", "Human judge", "AI judge"].map(
-                          (kind) => (
-                            <option
-                              key={kind}
-                              value={kind}
-                              disabled={kind === "AI judge" && !s.cloud}
-                            >
-                              {kind}
-                              {kind === "AI judge" && !s.cloud
-                                ? " (Coming soon)"
-                                : ""}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    )}
-                  </div>
-                  <p className="lobbyHint">
-                    {setupBlocked
-                      ? "Waiting for the " +
-                        setupBlocked +
-                        ". " +
-                        (c.fixture
-                          ? ""
-                          : "Change the selection above to practise without them.")
-                      : "Select a seat in the chamber to assign a speaker."}
-                  </p>
-                  {s.useAI && !s.cloud ? (
-                    <button
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => run(() => s.connect())}
-                    >
-                      Connect free AI
-                    </button>
-                  ) : (
-                    <button className="primary" onClick={start}>
-                      {setupBlocked ? (
+
+            <aside className="panel roomSidebar">
+              {/* Role & Seat Summary */}
+              {lobby && !s.isAudience && (
+                <div className="controlSection">
+                  <div className="row spread">
+                    <h3>
+                      {s.isJudge ? (
                         <>
-                          <UserPlus />
-                          Invite {setupBlocked}
+                          <Gavel size={16} /> Judge chair
+                        </>
+                      ) : s.isAdminInRoom ? (
+                        <>
+                          <ShieldCheck size={16} /> Admin moderator
                         </>
                       ) : (
                         <>
-                          <Play fill="currentColor" />
-                          Start debate
+                          <Users size={16} /> Your seats ({s.mySlots.length}/2)
                         </>
                       )}
-                    </button>
-                  )}
-                  {setupBlocked === "opponent" && !c.fixture && (
-                    <div className="quickSwitch">
-                      <button onClick={() => s.switchTo("Pass the mic")}>
-                        Share this mic
-                      </button>
-                      {s.cloud && (
-                        <button onClick={() => s.switchTo("AI opponent")}>
-                          Use AI opponent
-                        </button>
-                      )}
+                    </h3>
+                  </div>
+
+                  {!s.isJudge && s.mySlots.length > 0 && (
+                    <div className="mySeatsList">
+                      {s.mySlots.map((slotIdx) => (
+                        <div key={slotIdx} className="row spread line">
+                          <span>{s.rounds[slotIdx]?.role}</span>
+                          <button
+                            type="button"
+                            className="plain danger"
+                            disabled={busy}
+                            onClick={() => run(() => s.leaveSeat(slotIdx))}
+                          >
+                            Leave seat
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
-                  <div className="summary">
-                    <Timer />
-                    {s.rounds.length} speeches ·{" "}
-                    {s.rounds.reduce((n, x) => n + x.duration, 0) / 60} min
-                    total
-                  </div>
-                  {s.roomId && canAdmin && (
+
+                  {!s.isJudge && s.mySlots.length < 2 && (
+                    <small className="lobbyHint">
+                      Click any open (+) speaker position in the chamber to
+                      claim up to 2 positions on your side.
+                    </small>
+                  )}
+
+                  {!s.judgeUid && !s.forcedSpectator && (
+                    <button
+                      type="button"
+                      className="greenBtn"
+                      disabled={busy}
+                      onClick={() => run(() => s.claimJudge())}
+                    >
+                      <Gavel size={15} />
+                      Join as Judge
+                    </button>
+                  )}
+
+                  {s.isJudge && (
                     <button
                       type="button"
                       className="plain"
-                      onClick={async () => {
-                        await api("roomClose", { id: s.roomId }).catch(() => {});
-                        sessionStorage.removeItem("roomId");
-                        location.assign("/sessions");
-                      }}
+                      disabled={busy}
+                      onClick={() => run(() => s.leaveJudge())}
                     >
-                      Close room
+                      Step down from Judge seat
                     </button>
                   )}
-                </>
-              ) : done ? (
-                <>
-                  <h3>
-                    <Gavel />
-                    Round review
-                  </h3>
-                  {s.ballot && <Scores format={c.f} ballot={s.ballot} />}
-                  {host && s.archiveStatus && (
-                    <p role="status">{s.archiveStatus}</p>
-                  )}
-                  {host && s.archiveStatus.includes("failed") && (
-                    <button onClick={() => s.publish()}>Retry save</button>
-                  )}
-                  {host && (
-                    <button onClick={() => s.capture(true)}>
-                      Save chamber screenshot
-                    </button>
-                  )}
-                  {s.id && (
-                    <a
-                      className="sessionLink"
-                      href={"/sessions?id=" + s.id}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      View public session <ExternalLink />
-                    </a>
-                  )}
-                  {host && !s.ballot && s.log.length === s.rounds.length && (
-                    <details>
-                      <summary>Score manually</summary>
-                      <BallotForm
-                        format={c.f}
-                        onSave={(b) => {
-                          s.phase = "Review";
-                          s.decide(b);
-                        }}
-                      />
-                    </details>
-                  )}
-                  <p>
-                    {s.verdict ||
-                      "Listen back to each speech. Which claim had the clearest impact? Where did a rebuttal go unanswered?"}
-                  </p>
-                  {s.verdict &&
-                    (s.verdict.startsWith("Decision unavailable") && host ? (
-                      <button
-                        disabled={busy}
-                        onClick={() => run(() => s.review())}
-                      >
-                        Retry decision
-                      </button>
-                    ) : (
-                      <button onClick={() => run(() => say(s.verdict, true))}>
-                        <Volume2 />
-                        Read decision
-                      </button>
-                    ))}
-                  {host && s.log.length > 0 && (
+                </div>
+              )}
+
+              {/* Debate Clock & Flow Controls */}
+              <div className="controlSection">
+                <h3>
+                  <Timer size={16} />
+                  {done
+                    ? "Round review"
+                    : lobby
+                      ? "Debate lobby"
+                      : phase === "Review"
+                        ? "Ballot"
+                        : formats[c.f]}
+                </h3>
+
+                <small className="lobbyHint">
+                  {s.judgeUid
+                    ? `Judge in charge: ${s.judgeName}${myClubAdmin && !s.isJudge ? " · You have full Admin access alongside the Judge." : ""}`
+                    : "No Judge seated yet. Any debater or admin can click Join as Judge — once seated, the Judge controls the room."}
+                </small>
+
+                {lobby && s.canControl && (
+                  <>
+                    {c.f > 0 && (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={startWithPrep}
+                          onChange={(e) => setStartWithPrep(e.target.checked)}
+                        />
+                        Start with {c.f === 1 ? 30 : 15} min prep timer
+                      </label>
+                    )}
                     <button
                       className="primary"
-                      onClick={() => {
-                        setRecord(
-                          s.history.find((r) => r.id === s.id) ?? {
-                            id: s.id,
-                            c: s.c,
-                            date: new Date().toISOString(),
-                            log: s.log,
-                            verdict: s.verdict,
-                          },
-                        );
-                        setModal("Round analysis");
-                      }}
+                      disabled={busy}
+                      onClick={() => run(() => s.startDebate(startWithPrep))}
                     >
-                      <AudioLines />
-                      Review speeches
+                      <Play fill="currentColor" />
+                      Start debate session
                     </button>
-                  )}
-                  {host && (
-                    <button
-                      className="end"
-                      onClick={async () => {
-                        if (s.roomId && canAdmin)
-                          await api("roomClose", { id: s.roomId }).catch(
-                            () => {},
-                          );
-                        sessionStorage.removeItem("roomId");
-                        location.assign("/setup");
-                      }}
-                    >
-                      New debate
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <h3>{formats[c.f]}</h3>
-                  <p>
-                    {guest ? "You are judging" : sides[s.mine]} · {c.judge}
+                  </>
+                )}
+
+                {lobby && !s.canControl && (
+                  <p className="lobbyHint">
+                    Waiting for {s.judgeUid ? `Judge (${s.judgeName})` : "the Judge or Host"} to
+                    start the debate clock.
                   </p>
-                  {lobby ? (
-                    <p>Connected. Waiting for the host to start.</p>
-                  ) : phase === "Review" ? (
-                    <>
-                      <h2>Ballot</h2>
-                      {guest ||
-                      (host &&
-                        (c.judge === "Self-review" || !s.judgeOnline)) ? (
-                        <BallotForm format={c.f} onSave={(b) => s.decide(b)} />
-                      ) : (
-                        <p>Waiting for the judge’s ballot.</p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <div className="role">
-                        <small>
-                          {phase === "Prep"
-                            ? "Preparation"
-                            : "Speech " + (s.i + 1) + " of " + s.rounds.length}
-                        </small>
-                        <h2>{t.role}</h2>
-                        <strong>
-                          {phase === "Preparing" ? (
-                            <span className="working" role="status">
-                              {s.progress || "Preparing…"}
-                            </span>
-                          ) : active || phase === "Prep" ? (
-                            clock(s.remaining)
-                          ) : (
-                            clock(t.duration)
-                          )}
-                        </strong>
-                      </div>
-                      {active && (
-                        <progress
-                          value={t.duration - s.remaining}
-                          max={t.duration}
-                        />
-                      )}
-                      {s.failedAudio && phase === "Ready" && (
-                        <button
-                          onClick={() => {
-                            const a = document.createElement("a");
-                            a.href = URL.createObjectURL(s.failedAudio!);
-                            a.download =
-                              "speech." +
-                              (s.failedAudio!.type.includes("mp4")
-                                ? "mp4"
-                                : "webm");
-                            a.click();
-                            setTimeout(
-                              () => URL.revokeObjectURL(a.href),
-                              10000,
-                            );
-                          }}
-                        >
-                          Save untranscribed audio
-                        </button>
-                      )}
-                      {host && (phase === "Ready" || phase === "Prep") && (
-                        <button
-                          className="primary"
-                          disabled={busy}
-                          onClick={() => run(() => s.begin())}
-                        >
-                          <Play />
-                          Begin speech
-                        </button>
-                      )}
-                      {active && (host || s.mine === t.side) && (
-                        <button
-                          className="primary"
-                          onClick={() => run(() => s.finish())}
-                        >
-                          End speech
-                        </button>
-                      )}
-                      {active && !s.robotTurn && (
-                        <p className="summary">
-                          <Radio />
-                          {s.timerOnly
-                            ? "Timer only"
-                            : "Recording on host device"}
-                        </p>
-                      )}
-                      {guest &&
-                        active &&
-                        [
+                )}
+
+                {(phase === "Prep" || phase === "Ready" || active) && (
+                  <>
+                    <div className="role">
+                      <small>
+                        {phase === "Prep"
+                          ? "Preparation time"
+                          : "Speech " + (s.i + 1) + " of " + s.rounds.length}
+                      </small>
+                      <h2>{t.role}</h2>
+                      <strong>
+                        {active || phase === "Prep"
+                          ? clock(s.remaining)
+                          : clock(t.duration)}
+                      </strong>
+                    </div>
+
+                    {active && (
+                      <progress
+                        value={t.duration - s.remaining}
+                        max={t.duration}
+                      />
+                    )}
+
+                    {s.canControl && (phase === "Ready" || phase === "Prep") && (
+                      <button
+                        className="primary"
+                        disabled={busy}
+                        onClick={() => run(() => s.beginSpeech())}
+                      >
+                        <Play />
+                        Begin speech
+                      </button>
+                    )}
+
+                    {active && (s.canControl || isMyFloorTurn) && (
+                      <button
+                        className="primary"
+                        disabled={busy}
+                        onClick={() => run(() => s.endSpeech())}
+                      >
+                        End speech
+                      </button>
+                    )}
+
+                    {s.canControl && active && (
+                      <div className="markRow">
+                        {[
                           "Strong rebuttal",
                           "Clear mechanism",
                           "Impact weighed",
@@ -1192,23 +1062,261 @@ export default function Portal({ view }: { view: string }) {
                           <button
                             className="mark"
                             key={mark}
-                            onClick={() => s.guestLink?.send({ mark })}
+                            disabled={busy}
+                            onClick={() => run(() => s.judgeMark(mark))}
                           >
                             + {mark}
                           </button>
                         ))}
-                      <p>{tips[c.f]}</p>
-                    </>
-                  )}
-                  {host && phase !== "Preparing" && phase !== "Review" && (
+                      </div>
+                    )}
+
+                    {s.canControl && (
+                      <button
+                        className="plain end"
+                        disabled={busy}
+                        onClick={() => setModal("End round")}
+                      >
+                        Finish round early
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {phase === "Review" && (
+                  <>
+                    {s.canControl ? (
+                      <BallotForm
+                        format={c.f}
+                        onSave={(b) => run(() => s.decide(b))}
+                      />
+                    ) : (
+                      <p className="lobbyHint">
+                        Waiting for the Judge’s official ballot.
+                      </p>
+                    )}
+                  </>
+                )}
+
+                {done && (
+                  <>
+                    {s.ballot && <Scores format={c.f} ballot={s.ballot} />}
+                    {s.verdict && <p>{s.verdict}</p>}
+                    {s.id && (
+                      <a
+                        className="sessionLink"
+                        href={"/sessions?id=" + s.id}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        View public session <ExternalLink />
+                      </a>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Judge & Admin Room Power Controls */}
+              {s.canControl && !done && (
+                <div className="controlSection judgeDeck">
+                  <h3>
+                    <Gavel size={16} />
+                    {s.isJudge ? "Judge controls" : "Moderator controls"}
+                  </h3>
+
+                  <div className="judgeQuickBtns">
                     <button
-                      className="plain end"
-                      onClick={() => setModal("End round")}
+                      type="button"
+                      className="danger"
+                      disabled={busy}
+                      onClick={() => run(() => s.forceMuteAll())}
                     >
-                      End round
+                      <MicOff size={15} />
+                      Force mute everyone
                     </button>
-                  )}
-                </>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => run(() => s.toggleMuteLock())}
+                    >
+                      {s.muteLocked ? <Unlock size={15} /> : <Lock size={15} />}
+                      {s.muteLocked ? "Unlock mics" : "Lock debater mics"}
+                    </button>
+                  </div>
+
+                  {/* Swap Gov & Opp players */}
+                  <div className="swapBox">
+                    <div className="row spread">
+                      <strong>Swap Gov &amp; Opp players</strong>
+                      <button
+                        type="button"
+                        className="plain"
+                        disabled={busy}
+                        onClick={() => run(() => s.swapBenches())}
+                      >
+                        <ArrowLeftRight size={14} />
+                        Swap all benches
+                      </button>
+                    </div>
+                    <div className="swapRow">
+                      <select
+                        aria-label="First seat to swap"
+                        value={swapA}
+                        onChange={(e) => setSwapA(Number(e.target.value))}
+                      >
+                        {s.allSlots.map((sl) => (
+                          <option key={sl.index} value={sl.index}>
+                            {sl.role.replace("Government ", "Gov. ").replace("Opposition ", "Opp. ")} (
+                            {s.slotOwner(sl.index)?.name || "Open"})
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Second seat to swap"
+                        value={swapB}
+                        onChange={(e) => setSwapB(Number(e.target.value))}
+                      >
+                        {s.allSlots.map((sl) => (
+                          <option key={sl.index} value={sl.index}>
+                            {sl.role.replace("Government ", "Gov. ").replace("Opposition ", "Opp. ")} (
+                            {s.slotOwner(sl.index)?.name || "Open"})
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="greenBtn"
+                        disabled={busy || swapA === swapB}
+                        onClick={() => run(() => s.swapSlots(swapA, swapB))}
+                      >
+                        Swap
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Participants Management (Mute / Spectate / Kick) */}
+                  <div className="participantMgmt">
+                    <strong>
+                      Participants ({uniqueParticipants.length})
+                    </strong>
+                    {uniqueParticipants.map((p) => {
+                      const isSelf = p.uid === s.myUid;
+                      const targetIsAdmin = ["admin", "super"].includes(
+                        p.club_role,
+                      );
+                      const canModerate =
+                        !isSelf && (!targetIsAdmin || club?.me?.role === "super");
+                      const isForcedSpec = s.spectatorUids.includes(p.uid);
+                      const badge =
+                        p.uid === s.judgeUid
+                          ? "Judge"
+                          : targetIsAdmin && p.slots.length === 0
+                            ? "Moderator"
+                            : p.slots.length > 0
+                              ? p.slots[0] % 2 === 0
+                                ? "Gov"
+                                : "Opp"
+                              : p.room_role === "audience" || isForcedSpec
+                                ? "Spectator"
+                                : "Lobby";
+                      return (
+                        <div key={p.uid} className="participantRow">
+                          <div className="participantInfo">
+                            <strong>
+                              {p.display}
+                              {isSelf ? " (you)" : ""}
+                            </strong>
+                            <small>
+                              {badge}
+                              {p.online ? "" : " · offline"}
+                              {p.mic ? " · mic on" : ""}
+                            </small>
+                          </div>
+                          {canModerate && (
+                            <div className="participantBtns">
+                              {p.mic && (
+                                <button
+                                  type="button"
+                                  title="Mute microphone"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    run(() => s.mutePeer(p.uid))
+                                  }
+                                >
+                                  <MicOff size={13} />
+                                </button>
+                              )}
+                              {isForcedSpec ? (
+                                <button
+                                  type="button"
+                                  title="Allow speaker seats"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    run(() => s.allowSpeak(p.uid))
+                                  }
+                                >
+                                  Allow
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  title="Move to audience spectate"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    run(() => s.moveToSpectate(p.uid))
+                                  }
+                                >
+                                  <Eye size={13} />
+                                  Spectate
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="danger"
+                                title="Kick from room"
+                                disabled={busy}
+                                onClick={() => {
+                                  if (
+                                    confirm(
+                                      `Remove ${p.display} from this debate room?`,
+                                    )
+                                  ) {
+                                    void run(() => s.kickParticipant(p.uid));
+                                  }
+                                }}
+                              >
+                                <UserX size={13} />
+                                Kick
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Close room (Judge, Admin, Super Admin only) */}
+              {s.canClose && (
+                <div className="controlSection">
+                  <button
+                    type="button"
+                    className="danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "Close this debate room for everyone? All participants will be disconnected.",
+                        )
+                      ) {
+                        void run(() => s.closeRoom());
+                      }
+                    }}
+                  >
+                    Close debate room
+                  </button>
+                </div>
               )}
             </aside>
           </div>
@@ -1217,116 +1325,18 @@ export default function Portal({ view }: { view: string }) {
       <Foot />
       {modal && (
         <Popup title={modal} close={close}>
-          {modal === "Before you start" && (
+          {modal === "End round" && (
             <>
-              <h3>
-                {formats[c.f]} · {sides[c.side]}
-              </h3>
-              <p>{tips[c.f]}</p>
-              {!!c.f && (
-                <p>
-                  Practice format. Share each side’s device across roles.{" "}
-                  {c.f === 2
-                    ? "Opening and closing teams compete separately."
-                    : ""}
-                </p>
-              )}
-              {c.opponent === "Practice partner" && (
-                <p>
-                  The practice partner reads prepared, motion-specific lines
-                  using a synthetic voice. Select AI opponent for adaptive
-                  rebuttals.
-                </p>
-              )}
-              {s.bot && (
-                <p>
-                  Virtual speeches are short drills. Live POIs are available
-                  between human speakers.
-                </p>
-              )}
-              {s.cloud && (
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={s.useAI}
-                    disabled={
-                      c.judge === "AI judge" || c.opponent === "AI opponent"
-                    }
-                    onChange={(e) => s.update({ cloud: e.target.checked })}
-                  />
-                  Transcribe speeches
-                </label>
-              )}
-              <p>
-                Starting enables your mic. Speech audio, names, transcripts,
-                results and chamber screenshots will be public. Camera video is
-                excluded.{" "}
-                {s.useAI
-                  ? s.localVoice
-                    ? "Speech recognition and AI processing run on this computer. Check the transcript for errors."
-                    : "Audio and transcripts are processed through Vercel AI Gateway. AI feedback can miss context."
-                  : "No cloud transcription."}{" "}
-                Timer-only sessions also publish results and screenshots.
-              </p>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={s.consent}
-                  onChange={(e) => {
-                    s.consent = e.target.checked;
-                    s.draw();
-                  }}
-                />
-                Everyone agrees to public recording and publication.
-              </label>
+              <p>Move straight to the Judge’s ballot and finish this round?</p>
               <button
                 className="primary"
                 disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    s.timerOnly = false;
-                    await s.start(prep);
-                    close();
-                  })
-                }
-              >
-                {busy
-                  ? "Connecting…"
-                  : prep
-                    ? "Start preparation"
-                    : "Start first speech"}
-              </button>
-              {s.solo && !c.fixture && !s.judgeOnline && (
-                <button
-                  className="timerOption"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      s.timerOnly = true;
-                      s.changeJudge("Self-review");
-                      s.update({ cloud: false });
-                      await s.start(prep);
-                      close();
-                    })
-                  }
-                >
-                  Timer only · no mic or AI
-                </button>
-              )}
-            </>
-          )}
-          {modal === "End round" && (
-            <>
-              <p>Save the completed speeches and stop this round?</p>
-              <button
-                className="primary"
                 onClick={() => {
                   close();
-                  if (active) run(() => s.finish(true));
-                  else s.complete();
+                  void run(() => s.finishEarly());
                 }}
               >
-                Finish early
+                Finish early &amp; open ballot
               </button>
             </>
           )}
@@ -1342,14 +1352,14 @@ export default function Portal({ view }: { view: string }) {
           {modal === "Audio & video" && (
             <>
               <p>
-                Use your browser’s site permissions to choose a microphone or
-                camera. Your mic only transmits while you have the floor. Your
-                camera is shared whenever enabled.
+                Every seated debater, the Judge, and Admins can turn on their
+                microphone and camera freely during the session. The Judge can
+                force mute everyone at any time.
               </p>
               <div className="row">
-                {!spectator && !memberSeat && (
+                {s.canSendMedia && (
                   <>
-                    {!guest && localMedia("mic")}
+                    {localMedia("mic")}
                     {localMedia("cam")}
                   </>
                 )}
@@ -1372,84 +1382,10 @@ export default function Portal({ view }: { view: string }) {
                 </button>
               </div>
               <p>
-                {guest
-                  ? s.local?.getVideoTracks()[0]?.label || "Camera off"
-                  : (s.local?.getAudioTracks()[0]?.label || "Microphone off") +
-                    " · " +
-                    (s.local?.getVideoTracks()[0]?.label || "Camera off")}
+                {(s.local?.getAudioTracks()[0]?.label || "Microphone off") +
+                  " · " +
+                  (s.local?.getVideoTracks()[0]?.label || "Camera off")}
               </p>
-            </>
-          )}
-          {modal === "Invite people" && (
-            <>
-              <div className="toggle">
-                {(["opponent", "judge"] as Seat[]).map((v) => (
-                  <button
-                    key={v}
-                    className={v === seat ? "on" : ""}
-                    onClick={() => setSeat(v)}
-                  >
-                    {v === "opponent" ? "Opponent" : "Judge"}
-                  </button>
-                ))}
-              </div>
-              <p>
-                Keep this tab open. A link works once and expires after 10
-                minutes. Guests need access to this site. A private deployment
-                only admits its owner.
-              </p>
-              {s.links[seat]?.ready ? (
-                <>
-                  <p>Connected</p>
-                  {lobby && (
-                    <button
-                      onClick={() => {
-                        s.links[seat]?.close();
-                        delete s.links[seat];
-                        delete s.urls[seat];
-                        s.sync();
-                      }}
-                    >
-                      Disconnect {seat}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  {s.urls[seat] && (
-                    <>
-                      <input
-                        aria-label="Invitation link"
-                        readOnly
-                        onFocus={(e) => e.target.select()}
-                        value={s.urls[seat]}
-                      />
-                      <button
-                        onClick={() =>
-                          run(async () => {
-                            await navigator.clipboard.writeText(s.urls[seat]!);
-                            s.tell("Invitation copied.");
-                          })
-                        }
-                      >
-                        <Copy />
-                        Copy link
-                      </button>
-                    </>
-                  )}
-                  <button
-                    className="primary"
-                    disabled={busy || !lobby}
-                    onClick={() => run(() => s.invite(seat))}
-                  >
-                    {busy
-                      ? "Creating link…"
-                      : s.urls[seat]
-                        ? "Replace link"
-                        : "Create " + seat + " link"}
-                  </button>
-                </>
-              )}
             </>
           )}
           {modal === "Round analysis" && record && (
@@ -1457,7 +1393,7 @@ export default function Portal({ view }: { view: string }) {
               key={record.id}
               round={record}
               cloud={s.cloud}
-              allowMic={host && !live && !s.opponentOnline && !s.judgeOnline}
+              allowMic={false}
             />
           )}
           {modal === "Format guide" && (
@@ -1482,12 +1418,6 @@ export default function Portal({ view }: { view: string }) {
                     Offer a point of information after minute one and before
                     minute six. The speaker may decline or allow up to 15
                     seconds. The clock continues. No POIs during replies.
-                  </p>
-                  <p>
-                    Practice settings include optional {rules === 1 ? 30 : 15}{" "}
-                    minute preparation, shared devices per side and a hard stop
-                    at time. Highlights are coaching cues. Judges decide the
-                    round on the arguments.
                   </p>
                   <a
                     href={

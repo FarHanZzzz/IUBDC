@@ -334,12 +334,14 @@ export async function club(db: DB, req: Request, d: any) {
       }
       case "link":
         check(
-          /^#opponent-[0-9a-f]{48}$/.test(d.link) &&
+          (/^(\?room=[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|#opponent-[0-9a-f]{48})$/i.test(
+            String(d.link || ""),
+          )) &&
             (
               await query(
                 "UPDATE fixtures SET invite=$1,expires=$2 WHERE gov=$3 AND id=$4 AND winner IS NULL",
                 d.link,
-                Date.now() + 595000,
+                Date.now() + 14400000,
                 uid,
                 d.fixture,
               )

@@ -50,6 +50,7 @@ import {
   clock,
   sides,
   order,
+  speakerSlots,
 } from "./debate";
 import { api, say, silence } from "./media";
 import {
@@ -313,8 +314,8 @@ export function Home() {
                   <span className="bentoTag dark">Live Chamber</span>
                   <h3>Debate on a shared parliamentary floor</h3>
                   <p>
-                    Claim open speaker slots (PM, LO, DPM, Whip), invite an
-                    opponent or human judge on camera, and let club members
+                    Claim open speaker slots (PM, LO, DPM, Whip), join as a
+                    debater or human judge on camera, and let club members
                     spectate live with synchronized floor timers.
                   </p>
                 </div>
@@ -1071,7 +1072,7 @@ export function ClubPages({
       if (data.action === "profile") {
         s.name = c.me.display;
         localStorage.setItem("alias", s.name);
-        s.sync();
+        s.draw();
       }
     } catch (e) {
       tell(e instanceof Error ? e.message : "Could not save.");
@@ -1697,20 +1698,21 @@ export function Setup({
   club?: Club;
   rules: () => void;
 }) {
+  const isAdmin = ["admin", "super"].includes(club?.me?.role || "");
   const [field, fields] = useState({
     name: "",
+    joinMode: "speaker" as "speaker" | "judge" | "observer",
     roleIndex: 0,
-    autoTeam: true,
+    secondRoleIndex: -1,
     side: 0,
     f: 1,
     seconds: 120,
-    opponent: "Pass the mic",
-    judge: "Self-review",
     prep: false,
     fixture: "",
   });
   const [motion, select] = useState<Motion>();
   const [randomizing, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [problem, tell] = useState("");
   const update = (v: Partial<typeof field>) => fields((x) => ({ ...x, ...v }));
   useEffect(() => {
@@ -1718,63 +1720,39 @@ export function Setup({
     const fixture = JSON.parse(sessionStorage.getItem("fixture") || "null");
     const draft = JSON.parse(sessionStorage.getItem("draft") || "null");
     if (draft) {
-      const { names, ...options } = draft;
-      update(options);
-      setRoster(names || {});
-    }
-    const mode = new URLSearchParams(location.search).get("mode");
-    if (mode === "solo")
       update({
-        opponent: "Pass the mic",
-        judge: "Self-review",
-        f: 0,
-        side: 0,
-        roleIndex: 0,
-        seconds: 120,
+        name: draft.name || "",
+        joinMode: draft.joinMode || "speaker",
+        roleIndex: Number(draft.roleIndex || 0),
+        secondRoleIndex: Number(draft.secondRoleIndex ?? -1),
+        side: draft.side === 1 ? 1 : 0,
+        f: [0, 1, 2].includes(Number(draft.f)) ? Number(draft.f) : 1,
+        seconds: Number(draft.seconds || 120),
+        prep: !!draft.prep,
       });
-    if (mode === "ai")
-      update({
-        opponent: s.cloud ? "AI opponent" : "Pass the mic",
-        judge: s.cloud ? "AI judge" : "Self-review",
-        f: 0,
-        side: 0,
-        roleIndex: 0,
-        seconds: 60,
-      });
-    if (mode === "live")
-      update({ opponent: "Live opponent", judge: "Human judge" });
-    if (mode === "edit") {
-      const old = JSON.parse(sessionStorage.getItem("room") || "null");
-      if (old) {
-        const { names, selected, ...settings } = old;
-        update(settings);
-        setRoster(names || {});
-        select(selected);
-      }
     }
-
-    if (fixture)
+    if (fixture) {
       update({
+        joinMode: "speaker",
         roleIndex: 0,
+        secondRoleIndex: -1,
         fixture: fixture.fixture,
         side: 0,
         f: fixture.format,
-        opponent: "Live opponent",
-        judge: "Human judge",
       });
+    }
   }, []);
   useEffect(() => {
-    if (club?.me)
+    if (club?.me) {
       fields((x) => ({
         ...x,
         name: x.name || club.me.display,
         f:
-          x.fixture ||
-          location.search.includes("mode=") ||
-          sessionStorage.getItem("draft")
+          x.fixture || sessionStorage.getItem("draft")
             ? x.f
             : club.me.preferred,
       }));
+    }
   }, [club]);
   async function shuffle() {
     setBusy(true);
@@ -1790,55 +1768,73 @@ export function Setup({
     }
   }
   function browse() {
-    sessionStorage.setItem(
-      "draft",
-      JSON.stringify({ ...field, names: roster, fixture: "" }),
-    );
+    sessionStorage.setItem("draft", JSON.stringify({ ...field, fixture: "" }));
     location.assign("/motions");
   }
-  function next() {
+  const sideSlots = speakerSlots(field.f).filter((sl) => sl.side === field.side);
+  const primarySlot = sideSlots[field.roleIndex] ?? sideSlots[0];
+  const secondarySlot =
+    field.secondRoleIndex >= 0 ? sideSlots[field.secondRoleIndex] : undefined;
+
+  async function createAndGo(destination: "room" | "sessions") {
     if (!field.name.trim()) {
       tell("Enter your display name.");
       return;
     }
-    if (
-      !s.cloud &&
-      (field.opponent === "AI opponent" || field.judge === "AI judge")
-    ) {
-      tell("AI opponent and AI judge are coming soon. Choose Live opponent, Human judge, or Pass the mic.");
-      return;
+    setCreating(true);
+    tell("");
+    try {
+      const effectiveMode =
+        destination === "sessions" && isAdmin ? "observer" : field.joinMode;
+      const motionTitle =
+        motion?.title ||
+        "This House believes that the AI race does more harm than good.";
+      const res = await api("roomCreate", {
+        motion: motionTitle,
+        format: field.f,
+        seconds: field.seconds,
+        prep: field.prep,
+        selected: motion,
+        fixture: field.fixture || undefined,
+        joinMode: effectiveMode,
+        side: field.side,
+        slot: primarySlot?.index,
+        secondSlot:
+          secondarySlot && secondarySlot.index !== primarySlot?.index
+            ? secondarySlot.index
+            : undefined,
+        displayName: field.name.trim(),
+      });
+      if (field.fixture && res.id) {
+        await api("club", {
+          action: "link",
+          fixture: field.fixture,
+          link: "?room=" + res.id,
+        }).catch(() => {});
+      }
+      sessionStorage.removeItem("fixture");
+      sessionStorage.removeItem("draft");
+      if (destination === "sessions") {
+        sessionStorage.removeItem("roomId");
+        location.assign("/sessions");
+      } else {
+        sessionStorage.setItem("roomId", res.id);
+        location.assign(res.roomUrl);
+      }
+    } catch (e) {
+      tell(e instanceof Error ? e.message : "Could not create debate room.");
+    } finally {
+      setCreating(false);
     }
-    const roleIndex =
-      field.f === 0 ? field.side : field.roleIndex * 2 + field.side;
-    const names: Record<string, string> = {
-      ...roster,
-      [roleIndex]: field.name.trim(),
-    };
-    if (field.f === 0) names[roleIndex + 2] = field.name.trim();
-    sessionStorage.setItem(
-      "room",
-      JSON.stringify({
-        ...field,
-        selected: field.opponent === "Practice partner" ? undefined : motion,
-        names,
-        autoTeam:
-          field.autoTeam && field.f !== 0 && field.opponent === "AI opponent",
-        localAI: s.localVoice,
-      }),
-    );
-    sessionStorage.removeItem("roomId");
-    sessionStorage.removeItem("fixture");
-    sessionStorage.removeItem("draft");
-    location.assign("/room");
   }
   const fixture = !!field.fixture;
-  const [preview, setPreview] = useState(false);
-  const [connecting, connect] = useState(false);
-  const [roster, setRoster] = useState<Record<string, string>>({});
   return (
     <>
-      <Intro title="Set up your debate">
-        <p>Choose a motion and the people who will take the floor.</p>
+      <Intro title="Set up a live debate room">
+        <p>
+          Human vs Human chamber with a live Human Judge. Your room publishes
+          immediately to Debate Sessions so others can pick open seats.
+        </p>
       </Intro>
       <main className="wrap prepGrid">
         <section className="panel fields">
@@ -1856,124 +1852,116 @@ export function Setup({
             />
           </label>
           <div className="field">
-            Your side
+            How are you joining?
             <div className="toggle">
-              {sides.map((v, i) => (
-                <button
-                  disabled={fixture}
-                  key={v}
-                  className={field.side === i ? "on" : ""}
-                  onClick={() => {
-                    update({ side: i });
-                    setRoster({});
-                  }}
-                >
-                  {i ? <Scale /> : <Landmark />}
-                  {v}
-                </button>
-              ))}
-            </div>
-          </div>
-          {field.f !== 0 && (
-            <label>
-              Your speaking role
-              <select
-                value={field.roleIndex}
-                onChange={(e) => {
-                  update({ roleIndex: +e.target.value });
-                  setRoster({});
-                }}
+              <button
+                type="button"
+                className={field.joinMode === "speaker" ? "on" : ""}
+                onClick={() => update({ joinMode: "speaker" })}
               >
-                {order(field.f, field.seconds)
-                  .filter(
-                    (t) => t.side === field.side && !t.role.includes("reply"),
-                  )
-                  .map((t, i) => (
-                    <option key={t.role} value={i}>
-                      {t.role}
+                <Users />
+                Debater
+              </button>
+              <button
+                type="button"
+                disabled={fixture}
+                className={field.joinMode === "judge" ? "on" : ""}
+                onClick={() => update({ joinMode: "judge" })}
+              >
+                <Gavel />
+                Judge
+              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  disabled={fixture}
+                  className={field.joinMode === "observer" ? "on" : ""}
+                  onClick={() => update({ joinMode: "observer" })}
+                >
+                  <ShieldCheck />
+                  Moderator only
+                </button>
+              )}
+            </div>
+            <small>
+              {field.joinMode === "observer"
+                ? "Opens the room on Sessions without taking a speaker or judge seat. You retain full room controls alongside the Judge."
+                : field.joinMode === "judge"
+                  ? "You will sit as the Human Judge with full room controls (clock, mute all, swap benches, spectate, kick, close)."
+                  : "Pick Government or Opposition and up to 2 speaker positions. You can change or leave seats anytime in the lobby."}
+            </small>
+          </div>
+          {field.joinMode === "speaker" && (
+            <>
+              <div className="field">
+                Your side
+                <div className="toggle">
+                  {sides.map((v, i) => (
+                    <button
+                      type="button"
+                      disabled={fixture}
+                      key={v}
+                      className={field.side === i ? "on" : ""}
+                      onClick={() =>
+                        update({ side: i, roleIndex: 0, secondRoleIndex: -1 })
+                      }
+                    >
+                      {i ? <Scale /> : <Landmark />}
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label>
+                Primary speaking position
+                <select
+                  value={field.roleIndex}
+                  onChange={(e) =>
+                    update({
+                      roleIndex: +e.target.value,
+                      secondRoleIndex:
+                        field.secondRoleIndex === +e.target.value
+                          ? -1
+                          : field.secondRoleIndex,
+                    })
+                  }
+                >
+                  {sideSlots.map((sl, i) => (
+                    <option key={sl.index} value={i}>
+                      {sl.role}
                     </option>
                   ))}
-              </select>
-            </label>
+                </select>
+              </label>
+              {sideSlots.length > 1 && (
+                <label>
+                  Second speaking position (optional — max 2 seats)
+                  <select
+                    value={field.secondRoleIndex}
+                    onChange={(e) =>
+                      update({ secondRoleIndex: +e.target.value })
+                    }
+                  >
+                    <option value={-1}>None (leave open for a teammate)</option>
+                    {sideSlots.map((sl, i) =>
+                      i === field.roleIndex ? null : (
+                        <option key={sl.index} value={i}>
+                          {sl.role}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </label>
+              )}
+            </>
           )}
-          {field.f !== 0 && field.opponent === "AI opponent" && (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={field.autoTeam}
-                onChange={(e) => update({ autoTeam: e.target.checked })}
-              />
-              Let AI cover my unassigned team roles
-            </label>
-          )}
-          <label>
-            Opponent
-            <select
-              disabled={fixture}
-              value={field.opponent}
-              onChange={(e) => {
-                update({ opponent: e.target.value });
-                setRoster((previous) =>
-                  Object.fromEntries(
-                    Object.entries(previous).filter(
-                      ([k]) =>
-                        order(field.f, field.seconds)[+k]?.side === field.side,
-                    ),
-                  ),
-                );
-                if (e.target.value === "Practice partner") select(undefined);
-              }}
-            >
-              {[
-                "Pass the mic",
-                "Live opponent",
-                "Practice partner",
-                "AI opponent",
-              ].map((x) => (
-                <option
-                  key={x}
-                  value={x}
-                  disabled={x.startsWith("AI") && !s.cloud}
-                >
-                  {x}
-                  {x.startsWith("AI") && !s.cloud ? " (Coming soon)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <small>
-            {field.opponent === "Live opponent"
-              ? "Invite your opponent from the room."
-              : field.opponent === "Pass the mic"
-                ? "Both benches take turns on this device."
-                : field.opponent === "Practice partner"
-                  ? "Practice with a scripted voice on a featured motion."
-                  : "The AI responds to transcribed speeches."}
-          </small>
-          <label>
-            Judge
-            <select
-              value={field.judge}
-              onChange={(e) => update({ judge: e.target.value })}
-            >
-              {["Self-review", "Human judge", "AI judge"].map((x) => (
-                <option
-                  key={x}
-                  value={x}
-                  disabled={x.startsWith("AI") && !s.cloud}
-                >
-                  {x}
-                  {x.startsWith("AI") && !s.cloud ? " (Coming soon)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
           <div className="row spread">
             <h3>
               <BookOpen />
               Format
             </h3>
             <button
+              type="button"
               className="plain"
               onClick={() => {
                 s.c.f = field.f;
@@ -1989,8 +1977,12 @@ export function Setup({
             value={field.f}
             disabled={fixture}
             onChange={(e) => {
-              update({ f: +e.target.value, prep: false, roleIndex: 0 });
-              setRoster({});
+              update({
+                f: +e.target.value,
+                prep: false,
+                roleIndex: 0,
+                secondRoleIndex: -1,
+              });
             }}
           >
             {formats.map((f, i) => (
@@ -2031,21 +2023,17 @@ export function Setup({
               Round motion
             </div>
             <h2>
-              {field.opponent === "Practice partner"
-                ? "This House believes that the AI race does more harm than good."
-                : motion?.title ||
-                  "This House believes that the AI race does more harm than good."}
+              {motion?.title ||
+                "This House believes that the AI race does more harm than good."}
             </h2>
             <p>
-              {field.opponent === "Practice partner"
-                ? "DLSU Pre-UADC 2024"
-                : motion
-                  ? [motion.event, motion.year, motion.style]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : "DLSU Pre-UADC 2024 · Round 2"}
+              {motion
+                ? [motion.event, motion.year, motion.style]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "DLSU Pre-UADC 2024 · Round 2"}
             </p>
-            {!fixture && field.opponent !== "Practice partner" && (
+            {!fixture && (
               <div className="row">
                 <button className="gold" onClick={browse}>
                   <Search />
@@ -2079,89 +2067,16 @@ export function Setup({
               </div>
             )}
           </section>
-          {motion?.info && field.opponent !== "Practice partner" && (
+          {motion?.info && (
             <details className="panel">
               <summary>Info slide</summary>
               <p>{motion.info}</p>
             </details>
           )}
-          <section className="panel setupAI">
-            <h3>
-              <AudioLines />
-              {s.localVoice
-                ? "Free AI connected"
-                : s.cloud
-                  ? "AI connected"
-                  : "AI Voice & Judging · Coming soon"}
-            </h3>
-            <p>
-              {s.localVoice
-                ? "English speech recognition, local AI judging and two neural voices."
-                : s.cloud
-                  ? "Server AI judging and voice synthesis are active."
-                  : "AI opponent rebuttals and AI adjudication are coming soon. Use Live opponent, Human judge, or Pass the mic right now."}
-            </p>
-            {s.cloud && (
-              <button
-                onClick={async () => {
-                  if (preview) {
-                    silence();
-                    setPreview(false);
-                    return;
-                  }
-                  setPreview(true);
-                  try {
-                    await say(
-                      "Welcome to the chamber. Government, the floor is yours.",
-                      true,
-                    );
-                  } catch {
-                    s.tell("Voice preview stopped.");
-                  } finally {
-                    setPreview(false);
-                  }
-                }}
-              >
-                <AudioLines />
-                {preview ? "Stop preview" : "Preview judge"}
-              </button>
-            )}
-          </section>
-          {field.f !== 0 && (
-            <details className="panel teamForm">
-              <summary>Name the other speakers</summary>
-              <small>
-                Each bench shares its microphone. You can also choose seats in
-                the lobby.
-              </small>
-              {order(field.f, field.seconds).map(
-                (t, i) =>
-                  !t.role.includes("reply") &&
-                  i !== field.roleIndex * 2 + field.side &&
-                  (t.side === field.side ||
-                    field.opponent === "Pass the mic") && (
-                    <label key={i}>
-                      {t.role}
-                      <input
-                        maxLength={32}
-                        value={roster[i] || ""}
-                        placeholder="Speaker name"
-                        onChange={(e) =>
-                          setRoster({
-                            ...roster,
-                            [i]: e.target.value.trimStart(),
-                          })
-                        }
-                      />
-                    </label>
-                  ),
-              )}
-            </details>
-          )}
           <section className="panel setupSummary">
             <h3>
               <Clock3 />
-              Round overview
+              Live room overview
             </h3>
             <p>
               {order(field.f, field.seconds).length} speeches ·{" "}
@@ -2169,34 +2084,46 @@ export function Setup({
                 (n, x) => n + x.duration,
                 0,
               ) / 60}{" "}
-              min speaking time
+              min speaking time · Human vs Human · Human Judge
             </p>
-            {field.f !== 0 && (
-              <small>
-                Share one device per bench. The room will cue each speaker.
-              </small>
-            )}
+            <small>
+              No invite link required — debaters and a Human Judge can join
+              directly from Debate Sessions and turn on their camera and mic.
+            </small>
             {problem && <p role="alert">{problem}</p>}
             {!club?.me ? (
               <a
                 className="greenBtn"
                 href="/profile?next=setup"
                 onClick={() =>
-                  sessionStorage.setItem(
-                    "draft",
-                    JSON.stringify({ ...field, names: roster }),
-                  )
+                  sessionStorage.setItem("draft", JSON.stringify(field))
                 }
               >
-                Sign in to host a session
+                Sign in to create a room
               </a>
             ) : (
-              <button className="primary" onClick={next}>
-                <Mic />
-                Enter debate room
-              </button>
+              <div className="row">
+                <button
+                  className="primary"
+                  disabled={creating}
+                  onClick={() => void createAndGo("room")}
+                >
+                  <Mic />
+                  {creating ? "Opening room…" : "Create & enter room"}
+                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="greenBtn"
+                    disabled={creating}
+                    onClick={() => void createAndGo("sessions")}
+                  >
+                    <Plus />
+                    Pre-create on Sessions
+                  </button>
+                )}
+              </div>
             )}
-            <small>You can check your devices before the clock starts.</small>
           </section>
         </div>
       </main>
@@ -2214,10 +2141,29 @@ export function Chamber({
   judge?: ReactNode;
 }) {
   const [slot, setSlot] = useState(-1);
-  const [person, personName] = useState("");
+  const [swapTarget, setSwapTarget] = useState(-1);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
   const scheduled = s.rounds,
     role = s.current;
   const active = s.active || s.phase === "Ready";
+  const occ = slot >= 0 ? s.slotOwner(slot) : undefined;
+  const isMine = !!(occ && s.myUid && occ.uid === s.myUid);
+  const allSlots = s.allSlots;
+
+  async function act(fn: () => Promise<void>) {
+    setBusy(true);
+    setErr("");
+    try {
+      await fn();
+      setSlot(-1);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not update seat.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className={"hall " + (s.active ? "inSession" : "")}>
       {slot >= 0 && s.phase === "Lobby" && (
@@ -2228,16 +2174,9 @@ export function Chamber({
           }}
           onCancel={() => setSlot(-1)}
         >
-          <form
-            className="inner"
-            onSubmit={(e) => {
-              e.preventDefault();
-              s.assign(slot, person);
-              setSlot(-1);
-            }}
-          >
+          <div className="inner fields">
             <div className="row spread">
-              <h2>{scheduled[slot].role}</h2>
+              <h2>{scheduled[slot]?.role}</h2>
               <button
                 type="button"
                 aria-label="Close"
@@ -2247,52 +2186,88 @@ export function Chamber({
                 <X />
               </button>
             </div>
-            <label>
-              Speaker name
-              <input
-                autoFocus
-                value={person}
-                maxLength={32}
-                placeholder="Leave empty to release seat"
-                onChange={(e) => personName(e.target.value)}
-              />
-            </label>
+            <p>
+              {occ
+                ? isMine
+                  ? `You hold this seat (${occ.name}).`
+                  : `Occupied by ${occ.name}.`
+                : "This speaker seat is open."}
+            </p>
+            {err && (
+              <p role="alert" className="feedback">
+                {err}
+              </p>
+            )}
             <div className="row">
-              {s.canClaimSlot(slot) ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void s.assign(slot, s.name);
-                      setSlot(-1);
-                    }}
-                  >
-                    Take this seat
-                  </button>
-                  <button className="greenBtn" type="submit">
-                    {person.trim() ? "Save speaker" : "Release seat"}
-                  </button>
-                </>
-              ) : (
-                <small>
-                  This spot is already taken by{" "}
-                  {s.slotOwner(slot)?.name || s.ownerOf(slot)}.
-                </small>
+              {!occ && !s.isJudge && !s.isAudience && s.mySlots.length < 2 && (s.mySide === -1 || s.mySide === scheduled[slot]?.side) && (
+                <button
+                  type="button"
+                  className="greenBtn"
+                  disabled={busy}
+                  onClick={() => void act(() => s.claimSeat(slot, s.name))}
+                >
+                  Take this seat
+                </button>
+              )}
+              {isMine && (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => void act(() => s.leaveSeat(slot))}
+                >
+                  Leave speaker seat
+                </button>
+              )}
+              {s.canControl && occ && !isMine && (
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={busy}
+                  onClick={() => void act(() => s.leaveSeat(slot))}
+                >
+                  Clear seat
+                </button>
               )}
             </div>
-          </form>
+            {s.canControl && (
+              <div className="fields" style={{ marginTop: 8 }}>
+                <label>
+                  Swap with another speaker position (Gov or Opp)
+                  <select
+                    value={swapTarget}
+                    onChange={(e) => setSwapTarget(Number(e.target.value))}
+                  >
+                    <option value={-1}>Choose position to swap with…</option>
+                    {allSlots
+                      .filter((x) => x.index !== slot)
+                      .map((x) => {
+                        const targetOcc = s.slotOwner(x.index);
+                        return (
+                          <option key={x.index} value={x.index}>
+                            {x.role} ({targetOcc ? targetOcc.name : "Open"})
+                          </option>
+                        );
+                      })}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || swapTarget < 0}
+                  onClick={() => void act(() => s.swapSlots(slot, swapTarget))}
+                >
+                  Swap positions
+                </button>
+              </div>
+            )}
+          </div>
         </dialog>
       )}
       {judge ?? (
         <div className="judgeSeat">
           <Gavel />
-          {s.c.judge === "Human judge"
-            ? s.judgeOnline
-              ? "Judge seated"
-              : "Judge invited"
-            : s.c.judge === "AI judge"
-              ? "Rowan · AI judge"
-              : "Self-review"}
+          {s.judgeUid ? `Judge · ${s.judgeName}` : "Judge seat open"}
         </div>
       )}
       {[1, 0].map((side) => (
@@ -2309,13 +2284,18 @@ export function Chamber({
                     title={
                       s.slotOwner(i) &&
                       (!s.myUid || s.slotOwner(i)!.uid !== s.myUid)
-                        ? "Taken by " + s.slotOwner(i)!.name
-                        : s.canClaimSlot(i)
-                          ? "Enroll as " + turn.role
-                          : ""
+                        ? s.canControl
+                          ? "Manage or swap " + s.slotOwner(i)!.name
+                          : "Taken by " + s.slotOwner(i)!.name
+                        : s.slotOwner(i)?.uid === s.myUid
+                          ? "Click to leave seat"
+                          : s.canClaimSlot(i)
+                            ? "Claim " + turn.role
+                            : ""
                     }
                     onClick={() => {
-                      personName(s.ownerOf(i));
+                      setErr("");
+                      setSwapTarget(-1);
                       setSlot(i);
                     }}
                     className={
@@ -2330,12 +2310,7 @@ export function Chamber({
                         .replace("Opposition ", "Opp. ")}
                     </small>
                     <b>
-                      {s.ownerOf(i) ||
-                        (s.isVirtual(i)
-                          ? "AI"
-                          : s.canClaimSlot(i)
-                            ? "+"
-                            : "")}
+                      {s.ownerOf(i) || (s.canClaimSlot(i) ? "+" : "Open")}
                     </b>
                   </button>
                 ),
@@ -2354,20 +2329,14 @@ export function Chamber({
                 : "Speech " + (s.i + 1) + " of " + scheduled.length}
         </small>
         <strong>
-          {s.phase === "Preparing"
-            ? "…"
-            : s.phase === "Complete"
-              ? "✓"
-              : clock(
-                  s.active || s.phase === "Prep" ? s.remaining : role.duration,
-                )}
+          {s.phase === "Complete"
+            ? "✓"
+            : clock(
+                s.active || s.phase === "Prep" ? s.remaining : role.duration,
+              )}
         </strong>
         <span>
-          {s.phase === "Complete"
-            ? "Review available"
-            : s.phase === "Preparing"
-              ? s.progress || "Preparing…"
-              : role.role}
+          {s.phase === "Complete" ? "Review available" : role.role}
         </span>
       </div>
     </div>

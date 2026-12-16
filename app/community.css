@@ -98,6 +98,7 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 18px;
   margin-top: 14px;
+  align-items: start;
 }
 .roomCard {
   display: flex;
@@ -518,4 +519,202 @@
   .counts > div {
     padding: 12px;
   }
+}
+
+
+/* Live Multi-Participant Camera Grid & Judge Controls */
+.liveTilesPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.liveTilesPanel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+.liveTilesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+}
+.liveTile {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(155deg, #0d2e24, #071e17);
+  border: 1px solid rgba(17, 88, 69, 0.25);
+}
+.liveTile.micLive {
+  border-color: #d4a84f;
+  box-shadow: 0 0 0 2px rgba(212, 168, 79, 0.28);
+}
+.liveTile video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.liveTileBlank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.liveTileBlank span {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(248, 225, 167, 0.16);
+  color: #f8e1a7;
+  font: 600 1.2rem/1 var(--serif);
+}
+.liveTileFoot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 8px 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  background: linear-gradient(180deg, transparent, rgba(3, 18, 14, 0.88));
+  color: #fff;
+}
+.liveTileFoot strong {
+  display: block;
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+.liveTileFoot small {
+  display: block;
+  font-size: 0.7rem;
+  color: rgba(248, 225, 167, 0.88);
+}
+.liveTileMic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.14);
+}
+.liveTile.micLive .liveTileMic {
+  background: #147a5e;
+  color: #fff;
+}
+.roomSidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 56px;
+}
+.controlSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.controlSection:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.controlSection h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 1.02rem;
+}
+.mySeatsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.judgeDeck {
+  background: #f5f8f5;
+  margin: 0 -14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.judgeQuickBtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.judgeQuickBtns button {
+  justify-content: center;
+  font-size: 0.82rem;
+  padding: 8px 10px;
+}
+.swapBox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.swapBox strong,
+.participantMgmt > strong {
+  font-size: 0.84rem;
+  color: #16332a;
+}
+.swapRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+}
+.swapRow select {
+  min-width: 0;
+  font-size: 0.78rem;
+  padding: 6px 8px;
+}
+.participantMgmt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.participantRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.participantInfo strong {
+  display: block;
+  font-size: 0.85rem;
+}
+.participantInfo small {
+  color: #51645d;
+  font-size: 0.75rem;
+}
+.participantBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.participantBtns button {
+  font-size: 0.75rem;
+  padding: 4px 8px;
+  gap: 4px;
+}
+.markRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }

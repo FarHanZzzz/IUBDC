@@ -112,11 +112,44 @@ CREATE TABLE IF NOT EXISTS iubdc.rooms(
  roster jsonb NOT NULL DEFAULT '{}'::jsonb,
  live_state jsonb NOT NULL DEFAULT '{}'::jsonb,
  round_id uuid REFERENCES iubdc.rounds ON DELETE SET NULL,
+ mute_seq integer NOT NULL DEFAULT 0,
+ mute_locked boolean NOT NULL DEFAULT false,
+ kicked jsonb NOT NULL DEFAULT '[]'::jsonb,
+ spectator_uids jsonb NOT NULL DEFAULT '[]'::jsonb,
+ host_participates boolean NOT NULL DEFAULT true,
  created timestamptz DEFAULT now(),
  updated timestamptz DEFAULT now()
 );
 ALTER TABLE iubdc.rooms ADD COLUMN IF NOT EXISTS roster jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE iubdc.rooms ADD COLUMN IF NOT EXISTS mute_seq integer NOT NULL DEFAULT 0;
+ALTER TABLE iubdc.rooms ADD COLUMN IF NOT EXISTS mute_locked boolean NOT NULL DEFAULT false;
+ALTER TABLE iubdc.rooms ADD COLUMN IF NOT EXISTS kicked jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE iubdc.rooms ADD COLUMN IF NOT EXISTS spectator_uids jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE iubdc.rooms ADD COLUMN IF NOT EXISTS host_participates boolean NOT NULL DEFAULT true;
 CREATE INDEX IF NOT EXISTS rooms_updated ON iubdc.rooms(updated DESC);
+CREATE TABLE IF NOT EXISTS iubdc.room_peers(
+ peer_id text PRIMARY KEY,
+ room_id uuid REFERENCES iubdc.rooms ON DELETE CASCADE,
+ uid text REFERENCES iubdc.members ON DELETE CASCADE,
+ display text NOT NULL,
+ club_role text NOT NULL DEFAULT 'member',
+ room_role text NOT NULL DEFAULT 'audience',
+ mic boolean NOT NULL DEFAULT false,
+ cam boolean NOT NULL DEFAULT false,
+ seen bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_peers_room ON iubdc.room_peers(room_id, seen);
+CREATE TABLE IF NOT EXISTS iubdc.room_signals(
+ id bigserial PRIMARY KEY,
+ room_id uuid REFERENCES iubdc.rooms ON DELETE CASCADE,
+ from_peer text NOT NULL,
+ to_peer text NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('offer','answer')),
+ sdp text NOT NULL,
+ created bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_signals_to ON iubdc.room_signals(to_peer, id);
+CREATE INDEX IF NOT EXISTS room_signals_room ON iubdc.room_signals(room_id);
 CREATE TABLE IF NOT EXISTS iubdc.spectators(
  id text PRIMARY KEY,
  room_id uuid REFERENCES iubdc.rooms ON DELETE CASCADE,
@@ -154,10 +187,10 @@ async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='roster') AS rr",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='mute_seq') AS rr",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.av || !checkRow?.rr) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.av || !checkRow?.rr) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }

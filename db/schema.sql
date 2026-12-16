@@ -60,11 +60,44 @@ CREATE TABLE IF NOT EXISTS rooms(
  roster jsonb NOT NULL DEFAULT '{}'::jsonb,
  live_state jsonb NOT NULL DEFAULT '{}'::jsonb,
  round_id uuid REFERENCES rounds ON DELETE SET NULL,
+ mute_seq integer NOT NULL DEFAULT 0,
+ mute_locked boolean NOT NULL DEFAULT false,
+ kicked jsonb NOT NULL DEFAULT '[]'::jsonb,
+ spectator_uids jsonb NOT NULL DEFAULT '[]'::jsonb,
+ host_participates boolean NOT NULL DEFAULT true,
  created timestamptz DEFAULT now(),
  updated timestamptz DEFAULT now()
 );
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS roster jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS mute_seq integer NOT NULL DEFAULT 0;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS mute_locked boolean NOT NULL DEFAULT false;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS kicked jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS spectator_uids jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS host_participates boolean NOT NULL DEFAULT true;
 CREATE INDEX IF NOT EXISTS rooms_updated ON rooms(updated DESC);
+CREATE TABLE IF NOT EXISTS room_peers(
+ peer_id text PRIMARY KEY,
+ room_id uuid REFERENCES rooms ON DELETE CASCADE,
+ uid text REFERENCES members ON DELETE CASCADE,
+ display text NOT NULL,
+ club_role text NOT NULL DEFAULT 'member',
+ room_role text NOT NULL DEFAULT 'audience',
+ mic boolean NOT NULL DEFAULT false,
+ cam boolean NOT NULL DEFAULT false,
+ seen bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_peers_room ON room_peers(room_id, seen);
+CREATE TABLE IF NOT EXISTS room_signals(
+ id bigserial PRIMARY KEY,
+ room_id uuid REFERENCES rooms ON DELETE CASCADE,
+ from_peer text NOT NULL,
+ to_peer text NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('offer','answer')),
+ sdp text NOT NULL,
+ created bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS room_signals_to ON room_signals(to_peer, id);
+CREATE INDEX IF NOT EXISTS room_signals_room ON room_signals(room_id);
 CREATE TABLE IF NOT EXISTS spectators(
  id text PRIMARY KEY,
  room_id uuid REFERENCES rooms ON DELETE CASCADE,

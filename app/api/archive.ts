@@ -54,7 +54,7 @@ export async function listing(db: DB, req: Request, u: URL) {
   return reply({
     sessions: rows.slice(0, 12),
     more: rows.length > 12,
-    rooms: !id && offset === 0 ? await activeRooms(db, me.uid, q) : [],
+    rooms: !id && offset === 0 ? await activeRooms(db, me, q) : [],
   });
 }
 export async function record(db: DB, req: Request, u: URL, body: any) {

@@ -83,14 +83,14 @@ export async function POST(req: Request) {
       if (task === "club") return club(db, req, d);
       if (
         [
+          "roomCreate",
           "roomOpen",
-          "roomSync",
           "roomClose",
           "roomJoin",
           "roomSlot",
-          "watchOffer",
-          "watchRead",
-          "watchAnswer",
+          "roomControl",
+          "roomPulse",
+          "roomLeavePeer",
         ].includes(task)
       )
         return roomAction(db, req, task, d);

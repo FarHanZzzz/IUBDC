@@ -195,11 +195,11 @@ export type Round = {
 };
 export const defaults: Settings = {
   m: 0,
-  f: 0,
+  f: 1,
   seconds: 120,
   side: 0,
-  opponent: "Practice partner",
-  judge: "Self-review",
+  opponent: "Live opponent",
+  judge: "Human judge",
   cloud: false,
 };
 export const clock = (n: number) =>
