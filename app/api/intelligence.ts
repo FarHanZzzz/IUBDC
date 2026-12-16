@@ -7,7 +7,10 @@ export const gatewayEnabled =
   process.env.IUBDC_FREE_GATEWAY === "1" &&
   !!(process.env.VERCEL || process.env.AI_GATEWAY_API_KEY);
 export const enabled = !!geminiKey || gatewayEnabled;
-const geminiModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const geminiModel = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+const geminiFallbacks = Array.from(
+  new Set([geminiModel, "gemini-3.5-flash-lite", "gemini-flash-latest"]),
+);
 const prompts: Record<string, string> = {
   speech:
     "Give the next speech as the assigned role and team in 75–95 words. Answer only arguments actually made by the other team. Compare impacts. Whips and replies summarize existing clashes only. No headings.",
@@ -19,25 +22,37 @@ const prompts: Record<string, string> = {
     "Judge the speeches on reasoning, rebuttal and weighing. Do not judge vocal style. Return JSON only with keys ranking (an array of all team names from first to last), quotes (an object keyed by exact team names, each a continuous verbatim excerpt of 5 to 16 words from that team), reasoning (up to 100 words explaining the decisive clash and specific improvements). Withhold decision with an empty ranking for insufficient evidence.",
 };
 async function geminiGenerate(body: Record<string, unknown>) {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": geminiKey,
-      },
-      body: JSON.stringify(body),
-    },
-  );
-  if (!res.ok) throw Error("Gemini request failed.");
-  const json = await res.json();
-  const out = json?.candidates?.[0]?.content?.parts
-    ?.map((p: { text?: string }) => p.text || "")
-    .join("")
-    .trim();
-  if (!out) throw Error("Empty Gemini response.");
-  return out;
+  let lastErr: unknown;
+  for (const model of geminiFallbacks) {
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          signal: AbortSignal.timeout(25000),
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey,
+          },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) {
+        lastErr = Error(`Gemini ${model} failed (${res.status}).`);
+        continue;
+      }
+      const json = await res.json();
+      const out = json?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text || "")
+        .join("")
+        .trim();
+      if (out) return out;
+      lastErr = Error("Empty Gemini response.");
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || Error("Gemini request failed.");
 }
 export async function assistant(task: string, req: Request) {
   check(

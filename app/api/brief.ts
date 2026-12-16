@@ -265,40 +265,28 @@ async function runJsonAI({
 }): Promise<{ data: any; model: string }> {
   const { gemini, groq, useGateway } = getKeys();
   const planModel = (
-    process.env.GEMINI_PLAN_MODEL || "gemini-2.5-flash-lite"
+    process.env.GEMINI_PLAN_MODEL || "gemini-3.1-flash-lite"
   ).trim();
   const briefModel = (
-    process.env.GEMINI_BRIEF_MODEL || "gemini-2.5-flash"
+    process.env.GEMINI_BRIEF_MODEL || "gemini-3.1-flash-lite"
   ).trim();
+
+  const geminiChain = Array.from(
+    new Set(
+      kind === "plan"
+        ? [planModel, "gemini-3.5-flash-lite", "gemini-flash-latest"]
+        : [briefModel, "gemini-3.5-flash-lite", "gemini-flash-latest"],
+    ),
+  );
 
   const attempts: { label: string; fn: () => Promise<string> }[] = [];
   if (gemini) {
-    if (kind === "plan") {
+    for (const m of geminiChain) {
       attempts.push({
-        label: planModel,
+        label: m,
         fn: () =>
-          callGemini(planModel, system, prompt, maxOutputTokens, temperature, timeoutMs),
+          callGemini(m, system, prompt, maxOutputTokens, temperature, timeoutMs),
       });
-      if (briefModel !== planModel) {
-        attempts.push({
-          label: briefModel,
-          fn: () =>
-            callGemini(briefModel, system, prompt, maxOutputTokens, temperature, timeoutMs),
-        });
-      }
-    } else {
-      attempts.push({
-        label: briefModel,
-        fn: () =>
-          callGemini(briefModel, system, prompt, maxOutputTokens, temperature, timeoutMs),
-      });
-      if (planModel !== briefModel) {
-        attempts.push({
-          label: planModel,
-          fn: () =>
-            callGemini(planModel, system, prompt, maxOutputTokens, temperature, timeoutMs),
-        });
-      }
     }
   }
   if (groq) {
@@ -807,7 +795,7 @@ export async function generateBrief(req: Request, d: any) {
       kind: "plan",
       system: planSystem,
       prompt: planPrompt,
-      maxOutputTokens: 550,
+      maxOutputTokens: 1024,
       temperature: 0.2,
       timeoutMs: 15000,
     });
@@ -902,7 +890,7 @@ export async function generateBrief(req: Request, d: any) {
       kind: "brief",
       system: briefSystem,
       prompt: briefPrompt,
-      maxOutputTokens: 3600,
+      maxOutputTokens: 4500,
       temperature: 0.35,
       timeoutMs: 35000,
     });
@@ -912,7 +900,7 @@ export async function generateBrief(req: Request, d: any) {
       kind: "brief",
       system: briefSystem,
       prompt: briefPrompt,
-      maxOutputTokens: 3200,
+      maxOutputTokens: 4000,
       temperature: 0.15,
       timeoutMs: 30000,
     }).catch((err2) => {

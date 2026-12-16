@@ -347,7 +347,7 @@ export function Home() {
                 href="/motions?tab=prep"
               >
                 <div className="bentoTop">
-                  <span className="bentoTag warm">AI · Coming soon</span>
+                  <span className="bentoTag warm">New · Grounded Prep</span>
                   <h3>Motion Research Brief</h3>
                   <p>
                     Paste any motion to pull verified Wikipedia history,
@@ -370,7 +370,7 @@ export function Home() {
                   </li>
                 </ul>
                 <span className="bentoLink">
-                  Preview studio (Coming soon) <ChevronRight size={16} />
+                  Open research brief <ChevronRight size={16} />
                 </span>
               </Link>
 
