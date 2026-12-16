@@ -1411,11 +1411,19 @@ summary:focus-visible {
 }
 
 /* Compact Header Sign-In Button */
+.mast a.navSigninBtn,
 .navSigninBtn {
   padding: 9px 16px !important;
   font-size: 0.88rem !important;
   border-radius: 999px !important;
   min-height: 38px;
+  color: #062a21 !important;
+  font-weight: 650;
+}
+.mast a.navSigninBtn:hover,
+.navSigninBtn:hover {
+  background: #fbe9bc;
+  color: #041f18 !important;
 }
 
 /* Smooth GPU-Only Scroll Reveal (0ms layout thrash) */
