@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   Landmark,
   UserRound,
@@ -19,6 +19,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Bell,
+  CheckCheck,
 } from "lucide-react";
 import type { Club, MyDebateEntry, AvailabilitySlot } from "./Club";
 import { clock, formats, type Speech } from "./debate";
@@ -548,6 +550,314 @@ function fmt12Time(hhmm: string) {
   const ampm = h >= 12 ? "PM" : "AM";
   const h12 = h % 12 || 12;
   return `${h12}:${mStr || "00"} ${ampm}`;
+}
+
+const LOCAL_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+type NotifItem = {
+  id: string;
+  actor_uid: string | null;
+  kind: string;
+  title: string;
+  body: string;
+  seen: boolean;
+  created: string;
+  actor_display?: string;
+  actor_handle?: string;
+  actor_has_avatar?: boolean;
+  actor_avatar_v?: number;
+};
+
+type FollowedSchedule = {
+  uid: string;
+  display: string;
+  handle: string;
+  club: string;
+  preferred: number;
+  availability: AvailabilitySlot[];
+  has_avatar?: boolean;
+  avatar_v?: number;
+  online: boolean;
+};
+
+function shortAgo(iso: string) {
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (sec < 60) return "Just now";
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+export function NotificationBell({
+  myUid,
+  initialUnread = 0,
+}: {
+  myUid: string;
+  initialUnread?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [items, setItems] = useState<NotifItem[]>([]);
+  const [unread, setUnread] = useState(initialUnread);
+  const [schedules, setSchedules] = useState<FollowedSchedule[]>([]);
+  const [profileUid, setProfileUid] = useState("");
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setUnread((prev) => (initialUnread > prev ? initialUnread : prev));
+  }, [initialUnread]);
+
+  async function refresh(silent = false) {
+    if (!silent) setLoading(true);
+    try {
+      const res = await request("club", { action: "notifications" });
+      setItems(Array.isArray(res.notifications) ? res.notifications : []);
+      setUnread(Number(res.unread || 0));
+      setSchedules(
+        Array.isArray(res.followedSchedules) ? res.followedSchedules : [],
+      );
+    } catch {
+      // ignore transient network errors
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void refresh(true);
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh(true);
+    }, 45000);
+    return () => clearInterval(id);
+  }, [myUid]);
+
+  useEffect(() => {
+    if (!open) return;
+    void refresh(items.length > 0);
+    const onDocClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const todayAlerts = useMemo(() => {
+    const now = new Date();
+    const today = LOCAL_WEEKDAYS[now.getDay()];
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(
+      now.getMinutes(),
+    ).padStart(2, "0")}`;
+    return schedules
+      .map((f) => {
+        const todaySlots = (f.availability || []).filter((s) => s.day === today);
+        if (!todaySlots.length) return null;
+        const freeNow = todaySlots.some((s) => hhmm >= s.from && hhmm <= s.to);
+        return { ...f, todaySlots, freeNow };
+      })
+      .filter(Boolean) as (FollowedSchedule & {
+      todaySlots: AvailabilitySlot[];
+      freeNow: boolean;
+    })[];
+  }, [schedules, open]);
+
+  async function markRead(id?: string) {
+    try {
+      const res = await request("club", {
+        action: "markNotificationsRead",
+        ...(id ? { id } : {}),
+      });
+      setUnread(Number(res.unread || 0));
+      setItems((prev) =>
+        prev.map((n) => (!id || n.id === id ? { ...n, seen: true } : n)),
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  return (
+    <div className="notifWrap" ref={wrapRef}>
+      <button
+        type="button"
+        className="notifBtn"
+        aria-label={
+          unread > 0
+            ? `Notifications (${unread} unread)`
+            : "Availability notifications"
+        }
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Bell size={18} />
+        {unread > 0 ? (
+          <span className="notifBadge">{unread > 9 ? "9+" : unread}</span>
+        ) : todayAlerts.length > 0 ? (
+          <span
+            className="notifDot"
+            title={`${todayAlerts.length} followed debater(s) free today`}
+          />
+        ) : null}
+      </button>
+
+      {open && (
+        <div
+          className="notifPopover"
+          role="dialog"
+          aria-label="Availability notifications"
+        >
+          <div className="row spread notifHeader">
+            <strong>Notifications</strong>
+            <div className="row" style={{ gap: 6 }}>
+              {unread > 0 && (
+                <button
+                  type="button"
+                  className="plain notifMarkAll"
+                  onClick={() => void markRead()}
+                >
+                  <CheckCheck size={14} /> Mark all read
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon"
+                aria-label="Close notifications"
+                onClick={() => setOpen(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          {todayAlerts.length > 0 && (
+            <div className="notifSection">
+              <small className="notifSectionLabel">
+                <Clock3 size={12} /> Followed debaters free today
+              </small>
+              {todayAlerts.map((f) => (
+                <button
+                  key={f.uid}
+                  type="button"
+                  className="notifTodayRow"
+                  onClick={() => {
+                    setOpen(false);
+                    setProfileUid(f.uid);
+                  }}
+                >
+                  <span className="directoryAvatar notifAvatar">
+                    <Avatar person={f} name={f.display} />
+                  </span>
+                  <span className="notifBodyCol">
+                    <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                      <strong>{f.display}</strong>
+                      <span
+                        className={
+                          f.freeNow ? "freeNowPill now" : "freeNowPill"
+                        }
+                      >
+                        {f.freeNow ? "Free now" : "Free today"}
+                      </span>
+                    </span>
+                    <small>
+                      {f.todaySlots
+                        .map(
+                          (sl) =>
+                            `${fmt12Time(sl.from)}–${fmt12Time(sl.to)}${sl.note ? ` · ${sl.note}` : ""}`,
+                        )
+                        .join(" · ")}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="notifSection">
+            <small className="notifSectionLabel">
+              <Users size={12} /> Availability updates
+            </small>
+            {loading && items.length === 0 ? (
+              <p className="notifEmpty">Loading notifications…</p>
+            ) : items.length === 0 ? (
+              <div className="notifEmpty">
+                <p>No availability alerts yet.</p>
+                <small>
+                  Follow fellow debaters on your profile to get notified when
+                  they post or update their free debate times.
+                </small>
+                <a
+                  href="/profile#fellows"
+                  className="notifProfileLink"
+                  onClick={() => setOpen(false)}
+                >
+                  Browse fellow debaters →
+                </a>
+              </div>
+            ) : (
+              <div className="notifList">
+                {items.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className={"notifItem" + (n.seen ? "" : " unread")}
+                    onClick={() => {
+                      if (!n.seen) void markRead(n.id);
+                      if (n.actor_uid) {
+                        setOpen(false);
+                        setProfileUid(n.actor_uid);
+                      }
+                    }}
+                  >
+                    <span className="directoryAvatar notifAvatar">
+                      <Avatar
+                        person={
+                          n.actor_uid
+                            ? {
+                                uid: n.actor_uid,
+                                display: n.actor_display || n.title,
+                                has_avatar: n.actor_has_avatar,
+                                avatar_v: n.actor_avatar_v,
+                              }
+                            : undefined
+                        }
+                        name={n.actor_display || n.title}
+                      />
+                    </span>
+                    <span className="notifBodyCol">
+                      <strong>{n.title}</strong>
+                      {n.body && <small className="notifMsg">{n.body}</small>}
+                      <small className="notifTime">{shortAgo(n.created)}</small>
+                    </span>
+                    {!n.seen && <span className="notifUnreadDot" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {profileUid && (
+        <MemberProfileModal
+          uid={profileUid}
+          myUid={myUid}
+          onClose={() => setProfileUid("")}
+          onFollow={async (targetUid, follow) => {
+            await request("club", { action: "follow", targetUid, follow });
+            void refresh(true);
+          }}
+        />
+      )}
+    </div>
+  );
 }
 
 type MemberProfileResponse = {

@@ -102,6 +102,27 @@ function parseAvailability(raw: unknown) {
   return out;
 }
 
+function fmt12Server(hhmm: string) {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  if (Number.isNaN(h)) return hhmm;
+  const ampm = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 || 12;
+  return `${h12}:${mStr || "00"} ${ampm}`;
+}
+
+function formatAvailabilitySummary(
+  slots: { day: string; from: string; to: string; note?: string }[],
+) {
+  if (!slots.length) return "No available time slots currently listed.";
+  const shown = slots.slice(0, 4).map(
+    (s) =>
+      `${s.day} ${fmt12Server(s.from)}–${fmt12Server(s.to)}${s.note ? ` (${s.note})` : ""}`,
+  );
+  if (slots.length > 4) shown.push(`+${slots.length - 4} more`);
+  return shown.join(" · ");
+}
+
 async function computeDebateRecord(
   rows: (s: string, ...args: unknown[]) => Promise<any[]>,
   targetUid: string,
@@ -376,6 +397,57 @@ export async function club(db: DB, req: Request, d: any) {
           },
         });
       }
+      case "notifications": {
+        const list = await rows(
+          `SELECT n.id,n.actor_uid,n.kind,n.title,n.body,n.seen,n.created,
+                  m.display AS actor_display,m.handle AS actor_handle,
+                  (m.avatar IS NOT NULL) AS actor_has_avatar,coalesce(m.avatar_v,0) AS actor_avatar_v
+           FROM notifications n
+           LEFT JOIN members m ON m.uid=n.actor_uid
+           WHERE n.uid=$1
+           ORDER BY n.created DESC
+           LIMIT 25`,
+          uid,
+        );
+        const unread = list.filter((n) => !n.seen).length;
+        const followedSchedules = await rows(
+          `SELECT m.uid,m.display,m.handle,m.club,m.preferred,m.availability,
+                  (m.avatar IS NOT NULL) AS has_avatar,m.avatar_v,
+                  EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online
+           FROM follows f
+           JOIN members m ON m.uid=f.following_uid
+           WHERE f.follower_uid=$1 AND jsonb_array_length(m.availability) > 0
+           ORDER BY online DESC, m.display ASC`,
+          uid,
+        );
+        return reply({
+          notifications: list,
+          unread,
+          followedSchedules,
+        });
+      }
+      case "markNotificationsRead": {
+        const notifId = str(d.id, 64);
+        if (notifId) {
+          await query(
+            "UPDATE notifications SET seen=true WHERE id=$1 AND uid=$2",
+            notifId,
+            uid,
+          );
+        } else {
+          await query(
+            "UPDATE notifications SET seen=true WHERE uid=$1 AND NOT seen",
+            uid,
+          );
+        }
+        const left = (
+          await rows(
+            "SELECT count(*)::int AS c FROM notifications WHERE uid=$1 AND NOT seen",
+            uid,
+          )
+        )[0];
+        return reply({ ok: true, unread: Number(left?.c || 0) });
+      }
       case "availability": {
         const slots = parseAvailability(d.availability);
         await query(
@@ -383,27 +455,97 @@ export async function club(db: DB, req: Request, d: any) {
           JSON.stringify(slots),
           uid,
         );
+        // Notify all followers when a debater posts or updates their available debate times
+        const followers = await rows(
+          `SELECT f.follower_uid, m.email
+           FROM follows f
+           JOIN members m ON m.uid=f.follower_uid
+           WHERE f.following_uid=$1 AND f.follower_uid<>$1`,
+          uid,
+        );
+        if (followers.length > 0 && slots.length > 0) {
+          const title = `${me.display} updated their available debate times`;
+          const body = formatAvailabilitySummary(slots);
+          const ids = followers.map(() => crypto.randomUUID());
+          const recipientUids = followers.map((f) => f.follower_uid);
+          await query(
+            `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
+             SELECT u.id, u.uid, $3, 'availability', $4, $5
+             FROM unnest($1::text[], $2::text[]) AS u(id, uid)`,
+            ids,
+            recipientUids,
+            uid,
+            title,
+            body,
+          );
+          if (isMailConfigured()) {
+            const bccEmails = followers
+              .map((f) => String(f.email || "").trim())
+              .filter(
+                (e) => e && e.toLowerCase() !== senderGmail.toLowerCase(),
+              );
+            if (bccEmails.length > 0) {
+              void sendGmail({
+                to: senderGmail,
+                bcc: bccEmails,
+                subject: `IUBDC · ${me.display} is free to debate`,
+                text: `${me.display} (@${me.handle}) updated their available debate times on IUBDC:\n\n${body}\n\nVisit https://iubdc.vercel.app/profile to view their profile and set up a debate room.`,
+              }).catch(() => {});
+            }
+          }
+        }
         break;
       }
       case "follow": {
         const targetUid = str(d.targetUid, 64);
         check(targetUid && targetUid !== uid, "Choose another debater to follow.");
-        const exists = (
-          await query("SELECT 1 FROM members WHERE uid=$1", targetUid)
-        ).rowCount;
-        check(exists, "Debater not found.", 404);
+        const targetRow = (
+          await rows(
+            "SELECT uid,display,handle,availability FROM members WHERE uid=$1",
+            targetUid,
+          )
+        )[0];
+        check(targetRow, "Debater not found.", 404);
         if (d.follow === false) {
           await query(
             "DELETE FROM follows WHERE follower_uid=$1 AND following_uid=$2",
             uid,
             targetUid,
           );
-        } else {
           await query(
+            "UPDATE notifications SET seen=true WHERE uid=$1 AND actor_uid=$2 AND kind='availability' AND NOT seen",
+            uid,
+            targetUid,
+          );
+        } else {
+          const ins = await query(
             "INSERT INTO follows(follower_uid,following_uid) VALUES($1,$2) ON CONFLICT DO NOTHING",
             uid,
             targetUid,
           );
+          const avail = Array.isArray(targetRow.availability)
+            ? targetRow.availability
+            : [];
+          if (ins.rowCount && avail.length > 0) {
+            const existingUnread = (
+              await rows(
+                "SELECT 1 FROM notifications WHERE uid=$1 AND actor_uid=$2 AND kind='availability' AND NOT seen LIMIT 1",
+                uid,
+                targetUid,
+              )
+            ).length;
+            if (!existingUnread) {
+              await query(
+                `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
+                 VALUES($1, $2, $3, 'availability', $4, $5)`,
+                crypto.randomUUID(),
+                uid,
+                targetUid,
+                `${targetRow.display} is free to debate`,
+                formatAvailabilitySummary(avail),
+              );
+            }
+          }
         }
         break;
       }
@@ -707,7 +849,8 @@ export async function club(db: DB, req: Request, d: any) {
     await rows(
       `SELECT availability,
               (SELECT count(*)::int FROM follows WHERE following_uid=$1) AS followers_count,
-              (SELECT count(*)::int FROM follows WHERE follower_uid=$1) AS following_count
+              (SELECT count(*)::int FROM follows WHERE follower_uid=$1) AS following_count,
+              (SELECT count(*)::int FROM notifications WHERE uid=$1 AND NOT seen) AS unread_notifications
        FROM members WHERE uid=$1`,
       member.uid,
     )
@@ -719,6 +862,7 @@ export async function club(db: DB, req: Request, d: any) {
       : [],
     followers_count: Number(extraMe?.followers_count || 0),
     following_count: Number(extraMe?.following_count || 0),
+    unread_notifications: Number(extraMe?.unread_notifications || 0),
   };
   const people =
     root && d.directory

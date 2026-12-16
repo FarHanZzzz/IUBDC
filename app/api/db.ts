@@ -82,6 +82,17 @@ CREATE TABLE IF NOT EXISTS iubdc.follows(
  CHECK(follower_uid <> following_uid)
 );
 CREATE INDEX IF NOT EXISTS follows_following ON iubdc.follows(following_uid);
+CREATE TABLE IF NOT EXISTS iubdc.notifications(
+ id text PRIMARY KEY,
+ uid text NOT NULL REFERENCES iubdc.members ON DELETE CASCADE,
+ actor_uid text REFERENCES iubdc.members ON DELETE SET NULL,
+ kind text NOT NULL DEFAULT 'availability',
+ title text NOT NULL,
+ body text NOT NULL DEFAULT '',
+ seen boolean NOT NULL DEFAULT false,
+ created timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notifications_uid ON iubdc.notifications(uid, created DESC);
 CREATE TABLE IF NOT EXISTS iubdc.tokens(
  digest text PRIMARY KEY, uid text REFERENCES iubdc.members ON DELETE CASCADE, expires timestamptz NOT NULL, seen timestamptz DEFAULT now()
 );
@@ -204,10 +215,10 @@ async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, to_regclass('iubdc.follows') AS fl, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='availability') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rounds' AND column_name='participants') AS rp_col",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, to_regclass('iubdc.follows') AS fl, to_regclass('iubdc.notifications') AS nt, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='availability') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rounds' AND column_name='participants') AS rp_col",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.fl || !checkRow?.av || !checkRow?.rr || !checkRow?.rp_col) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.fl || !checkRow?.nt || !checkRow?.av || !checkRow?.rr || !checkRow?.rp_col) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }

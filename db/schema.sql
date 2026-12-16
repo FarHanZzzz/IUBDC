@@ -30,6 +30,17 @@ CREATE TABLE IF NOT EXISTS follows(
  CHECK(follower_uid <> following_uid)
 );
 CREATE INDEX IF NOT EXISTS follows_following ON follows(following_uid);
+CREATE TABLE IF NOT EXISTS notifications(
+ id text PRIMARY KEY,
+ uid text NOT NULL REFERENCES members ON DELETE CASCADE,
+ actor_uid text REFERENCES members ON DELETE SET NULL,
+ kind text NOT NULL DEFAULT 'availability',
+ title text NOT NULL,
+ body text NOT NULL DEFAULT '',
+ seen boolean NOT NULL DEFAULT false,
+ created timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notifications_uid ON notifications(uid, created DESC);
 CREATE TABLE IF NOT EXISTS tokens(
  digest text PRIMARY KEY, uid text REFERENCES members ON DELETE CASCADE, expires timestamptz NOT NULL, seen timestamptz DEFAULT now()
 );

@@ -70,6 +70,7 @@ import {
   Avatar,
   Scores,
   MemberProfileModal,
+  NotificationBell,
 } from "./Community";
 import { request } from "./sessionClient";
 import { validateGmail } from "./emailValidation";
@@ -352,6 +353,12 @@ export function Top({
             <Mic />
             Debate room
           </Link>
+          {me && (
+            <NotificationBell
+              myUid={me.uid}
+              initialUnread={me.unread_notifications || 0}
+            />
+          )}
           <Link
             className="profileButton"
             aria-label="My profile"
@@ -1281,6 +1288,7 @@ export type Club = {
     availability?: AvailabilitySlot[];
     followers_count?: number;
     following_count?: number;
+    unread_notifications?: number;
   };
   people: Club["me"][];
   fellows?: FellowDebater[];
@@ -1316,10 +1324,12 @@ function fmt12(hhmm: string) {
 
 function AvailabilitySection({
   slots,
+  followersCount = 0,
   busy,
   onSave,
 }: {
   slots: AvailabilitySlot[];
+  followersCount?: number;
   busy: boolean;
   onSave: (next: AvailabilitySlot[]) => Promise<void>;
 }) {
@@ -1347,7 +1357,13 @@ function AvailabilitySection({
     const next = [...list, { day, from, to, note: note.trim().slice(0, 80) }];
     setList(next);
     setNote("");
-    void onSave(next).then(() => setMsg("Free time saved."));
+    void onSave(next).then(() =>
+      setMsg(
+        followersCount > 0
+          ? `Free time saved — your ${followersCount} follower${followersCount === 1 ? "" : "s"} have been notified.`
+          : "Free time saved. Anyone who follows you will be notified of your available times.",
+      ),
+    );
   }
 
   function removeSlot(idx: number) {
@@ -1628,8 +1644,28 @@ function FellowDebatersSection({
       .includes(q);
   });
 
+  const todayFollowedFree = useMemo(() => {
+    const now = new Date();
+    const today = WEEK_DAYS[now.getDay()];
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(
+      now.getMinutes(),
+    ).padStart(2, "0")}`;
+    return fellows
+      .filter((f) => f.is_following)
+      .map((f) => {
+        const slots = (f.availability || []).filter((s) => s.day === today);
+        if (!slots.length) return null;
+        const freeNow = slots.some((s) => hhmm >= s.from && hhmm <= s.to);
+        return { ...f, todaySlots: slots, freeNow };
+      })
+      .filter(Boolean) as (FellowDebater & {
+      todaySlots: AvailabilitySlot[];
+      freeNow: boolean;
+    })[];
+  }, [fellows]);
+
   return (
-    <section className="panel fields">
+    <section id="fellows" className="panel fields">
       <div className="row spread" style={{ flexWrap: "wrap", gap: 10 }}>
         <h3>
           <Users size={18} /> Fellow Debaters ({fellows.length})
@@ -1658,6 +1694,31 @@ function FellowDebatersSection({
           </button>
         </div>
       </div>
+      {todayFollowedFree.length > 0 && (
+        <div className="freeTodayBanner" role="status">
+          <small className="freeTodayHeading">
+            <Clock3 size={14} /> Debaters you follow who are free today
+          </small>
+          <div className="freeTodayChips">
+            {todayFollowedFree.map((f) => (
+              <button
+                key={f.uid}
+                type="button"
+                className="freeTodayChip"
+                onClick={() => setViewUid(f.uid)}
+              >
+                <strong>{f.display}</strong>
+                <span>
+                  {f.todaySlots
+                    .map((sl) => `${fmt12(sl.from)}–${fmt12(sl.to)}`)
+                    .join(", ")}
+                </span>
+                {f.freeNow && <em className="freeNowPill now">Free now</em>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="searchbox">
         <Search />
         <input
@@ -2068,6 +2129,7 @@ export function ClubPages({
             <MyRecordSection record={club.myRecord} />
             <AvailabilitySection
               slots={me.availability || []}
+              followersCount={me.followers_count || 0}
               busy={busy}
               onSave={(availability) =>
                 send({ action: "availability", availability })
