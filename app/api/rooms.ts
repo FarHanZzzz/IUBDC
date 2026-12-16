@@ -107,9 +107,10 @@ function canControlRoom(
   room: { owner: string; judge_uid: string | null },
   me: { uid: string; role: string },
 ) {
+  // ONLY the seated Judge or an Admin / Super Admin Moderator has room & moderator controls.
+  // A regular debater (even the room creator) NEVER gets moderator/clock controls.
   if (isAdminRole(me.role)) return true;
-  if (room.judge_uid) return room.judge_uid === me.uid;
-  return room.owner === me.uid;
+  return room.judge_uid === me.uid;
 }
 
 function canCloseRoom(
@@ -198,6 +199,18 @@ function ensureLiveState(r: any, roster: Roster) {
           opp: typeof base.prepNotes.opp === "string" ? base.prepNotes.opp : "",
         }
       : { gov: "", opp: "" };
+  const rawLocks =
+    base.sideLocks && typeof base.sideLocks === "object" ? base.sideLocks : {};
+  const sideLocks: Record<string, 0 | 1> = {};
+  for (const [uidKey, sideVal] of Object.entries(rawLocks)) {
+    if (sideVal === 0 || sideVal === 1) sideLocks[uidKey] = sideVal;
+  }
+  for (const [slotKey, entry] of Object.entries(roster)) {
+    if (entry?.uid && sideLocks[entry.uid] === undefined) {
+      sideLocks[entry.uid] = Number(slotKey) % 2 === 1 ? 1 : 0;
+    }
+  }
+  base.sideLocks = sideLocks;
   return base;
 }
 
@@ -262,7 +275,7 @@ export async function activeRooms(
     await db.query(
       `SELECT r.id,r.owner,r.motion,r.format,r.host_side,r.opponent_mode,r.judge_mode,
               r.gov_name,r.opp_name,r.judge_name,r.gov_uid,r.opp_uid,r.judge_uid,
-              r.stage,r.roster,r.kicked,r.spectator_uids,r.joined_uids,r.host_participates,r.round_id,r.updated,
+              r.stage,r.roster,r.live_state,r.kicked,r.spectator_uids,r.joined_uids,r.host_participates,r.round_id,r.updated,
               m.display AS host_name,
               (SELECT COUNT(*)::int FROM room_peers p WHERE p.room_id=r.id AND p.seen > $1) AS peer_count
        FROM rooms r
@@ -281,6 +294,7 @@ export async function activeRooms(
 
   return rows.map((r: any) => {
     const roster = parseRoster(r.roster, r.format);
+    const liveState = ensureLiveState(r, roster);
     const kicked = parseUidList(r.kicked);
     const joined = parseUidList(r.joined_uids);
     const slots = buildSlots(r.format, roster);
@@ -296,6 +310,10 @@ export async function activeRooms(
     );
     const isKicked = !!(me && kicked.includes(me.uid));
     const blockedByOtherRoom = !!(lockedRoom && lockedRoom.id !== r.id);
+    const myLockedSide: number =
+      me && !isAdminRole(me.role) && liveState.sideLocks?.[me.uid] !== undefined
+        ? Number(liveState.sideLocks[me.uid])
+        : -1;
     return {
       id: r.id,
       motion: r.motion,
@@ -318,6 +336,7 @@ export async function activeRooms(
       is_seated: isSeated,
       is_kicked: isKicked,
       my_slots: mySlots,
+      my_locked_side: myLockedSide,
       locked_room_id: blockedByOtherRoom ? lockedRoom!.id : null,
       locked_room_motion: blockedByOtherRoom ? lockedRoom!.motion : "",
       can_close: !!(me && canCloseRoom(r, me)),
@@ -325,13 +344,19 @@ export async function activeRooms(
         r.stage === "Lobby" &&
         !isKicked &&
         !blockedByOtherRoom &&
+        myLockedSide !== 1 &&
         govSlots.some((s) => !s.takenByUid),
       opp_open:
         r.stage === "Lobby" &&
         !isKicked &&
         !blockedByOtherRoom &&
+        myLockedSide !== 0 &&
         oppSlots.some((s) => !s.takenByUid),
-      judge_open: !isKicked && !blockedByOtherRoom && !r.judge_uid,
+      judge_open:
+        !isKicked &&
+        !blockedByOtherRoom &&
+        !r.judge_uid &&
+        mySlots.length === 0,
     };
   });
 }
@@ -501,6 +526,10 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       reaction: "",
       highlights: [],
       roster,
+      sideLocks:
+        joinMode === "speaker" && !isAdminRole(me.role)
+          ? { [me.uid]: hostSide }
+          : {},
       peerMuteSeq: {},
       prepNotes: { gov: "", opp: "" },
     };
@@ -617,9 +646,13 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         "A judge is already seated in this room.",
         409,
       );
-      for (const [k, entry] of Object.entries(roster)) {
-        if (entry.uid === me.uid) delete roster[k];
-      }
+      const holdsSeat = Object.values(roster).some((e) => e.uid === me.uid);
+      check(
+        !holdsSeat,
+        "Release your speaker seat and leave the room first before joining as Judge.",
+        409,
+      );
+      delete state.sideLocks[me.uid];
       state.c.names = namesFromRoster(roster);
       state.roster = roster;
       const nextSpectators = spectators.filter((u) => u !== me.uid);
@@ -659,6 +692,12 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     );
 
     const side: 0 | 1 = role === "gov" ? 0 : 1;
+    const lockedSide = state.sideLocks?.[me.uid];
+    check(
+      isAdminRole(me.role) || lockedSide === undefined || lockedSide === side,
+      `You joined the ${lockedSide === 0 ? "Government" : "Opposition"} team and cannot switch sides. You can change roles inside your own team, or ask the Judge to swap you.`,
+      409,
+    );
     const sideSlots = speakerSlots(r.format).filter((s) => s.side === side);
     let chosenSlot: number;
     if (d?.slot !== undefined && d?.slot !== null && d?.slot !== "") {
@@ -685,16 +724,21 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       409,
     );
 
-    for (const [k, entry] of Object.entries(roster)) {
-      if (entry.uid === me.uid && Number(k) % 2 !== side) {
-        delete roster[k];
+    if (isAdminRole(me.role)) {
+      for (const [k, entry] of Object.entries(roster)) {
+        if (entry.uid === me.uid && Number(k) % 2 !== side) {
+          delete roster[k];
+        }
       }
     }
 
     roster[slotKey] = { uid: me.uid, name: me.display };
+    if (!isAdminRole(me.role)) {
+      state.sideLocks[me.uid] = side;
+      joinedUids = addUid(joinedUids, me.uid);
+    }
     state.c.names = namesFromRoster(roster);
     state.roster = roster;
-    if (!isAdminRole(me.role)) joinedUids = addUid(joinedUids, me.uid);
 
     await db.query(
       `UPDATE rooms SET gov_name=$2,opp_name=$3,roster=$4::jsonb,live_state=$5::jsonb,joined_uids=$6::jsonb,updated=now()
@@ -733,6 +777,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     check(slotInfo, "Invalid speaker position.");
 
     const roster = parseRoster(r.roster, r.format);
+    const state = ensureLiveState(r, roster);
     let joinedUids = parseUidList(r.joined_uids);
     const slotKey = String(slot);
     const occupant = roster[slotKey];
@@ -744,7 +789,17 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         "You can only leave your own speaker seat.",
         403,
       );
+      const removedUid = occupant?.uid;
       delete roster[slotKey];
+      // If Judge/Admin cleared another debater's last seat, clear their side lock too
+      if (
+        removedUid &&
+        removedUid !== me.uid &&
+        ctrl &&
+        !Object.values(roster).some((v) => v.uid === removedUid)
+      ) {
+        delete state.sideLocks[removedUid];
+      }
     } else {
       if (!isAdminRole(me.role)) {
         const locked = await findActiveLockedRoom(db, me.uid, id);
@@ -771,20 +826,38 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         "That speaker spot is already taken by another debater.",
         409,
       );
+      const myLockedSide = state.sideLocks?.[me.uid];
+      check(
+        ctrl || myLockedSide === undefined || myLockedSide === slotInfo.side,
+        `You joined the ${myLockedSide === 0 ? "Government" : "Opposition"} team and cannot switch to the other side. You can swap roles within your own team, or ask the Judge to swap you.`,
+        409,
+      );
       const myEntries = Object.entries(roster).filter(
         ([k, v]) => v.uid === me.uid && k !== slotKey,
       );
       const otherSide = myEntries.some(([k]) => Number(k) % 2 !== slotInfo.side);
       check(
         !otherSide,
-        "Release your seat on the other bench before switching sides.",
+        "You cannot hold seats on both Government and Opposition.",
         409,
       );
+      if (act === "move") {
+        // Atomically swap to a different role inside the user's own team
+        for (const [k, v] of Object.entries(roster)) {
+          if (v.uid === me.uid && Number(k) % 2 === slotInfo.side) {
+            delete roster[k];
+          }
+        }
+      }
       roster[slotKey] = { uid: me.uid, name: label };
-      if (!isAdminRole(me.role)) joinedUids = addUid(joinedUids, me.uid);
+      if (!isAdminRole(me.role)) {
+        state.sideLocks[me.uid] = slotInfo.side as 0 | 1;
+        joinedUids = addUid(joinedUids, me.uid);
+      }
     }
 
-    const state = ensureLiveState(r, roster);
+    state.c.names = namesFromRoster(roster);
+    state.roster = roster;
     await db.query(
       "UPDATE rooms SET gov_name=$2,opp_name=$3,roster=$4::jsonb,live_state=$5::jsonb,joined_uids=$6::jsonb,updated=now() WHERE id=$1",
       [
@@ -842,6 +915,13 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
             : "",
           409,
         );
+        const holdsSeat = Object.values(roster).some((e) => e.uid === me.uid);
+        const hasSideLock = state.sideLocks?.[me.uid] !== undefined;
+        check(
+          !holdsSeat && !hasSideLock,
+          "You cannot join as Judge while seated as a debater. Release your speaker seat and leave the room first, then join as Judge from Sessions.",
+          403,
+        );
       }
       check(
         !spectators.includes(me.uid) || isAdmin,
@@ -856,6 +936,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       for (const [k, entry] of Object.entries(roster)) {
         if (entry.uid === me.uid) delete roster[k];
       }
+      delete state.sideLocks[me.uid];
       spectators = spectators.filter((u) => u !== me.uid);
       if (!isAdmin) joinedUids = addUid(joinedUids, me.uid);
       state.c.names = namesFromRoster(roster);
@@ -989,12 +1070,10 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       return reply({ ok: true });
     }
 
-    // All remaining control commands require Judge (once joined), Admin, Super Admin, or pre-Judge Owner
+    // All remaining control commands strictly require the seated Judge or an Admin / Super Admin Moderator
     check(
       ctrl,
-      r.judge_uid
-        ? "Only the Judge, an Admin, or Super Admin can control this room."
-        : "Only the room host, Judge, or an Admin can control this room.",
+      "Only the Judge or an Admin Moderator can control this room.",
       403,
     );
 
@@ -1335,10 +1414,14 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const keyB = String(slotB);
       const valA = roster[keyA];
       const valB = roster[keyB];
-      if (valB) roster[keyA] = valB;
-      else delete roster[keyA];
-      if (valA) roster[keyB] = valA;
-      else delete roster[keyB];
+      if (valB) {
+        roster[keyA] = valB;
+        state.sideLocks[valB.uid] = (slotA % 2) as 0 | 1;
+      } else delete roster[keyA];
+      if (valA) {
+        roster[keyB] = valA;
+        state.sideLocks[valA.uid] = (slotB % 2) as 0 | 1;
+      } else delete roster[keyB];
 
       state.c.names = namesFromRoster(roster);
       state.roster = roster;
@@ -1364,6 +1447,10 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         if (entry) nextRoster[String(pairIndex)] = entry;
       }
       const nextState = ensureLiveState(r, nextRoster);
+      nextState.sideLocks = {};
+      for (const [k, entry] of Object.entries(nextRoster)) {
+        if (entry?.uid) nextState.sideLocks[entry.uid] = (Number(k) % 2) as 0 | 1;
+      }
       await db.query(
         "UPDATE rooms SET gov_name=$2,opp_name=$3,roster=$4::jsonb,live_state=$5::jsonb,updated=now() WHERE id=$1",
         [
@@ -1392,6 +1479,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         ).rows[0];
         check(m, "Member not found.", 404);
         roster[String(slot)] = { uid: m.uid, name: m.display };
+        state.sideLocks[m.uid] = (slot % 2) as 0 | 1;
         spectators = spectators.filter((u) => u !== m.uid);
         if (r.judge_uid === m.uid) {
           await db.query(
@@ -1737,6 +1825,10 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         : mySide === 1
           ? state.prepNotes?.opp || ""
           : "";
+    const myLockedSide =
+      !isAdmin && state.sideLocks?.[me.uid] !== undefined
+        ? Number(state.sideLocks[me.uid])
+        : -1;
     const publicState = { ...state };
     delete publicState.prepNotes;
 
@@ -1768,6 +1860,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         live_state: publicState,
       },
       myRole,
+      myLockedSide,
       forcedSpectator,
       canControl: ctrl,
       canClose: canCloseRoom(r, me),
@@ -1782,6 +1875,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
 
   if (task === "roomLeavePeer") {
     const peerId = str(d?.peerId, 64);
+    const roomId = uuid(d?.id) ? d.id : null;
     if (peerId) {
       await db.query("DELETE FROM room_peers WHERE peer_id=$1 AND uid=$2", [
         peerId,
@@ -1791,6 +1885,34 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         "DELETE FROM room_signals WHERE from_peer=$1 OR to_peer=$1",
         [peerId],
       );
+    }
+    // If the debater released all their speaker seats BEFORE leaving the room,
+    // clear their side lock & joined_uids entry so they can rejoin as Judge from Sessions.
+    if (roomId) {
+      const r = (
+        await db.query(
+          "SELECT id,format,judge_uid,roster,live_state,joined_uids FROM rooms WHERE id=$1 FOR UPDATE",
+          [roomId],
+        )
+      ).rows[0];
+      if (r) {
+        const roster = parseRoster(r.roster, r.format);
+        const stillSeated = Object.values(roster).some((e) => e.uid === me.uid);
+        const isJudge = r.judge_uid === me.uid;
+        if (!stillSeated && !isJudge) {
+          const state = ensureLiveState(r, roster);
+          const joined = parseUidList(r.joined_uids);
+          const hadLock = state.sideLocks?.[me.uid] !== undefined;
+          const nextJoined = joined.filter((u) => u !== me.uid);
+          if (hadLock || nextJoined.length !== joined.length) {
+            delete state.sideLocks[me.uid];
+            await db.query(
+              "UPDATE rooms SET live_state=$2::jsonb,joined_uids=$3::jsonb,updated=now() WHERE id=$1",
+              [roomId, JSON.stringify(state), JSON.stringify(nextJoined)],
+            );
+          }
+        }
+      }
     }
     return reply({ ok: true });
   }

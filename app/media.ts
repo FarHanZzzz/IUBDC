@@ -30,6 +30,7 @@ type Results = {
     kicked?: boolean;
     room?: any;
     myRole?: "judge" | "speaker" | "admin" | "audience" | "lobby";
+    myLockedSide?: number;
     forcedSpectator?: boolean;
     canControl?: boolean;
     canClose?: boolean;

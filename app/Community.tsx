@@ -2305,6 +2305,7 @@ type RoomListing = {
   is_kicked?: boolean;
   can_close?: boolean;
   my_slots?: number[];
+  my_locked_side?: number;
   locked_room_id?: string | null;
   locked_room_motion?: string;
 };
@@ -2665,6 +2666,14 @@ export function Sessions({ club }: { club?: Club }) {
                                 : "Join as Judge"}
                             </button>
                           )}
+                          {!r.judge_open &&
+                            !r.judge_name &&
+                            (r.my_slots?.length || 0) > 0 && (
+                              <small style={{ color: "#51645d" }}>
+                                Release your speaker seat inside the room first
+                                to join as Judge.
+                              </small>
+                            )}
                           {admin && !r.is_judge && (
                             <button
                               disabled={!!joining}

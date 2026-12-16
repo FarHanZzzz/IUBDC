@@ -2758,8 +2758,8 @@ export function Setup({
               {field.joinMode === "observer"
                 ? "Opens the room on Sessions without taking a speaker or judge seat. You retain full room controls alongside the Judge."
                 : field.joinMode === "judge"
-                  ? "You will sit as the Human Judge with full room controls (clock, mute all, swap benches, spectate, kick, close)."
-                  : "Pick Government or Opposition and up to 2 speaker positions. You can change or leave seats anytime in the lobby."}
+                  ? "You will sit as the Human Judge with full room & moderator controls (clock, mute all, swap benches, spectate, kick, close)."
+                  : "Pick Government or Opposition and your speaker position(s). You can swap roles inside your team in the lobby; a Judge or Admin Moderator controls the debate clock."}
             </small>
           </div>
           {field.joinMode === "speaker" && (
@@ -3054,17 +3054,39 @@ export function Chamber({
                 {err}
               </p>
             )}
-            <div className="row">
-              {!occ && !s.isJudge && !s.isAudience && (s.mySide === -1 || s.mySide === scheduled[slot]?.side) && (
-                <button
-                  type="button"
-                  className="greenBtn"
-                  disabled={busy}
-                  onClick={() => void act(() => s.claimSeat(slot, s.name))}
-                >
-                  Take this seat
-                </button>
-              )}
+            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+              {!occ &&
+                !s.isJudge &&
+                !s.isAudience &&
+                (s.mySide === -1 || s.mySide === scheduled[slot]?.side) &&
+                (s.mySlots.length > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      className="greenBtn"
+                      disabled={busy}
+                      onClick={() => void act(() => s.moveSeat(slot, s.name))}
+                    >
+                      Switch to this role
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void act(() => s.claimSeat(slot, s.name))}
+                    >
+                      Also hold this seat
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="greenBtn"
+                    disabled={busy}
+                    onClick={() => void act(() => s.claimSeat(slot, s.name))}
+                  >
+                    Take this seat
+                  </button>
+                ))}
               {isMine && (
                 <button
                   type="button"
@@ -3146,8 +3168,12 @@ export function Chamber({
                         : s.slotOwner(i)?.uid === s.myUid
                           ? "Click to leave seat"
                           : s.canClaimSlot(i)
-                            ? "Claim " + turn.role
-                            : ""
+                            ? s.mySlots.length > 0
+                              ? "Switch to or hold " + turn.role
+                              : "Claim " + turn.role
+                            : s.mySide !== -1 && turn.side !== s.mySide
+                              ? `Locked to ${sides[s.mySide]} — only the Judge can swap sides`
+                              : ""
                     }
                     onClick={() => {
                       setErr("");

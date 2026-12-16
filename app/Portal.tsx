@@ -1265,23 +1265,36 @@ export default function Portal({ view }: { view: string }) {
 
                   {!s.isJudge && (
                     <small className="lobbyHint">
-                      Click any open (+) position on your bench in the chamber
-                      to claim multiple seats (e.g. 1st &amp; 3rd speaker), or
-                      click Release seat anytime.
+                      {s.mySide !== -1
+                        ? `You are on ${sides[s.mySide]}. Click any open (+) seat on ${sides[s.mySide]} to swap roles within your team or hold multiple seats — only the Judge can switch sides.`
+                        : "Click any open (+) speaker seat in the chamber to join Government or Opposition."}
                     </small>
                   )}
 
-                  {!s.judgeUid && !s.forcedSpectator && (
-                    <button
-                      type="button"
-                      className="greenBtn"
-                      disabled={busy}
-                      onClick={() => run(() => s.claimJudge())}
-                    >
-                      <Gavel size={15} />
-                      Join as Judge
-                    </button>
-                  )}
+                  {!s.judgeUid &&
+                    !s.forcedSpectator &&
+                    (myClubAdmin ||
+                      (s.mySlots.length === 0 && s.myLockedSide === -1)) && (
+                      <button
+                        type="button"
+                        className="greenBtn"
+                        disabled={busy}
+                        onClick={() => run(() => s.claimJudge())}
+                      >
+                        <Gavel size={15} />
+                        Join as Judge
+                      </button>
+                    )}
+
+                  {!s.judgeUid &&
+                    !myClubAdmin &&
+                    (s.mySlots.length > 0 || s.myLockedSide !== -1) && (
+                      <small className="lobbyHint">
+                        Want to join as Judge instead? Release your speaker
+                        seat(s), leave the room, and join as Judge from
+                        Sessions.
+                      </small>
+                    )}
 
                   {s.isJudge && (
                     <button
@@ -1314,7 +1327,7 @@ export default function Portal({ view }: { view: string }) {
                 <small className="lobbyHint">
                   {s.judgeUid
                     ? `Judge in charge: ${s.judgeName}${myClubAdmin && !s.isJudge ? " · Full Admin access active." : ""}`
-                    : "No Judge seated yet. Any debater or admin can click Join as Judge — once seated, the Judge controls the room."}
+                    : "No Judge seated yet. The debate lobby, clock, and moderator controls are controlled strictly by the Judge or an Admin Moderator."}
                 </small>
 
                 {lobby && s.canControl && (
@@ -1359,8 +1372,8 @@ export default function Portal({ view }: { view: string }) {
                     Waiting for{" "}
                     {s.judgeUid
                       ? `Judge (${s.judgeName})`
-                      : "the Judge or Host"}{" "}
-                    to start the debate session.
+                      : "a Judge or Admin Moderator"}{" "}
+                    to start the debate and clock.
                   </p>
                 )}
 
@@ -1789,9 +1802,9 @@ export default function Portal({ view }: { view: string }) {
                 </button>
                 <button
                   className="danger"
-                  onClick={() => {
+                  onClick={async () => {
                     close();
-                    s.dispose();
+                    await s.leaveRoomCleanly();
                     location.assign(leaveTarget);
                   }}
                 >

@@ -84,6 +84,7 @@ export class Studio {
   judgeUid: string | null = null;
   judgeName = "";
   myRoomRole: "judge" | "speaker" | "admin" | "audience" | "lobby" = "lobby";
+  myLockedSide = -1;
   forcedSpectator = false;
   canControl = false;
   canClose = false;
@@ -280,7 +281,7 @@ export class Studio {
   }
   get mySide(): number {
     const first = this.mySlots[0];
-    return first !== undefined ? first % 2 : -1;
+    return first !== undefined ? first % 2 : this.myLockedSide;
   }
   get canSendMedia() {
     return !this.isAudience && !this.roomClosed && !this.kicked;
@@ -598,6 +599,8 @@ export class Studio {
         this.roster = r.roster || {};
         this.spectatorUids = r.spectator_uids || [];
         this.myRoomRole = res.myRole || "lobby";
+        this.myLockedSide =
+          typeof res.myLockedSide === "number" ? res.myLockedSide : -1;
         this.forcedSpectator = !!res.forcedSpectator;
         this.canControl = !!res.canControl;
         this.canClose = !!res.canClose;
@@ -714,6 +717,18 @@ export class Studio {
       id: this.roomId,
       slot,
       action: "claim",
+      name: (label ?? this.name).trim(),
+    });
+    if (res.roster) this.roster = res.roster;
+    if (res.names) this.c = { ...this.c, names: res.names };
+    await this.pulse();
+  }
+
+  async moveSeat(slot: number, label?: string) {
+    const res = await api("roomSlot", {
+      id: this.roomId,
+      slot,
+      action: "move",
       name: (label ?? this.name).trim(),
     });
     if (res.roster) this.roster = res.roster;
@@ -863,9 +878,34 @@ export class Studio {
     void fetch("/api?task=roomLeavePeer", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-floorline": "room" },
-      body: JSON.stringify({ peerId: this.peerId }),
+      body: JSON.stringify({ id: this.roomId, peerId: this.peerId }),
       keepalive: true,
     }).catch(() => {});
+  }
+
+  async leaveRoomCleanly() {
+    this.disposed = true;
+    this.pulseLoopActive = false;
+    clearTimeout(this.pulseTimer);
+    clearTimeout(this.signalFlushTimer);
+    clearTimeout(this.messageTimer);
+    if (!this.leftSent && this.peerId && this.roomId && !this.roomClosed && !this.kicked) {
+      this.leftSent = true;
+      await fetch("/api?task=roomLeavePeer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-floorline": "room" },
+        body: JSON.stringify({ id: this.roomId, peerId: this.peerId }),
+        keepalive: true,
+      }).catch(() => {});
+    }
+    if (this.recording) {
+      await this.stopLocalRecording().catch(() => {});
+    }
+    this.vad.dispose();
+    this.local?.getTracks().forEach((t) => t.stop());
+    this.mesh.closeAll();
+    void this.recCtx?.close().catch(() => {});
+    silence();
   }
 
   get allSlots() {
