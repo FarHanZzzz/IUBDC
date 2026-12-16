@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Landmark,
   UserRound,
@@ -12,8 +12,15 @@ import {
   Users,
   ShieldCheck,
   Mail,
+  X,
+  BarChart3,
+  Gavel,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
 } from "lucide-react";
-import type { Club } from "./Club";
+import type { Club, MyDebateEntry, AvailabilitySlot } from "./Club";
 import { clock, formats, type Speech } from "./debate";
 import { request } from "./sessionClient";
 import { checkGmailPair, validateGmail } from "./emailValidation";
@@ -534,8 +541,445 @@ export function Credentials({
     </details>
   );
 }
+function fmt12Time(hhmm: string) {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  if (Number.isNaN(h)) return hhmm;
+  const ampm = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 || 12;
+  return `${h12}:${mStr || "00"} ${ampm}`;
+}
+
+type MemberProfileResponse = {
+  profile: {
+    uid: string;
+    display: string;
+    handle: string;
+    club: string;
+    bio: string;
+    preferred: number;
+    role: string;
+    availability: AvailabilitySlot[];
+    has_avatar?: boolean;
+    avatar_v?: number;
+    online: boolean;
+    followers_count: number;
+    following_count: number;
+    is_following: boolean;
+  };
+  record: {
+    sessionsJoined: number;
+    debated: number;
+    judged: number;
+    wins: number;
+    losses: number;
+    recent: MyDebateEntry[];
+  };
+  analytics: {
+    email: string;
+    created: string;
+    last_login: string | null;
+    logins: number;
+    reset_requested: boolean;
+    hosted_rounds: number;
+    active_rooms: number;
+    briefs_created: number;
+    active_devices: number;
+    winRate: number | null;
+    avgScore: number | null;
+    tournaments: {
+      id: string;
+      title: string;
+      stage: string;
+      format: number;
+      starts: number;
+      team: string;
+    }[];
+  } | null;
+};
+
+export function MemberProfileModal({
+  uid,
+  myUid,
+  onClose,
+  onFollow,
+}: {
+  uid: string;
+  myUid?: string;
+  onClose: () => void;
+  onFollow?: (targetUid: string, follow: boolean) => Promise<void>;
+}) {
+  const [data, setData] = useState<MemberProfileResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [followBusy, setFollowBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    setErr("");
+    setData(null);
+    request("club", { action: "memberProfile", uid })
+      .then((res) => {
+        if (alive) setData(res as MemberProfileResponse);
+      })
+      .catch((e) => {
+        if (alive) setErr(e instanceof Error ? e.message : "Could not load profile.");
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
+
+  async function handleFollowToggle() {
+    if (!data || !onFollow || followBusy) return;
+    const next = !data.profile.is_following;
+    setFollowBusy(true);
+    try {
+      await onFollow(data.profile.uid, next);
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              profile: {
+                ...prev.profile,
+                is_following: next,
+                followers_count: Math.max(
+                  0,
+                  prev.profile.followers_count + (next ? 1 : -1),
+                ),
+              },
+            }
+          : prev,
+      );
+    } finally {
+      setFollowBusy(false);
+    }
+  }
+
+  return (
+    <dialog
+      className="profileModal"
+      ref={(el) => {
+        if (el && !el.open) el.showModal();
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="profileModalInner fields">
+        <div className="row spread profileModalHead">
+          <strong className="profileModalKicker">
+            {data?.analytics ? (
+              <>
+                <BarChart3 size={16} /> Member Profile &amp; Super Admin Analytics
+              </>
+            ) : (
+              <>
+                <UserRound size={16} /> Debater Profile
+              </>
+            )}
+          </strong>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Close profile"
+            onClick={onClose}
+          >
+            <X />
+          </button>
+        </div>
+
+        {loading && (
+          <div className="profileModalState">Loading member profile…</div>
+        )}
+        {err && (
+          <p role="alert" className="feedback">
+            {err}
+          </p>
+        )}
+
+        {data && (
+          <>
+            <div className="profileModalHero">
+              <div className="row" style={{ gap: 14, minWidth: 0 }}>
+                <span className="monogram profileModalAvatar">
+                  <Avatar person={data.profile} name={data.profile.display} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                    <h2 style={{ margin: 0 }}>{data.profile.display}</h2>
+                    {data.profile.online && (
+                      <span className="onlinePill">
+                        <span className="speakDot" /> Online
+                      </span>
+                    )}
+                    <span className={"rolePill " + data.profile.role}>
+                      {data.profile.role === "super"
+                        ? "Super admin"
+                        : data.profile.role === "admin"
+                          ? "Admin"
+                          : "Debater"}
+                    </span>
+                  </div>
+                  <small style={{ display: "block", marginTop: 4 }}>
+                    @{data.profile.handle} · {data.profile.club || "IUBDC"} ·{" "}
+                    {formats[data.profile.preferred]}
+                  </small>
+                  <small style={{ display: "block", marginTop: 2, color: "#51645d" }}>
+                    <strong>{data.profile.followers_count}</strong> follower
+                    {data.profile.followers_count === 1 ? "" : "s"} ·{" "}
+                    <strong>{data.profile.following_count}</strong> following
+                  </small>
+                </div>
+              </div>
+              {myUid && data.profile.uid !== myUid && onFollow && (
+                <button
+                  type="button"
+                  className={data.profile.is_following ? "plain" : "greenBtn"}
+                  disabled={followBusy}
+                  onClick={() => void handleFollowToggle()}
+                >
+                  {data.profile.is_following ? "Following" : "Follow"}
+                </button>
+              )}
+            </div>
+
+            {data.profile.bio && (
+              <p className="profileModalBio">{data.profile.bio}</p>
+            )}
+
+            <div className="profileModalSection">
+              <h4>
+                <Clock3 size={15} /> Free &amp; Available Times
+              </h4>
+              {data.profile.availability && data.profile.availability.length > 0 ? (
+                <div className="availList">
+                  {data.profile.availability.map((sl, idx) => (
+                    <span key={idx} className="availTag">
+                      <Clock3 size={11} />
+                      <strong>{sl.day}</strong> {fmt12Time(sl.from)}–
+                      {fmt12Time(sl.to)}
+                      {sl.note ? ` · ${sl.note}` : ""}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <small style={{ color: "#64748b" }}>
+                  No free schedule posted yet.
+                </small>
+              )}
+            </div>
+
+            <div className="profileModalSection">
+              <h4>
+                <Trophy size={15} /> Debate Record
+              </h4>
+              <div className="analyticsGrid">
+                {[
+                  ["Sessions joined", data.record.sessionsJoined],
+                  ["Debated", data.record.debated],
+                  ["Judged", data.record.judged],
+                  ["Wins", data.record.wins],
+                  ["Losses", data.record.losses],
+                ].map(([label, val]) => (
+                  <div key={String(label)} className="analyticsStat">
+                    <strong>{val}</strong>
+                    <small>{label}</small>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {data.analytics && (
+              <div className="profileModalSection analyticsSection">
+                <div className="row spread">
+                  <h4>
+                    <BarChart3 size={15} /> Super Admin Overall Analytics
+                  </h4>
+                  {data.analytics.reset_requested && (
+                    <span className="outcomePill lost">
+                      Password reset requested
+                    </span>
+                  )}
+                </div>
+                <div className="analyticsGrid">
+                  <div className="analyticsStat">
+                    <strong>{data.analytics.logins}</strong>
+                    <small>Total sign-ins</small>
+                  </div>
+                  <div className="analyticsStat">
+                    <strong>{data.analytics.active_devices}</strong>
+                    <small>Active sessions</small>
+                  </div>
+                  <div className="analyticsStat">
+                    <strong>{data.analytics.hosted_rounds}</strong>
+                    <small>Hosted rounds</small>
+                  </div>
+                  <div className="analyticsStat">
+                    <strong>{data.analytics.active_rooms}</strong>
+                    <small>Live rooms</small>
+                  </div>
+                  <div className="analyticsStat">
+                    <strong>{data.analytics.briefs_created}</strong>
+                    <small>Research briefs</small>
+                  </div>
+                  <div className="analyticsStat">
+                    <strong>
+                      {data.analytics.winRate !== null
+                        ? `${data.analytics.winRate}%`
+                        : "—"}
+                    </strong>
+                    <small>Win rate</small>
+                  </div>
+                  <div className="analyticsStat">
+                    <strong>
+                      {data.analytics.avgScore !== null
+                        ? `${data.analytics.avgScore}`
+                        : "—"}
+                    </strong>
+                    <small>Avg score</small>
+                  </div>
+                  <div className="analyticsStat">
+                    <strong>{data.analytics.tournaments.length}</strong>
+                    <small>Tournaments</small>
+                  </div>
+                </div>
+                <div className="analyticsMeta">
+                  <div>
+                    <small>Email</small>
+                    <span>{data.analytics.email || "Not set"}</span>
+                  </div>
+                  <div>
+                    <small>Joined</small>
+                    <span>
+                      {data.analytics.created
+                        ? new Date(data.analytics.created).toLocaleDateString()
+                        : "—"}
+                    </span>
+                  </div>
+                  <div>
+                    <small>Last sign-in</small>
+                    <span>
+                      {data.analytics.last_login
+                        ? new Date(data.analytics.last_login).toLocaleString()
+                        : "Never"}
+                    </span>
+                  </div>
+                </div>
+
+                {data.analytics.tournaments.length > 0 && (
+                  <div className="fields" style={{ marginTop: 10 }}>
+                    <small style={{ fontWeight: 650 }}>
+                      <CalendarDays size={13} style={{ verticalAlign: -2, marginRight: 5 }} />
+                      Tournament registrations ({data.analytics.tournaments.length})
+                    </small>
+                    <div className="analyticsList">
+                      {data.analytics.tournaments.map((t) => (
+                        <div key={t.id} className="row spread analyticsListRow">
+                          <div>
+                            <strong>{t.title}</strong>
+                            <small>
+                              Team: {t.team} · {formats[t.format]} ·{" "}
+                              {new Date(Number(t.starts)).toLocaleDateString()}
+                            </small>
+                          </div>
+                          <span className="roomBadge">{t.stage}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="profileModalSection">
+              <h4>
+                <Gavel size={15} /> Recent Debate &amp; Judging History (
+                {data.record.recent.length})
+              </h4>
+              {data.record.recent.length === 0 ? (
+                <small style={{ color: "#64748b" }}>
+                  No recorded debates or judging sessions yet.
+                </small>
+              ) : (
+                <div className="fields" style={{ gap: 10 }}>
+                  {data.record.recent.slice(0, 12).map((r) => (
+                    <article key={r.id} className="recordCard">
+                      <div className="row spread" style={{ flexWrap: "wrap", gap: 6 }}>
+                        <small>
+                          {new Date(r.created).toLocaleDateString()} ·{" "}
+                          {formats[r.format]} ·{" "}
+                          {r.role === "judge"
+                            ? "Judged"
+                            : `${r.team}${r.roles.length ? ` (${r.roles.join(", ")})` : ""}`}
+                        </small>
+                        <div className="row" style={{ gap: 6 }}>
+                          {r.myScore !== null && (
+                            <span className="roomBadge">{r.myScore} pts</span>
+                          )}
+                          <span className={"outcomePill " + r.outcome}>
+                            {r.outcome === "won"
+                              ? "Won"
+                              : r.outcome === "lost"
+                                ? "Lost"
+                                : r.outcome === "judged"
+                                  ? "Judged"
+                                  : "Completed"}
+                          </span>
+                        </div>
+                      </div>
+                      <h4 style={{ margin: 0 }}>{r.motion}</h4>
+                      {r.teamFeedback && (
+                        <div className="judgeReasonCard">
+                          <small>Team feedback ({r.judgeName})</small>
+                          <p>{r.teamFeedback}</p>
+                        </div>
+                      )}
+                      {r.judgeReason && (
+                        <div className="judgeReasonCard">
+                          <small>Judge remarks ({r.judgeName})</small>
+                          <p>{r.judgeReason}</p>
+                        </div>
+                      )}
+                      {r.ballot && (
+                        <details>
+                          <summary>View full scorecard</summary>
+                          <Scores format={r.format} ballot={r.ballot} />
+                        </details>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
 export function Directory({ club, send }: { club: Club; send: Send }) {
   const [term, filter] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | "member" | "admin" | "super">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "online" | "signedIn" | "never" | "reset" | "noEmail"
+  >("all");
+  const [sortBy, setSortBy] = useState<
+    "newest" | "logins" | "lastLogin" | "name" | "hosted"
+  >("newest");
+  const [page, setPage] = useState(1);
+  const [profileUid, setProfileUid] = useState("");
+  const PAGE_SIZE = 25;
+
   const root = club.me.role === "super",
     members = club.people;
   const [edit, set] = useState("");
@@ -547,6 +991,56 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
     ok?: boolean;
     recipients?: string[];
   }>();
+
+  useEffect(() => {
+    setPage(1);
+  }, [term, roleFilter, statusFilter, sortBy]);
+
+  const filteredMembers = useMemo(() => {
+    const q = term.trim().toLowerCase();
+    const list = members.filter((p) => {
+      if (roleFilter !== "all" && p.role !== roleFilter) return false;
+      if (statusFilter === "online" && !p.online) return false;
+      if (statusFilter === "signedIn" && !(p.logins > 0)) return false;
+      if (statusFilter === "never" && p.logins > 0) return false;
+      if (statusFilter === "reset" && !p.reset_requested) return false;
+      if (statusFilter === "noEmail" && p.email) return false;
+      if (
+        q &&
+        ![p.handle, p.display, p.email || "", p.club]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (sortBy === "logins") return (b.logins || 0) - (a.logins || 0);
+      if (sortBy === "hosted") return (b.hosted || 0) - (a.hosted || 0);
+      if (sortBy === "name") return a.display.localeCompare(b.display);
+      if (sortBy === "lastLogin") {
+        const ta = a.last_login ? new Date(a.last_login).getTime() : 0;
+        const tb = b.last_login ? new Date(b.last_login).getTime() : 0;
+        return tb - ta;
+      }
+      // newest joined (default)
+      const ca = a.created ? new Date(a.created).getTime() : 0;
+      const cb = b.created ? new Date(b.created).getTime() : 0;
+      return cb - ca;
+    });
+    return sorted;
+  }, [members, term, roleFilter, statusFilter, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredMembers.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const pageMembers = filteredMembers.slice(startIdx, startIdx + PAGE_SIZE);
+  const hasActiveFilters =
+    !!term.trim() || roleFilter !== "all" || statusFilter !== "all" || sortBy !== "newest";
+
   return (
     <section className="panel directory">
       <div className="row spread">
@@ -648,196 +1142,418 @@ export function Directory({ club, send }: { club: Club; send: Send }) {
           </div>
         ))}
       </div>
-      <input
-        value={term}
-        aria-label="Find members"
-        placeholder="Find by username, name or club"
-        onChange={(e) => filter(e.target.value)}
-      />
-      {members
-        .filter((p) =>
-          [p.handle, p.display, p.email || "", p.club]
-            .join(" ")
-            .toLowerCase()
-            .includes(term.toLowerCase()),
-        )
-        .map((p) => (
-          <div key={p.uid} className="directoryRow">
-            <div className="directoryMember">
-              <span className="directoryAvatar">
-                <Avatar person={p} name={p.display} />
-              </span>
-              <div>
-                <strong>{p.display}</strong>
-                <small>
-                  @{p.handle} · {p.email || "No email"} ·{" "}
-                  {p.club || "Independent"}
-                </small>
-                {p.reset_requested && (
-                  <small className="danger">Password reset requested</small>
-                )}
-              </div>
-            </div>
-            <div>
-              {p.role === "super"
-                ? "Super admin"
-                : p.role === "admin"
-                  ? "Admin"
-                  : "Debater"}
-              <small>
-                {p.hosted} hosted · {p.logins} sign-ins
-              </small>
-            </div>
-            <div>
-              {p.online ? "Active" : "Last sign-in"}
-              <small>
-                {p.last_login
-                  ? new Date(p.last_login).toLocaleString()
-                  : "Never"}
-              </small>
-            </div>
-            <div className="row">
-              {p.role !== "super" && (
-                <>
-                  <button
-                    onClick={() => {
-                      setEditError("");
-                      set(edit === p.uid ? "" : p.uid);
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() =>
-                      setResetUid(resetUid === p.uid ? "" : p.uid)
-                    }
-                  >
-                    Reset password
-                  </button>
-                  {root && (
-                    <>
-                      <button
-                        onClick={() =>
-                          send({
-                            action: "role",
-                            uid: p.uid,
-                            admin: p.role !== "admin",
-                          })
-                        }
-                      >
-                        {p.role === "admin" ? "Make debater" : "Make admin"}
-                      </button>
-                      <button
-                        className="danger"
-                        aria-label={"Delete " + p.handle}
-                        onClick={() => {
-                          if (
-                            confirm(
-                              "Permanently delete @" +
-                                p.handle +
-                                " and sign them out? Their public sessions remain.",
-                            )
-                          )
-                            send({ action: "deleteMember", uid: p.uid });
-                        }}
-                      >
-                        <Trash2 />
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-            {edit === p.uid && (
-              <form
-                className="row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const d = Object.fromEntries(new FormData(e.currentTarget));
-                  const rawEmail = String(d.email || "").trim();
-                  if (rawEmail) {
-                    const gmail = validateGmail(rawEmail);
-                    if (!gmail.ok) {
-                      setEditError(gmail.error);
-                      return;
-                    }
-                    d.email = gmail.email;
-                  }
-                  setEditError("");
-                  send({
-                    ...d,
-                    action: "editMember",
-                    uid: p.uid,
-                    format: p.preferred,
-                  });
-                  set("");
-                }}
-              >
-                <input
-                  aria-label="Display name"
-                  name="name"
-                  defaultValue={p.display}
-                  required
+
+      <div className="dirFilters" role="region" aria-label="Filter members">
+        <div className="searchbox dirSearch">
+          <Search />
+          <input
+            type="search"
+            value={term}
+            aria-label="Find members"
+            placeholder="Search name, @username, email or club…"
+            onChange={(e) => filter(e.target.value)}
+          />
+        </div>
+        <select
+          aria-label="Filter by role"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value as any)}
+        >
+          <option value="all">All roles ({members.length})</option>
+          <option value="member">
+            Debaters ({members.filter((m) => m.role === "member").length})
+          </option>
+          <option value="admin">
+            Admins ({members.filter((m) => m.role === "admin").length})
+          </option>
+          <option value="super">Super admin</option>
+        </select>
+        <select
+          aria-label="Filter by status"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as any)}
+        >
+          <option value="all">All statuses</option>
+          <option value="online">Online now</option>
+          <option value="signedIn">Signed in before</option>
+          <option value="never">Never signed in</option>
+          <option value="reset">Password reset requested</option>
+          <option value="noEmail">Missing email</option>
+        </select>
+        <select
+          aria-label="Sort members"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as any)}
+        >
+          <option value="newest">Sort: Newest joined</option>
+          <option value="logins">Sort: Most sign-ins</option>
+          <option value="lastLogin">Sort: Recent sign-in</option>
+          <option value="hosted">Sort: Most hosted</option>
+          <option value="name">Sort: Name (A–Z)</option>
+        </select>
+        {hasActiveFilters && (
+          <button
+            type="button"
+            className="plain"
+            onClick={() => {
+              filter("");
+              setRoleFilter("all");
+              setStatusFilter("all");
+              setSortBy("newest");
+            }}
+          >
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      <div className="row spread dirSummaryBar">
+        <small style={{ margin: 0 }}>
+          {filteredMembers.length === 0
+            ? "No members match the current filters."
+            : `Showing ${startIdx + 1}–${Math.min(startIdx + PAGE_SIZE, filteredMembers.length)} of ${filteredMembers.length} member${filteredMembers.length === 1 ? "" : "s"}`}
+          {filteredMembers.length !== members.length
+            ? ` (filtered from ${members.length})`
+            : ""}
+          {" · Click any member to inspect full analytics."}
+        </small>
+      </div>
+
+      <div className="dirTableWrap">
+        <table className="dirTable">
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status / Last sign-in</th>
+              <th>Activity</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pageMembers.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="dirEmptyCell">
+                  No members match your filter criteria.
+                </td>
+              </tr>
+            ) : (
+              pageMembers.map((p) => (
+                <DirectoryTableRow
+                  key={p.uid}
+                  p={p}
+                  root={root}
+                  edit={edit}
+                  setEdit={set}
+                  editError={editError}
+                  setEditError={setEditError}
+                  resetUid={resetUid}
+                  setResetUid={setResetUid}
+                  onViewProfile={() => setProfileUid(p.uid)}
+                  send={send}
                 />
-                <input
-                  aria-label="Email"
-                  name="email"
-                  type="email"
-                  maxLength={120}
-                  placeholder="name@gmail.com or 2331430@iub.edu.bd"
-                  defaultValue={p.email || ""}
-                  onChange={(e) => {
-                    const v = e.currentTarget.value.trim();
-                    const r = v ? validateGmail(v) : null;
-                    e.currentTarget.setCustomValidity(r && !r.ok ? r.error : "");
-                    setEditError("");
-                  }}
-                />
-                <input aria-label="Club" name="club" defaultValue={p.club} />
-                <input aria-label="Bio" name="bio" defaultValue={p.bio} />
-                <button>Save</button>
-                {editError && (
-                  <small className="danger" role="alert">
-                    {editError}
-                  </small>
-                )}
-              </form>
+              ))
             )}
-            {resetUid === p.uid && (
-              <form
-                className="row"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const pw = String(new FormData(form).get("password") || "");
-                  try {
-                    await request("account", {
-                      action: "adminResetPassword",
-                      uid: p.uid,
-                      password: pw,
-                    });
-                    setResetUid("");
-                    await send({ action: "read" });
-                  } catch (err) {
-                    alert((err as Error).message);
-                  }
-                }}
-              >
-                <input
-                  aria-label="New password"
-                  name="password"
-                  type="password"
-                  minLength={8}
-                  maxLength={200}
-                  placeholder="New password (at least 8 chars)"
-                  required
-                />
-                <button className="greenBtn">Set password</button>
-              </form>
+          </tbody>
+        </table>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="row spread dirPager">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            <ChevronLeft size={15} /> Previous
+          </button>
+          <small style={{ margin: 0 }}>
+            Page {safePage} of {totalPages}
+          </small>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            Next <ChevronRight size={15} />
+          </button>
+        </div>
+      )}
+
+      {profileUid && (
+        <MemberProfileModal
+          uid={profileUid}
+          myUid={club.me.uid}
+          onClose={() => setProfileUid("")}
+          onFollow={(targetUid, follow) =>
+            send({ action: "follow", targetUid, follow })
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+function DirectoryTableRow({
+  p,
+  root,
+  edit,
+  setEdit,
+  editError,
+  setEditError,
+  resetUid,
+  setResetUid,
+  onViewProfile,
+  send,
+}: {
+  p: Club["me"];
+  root: boolean;
+  edit: string;
+  setEdit: (v: string) => void;
+  editError: string;
+  setEditError: (v: string) => void;
+  resetUid: string;
+  setResetUid: (v: string) => void;
+  onViewProfile: () => void;
+  send: Send;
+}) {
+  return (
+    <>
+      <tr className={p.reset_requested ? "dirRowWarn" : ""}>
+        <td>
+          <button
+            type="button"
+            className="dirNameBtn"
+            onClick={onViewProfile}
+            title={`Open ${p.display}'s full analytics`}
+          >
+            <span className="directoryAvatar">
+              <Avatar person={p} name={p.display} />
+            </span>
+            <span className="dirNameText">
+              <strong>
+                {p.display}
+                {p.online && (
+                  <span
+                    className="speakDot"
+                    title="Online now"
+                    style={{ marginLeft: 6 }}
+                  />
+                )}
+              </strong>
+              <small>
+                @{p.handle} · {p.club || "Independent"}
+              </small>
+              {p.reset_requested && (
+                <small className="danger">Password reset requested</small>
+              )}
+            </span>
+          </button>
+        </td>
+        <td className="dirEmailCell">{p.email || <span className="dirMuted">—</span>}</td>
+        <td>
+          <span className={"rolePill " + p.role}>
+            {p.role === "super"
+              ? "Super admin"
+              : p.role === "admin"
+                ? "Admin"
+                : "Debater"}
+          </span>
+        </td>
+        <td>
+          <div className="dirStatusCell">
+            {p.online ? (
+              <span className="onlinePill">
+                <span className="speakDot" /> Active
+              </span>
+            ) : (
+              <span>
+                {p.last_login
+                  ? new Date(p.last_login).toLocaleDateString()
+                  : "Never"}
+              </span>
+            )}
+            {p.last_login && (
+              <small>{new Date(p.last_login).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
             )}
           </div>
-        ))}
-    </section>
+        </td>
+        <td>
+          <div className="dirActivityCell">
+            <strong>{p.logins}</strong> sign-ins
+            <small>{p.hosted} hosted</small>
+          </div>
+        </td>
+        <td>
+          <div className="dirActionsCell">
+            <button
+              type="button"
+              className="dirAnalyticsBtn"
+              onClick={onViewProfile}
+              title="View full analytics"
+            >
+              <Eye size={13} /> Analytics
+            </button>
+            {p.role !== "super" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditError("");
+                    setEdit(edit === p.uid ? "" : p.uid);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setResetUid(resetUid === p.uid ? "" : p.uid)
+                  }
+                >
+                  Reset pw
+                </button>
+                {root && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        send({
+                          action: "role",
+                          uid: p.uid,
+                          admin: p.role !== "admin",
+                        })
+                      }
+                    >
+                      {p.role === "admin" ? "Make debater" : "Make admin"}
+                    </button>
+                    <button
+                      type="button"
+                      className="danger"
+                      aria-label={"Delete " + p.handle}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Permanently delete @" +
+                              p.handle +
+                              " and sign them out? Their public sessions remain.",
+                          )
+                        )
+                          send({ action: "deleteMember", uid: p.uid });
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </td>
+      </tr>
+      {edit === p.uid && (
+        <tr className="dirExpandRow">
+          <td colSpan={6}>
+            <form
+              className="row dirInlineForm"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const d = Object.fromEntries(new FormData(e.currentTarget));
+                const rawEmail = String(d.email || "").trim();
+                if (rawEmail) {
+                  const gmail = validateGmail(rawEmail);
+                  if (!gmail.ok) {
+                    setEditError(gmail.error);
+                    return;
+                  }
+                  d.email = gmail.email;
+                }
+                setEditError("");
+                send({
+                  ...d,
+                  action: "editMember",
+                  uid: p.uid,
+                  format: p.preferred,
+                });
+                setEdit("");
+              }}
+            >
+              <input
+                aria-label="Display name"
+                name="name"
+                defaultValue={p.display}
+                required
+              />
+              <input
+                aria-label="Email"
+                name="email"
+                type="email"
+                maxLength={120}
+                placeholder="name@gmail.com or 2331430@iub.edu.bd"
+                defaultValue={p.email || ""}
+                onChange={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  const r = v ? validateGmail(v) : null;
+                  e.currentTarget.setCustomValidity(r && !r.ok ? r.error : "");
+                  setEditError("");
+                }}
+              />
+              <input aria-label="Club" name="club" defaultValue={p.club} />
+              <input aria-label="Bio" name="bio" defaultValue={p.bio} />
+              <button className="greenBtn">Save</button>
+              <button type="button" onClick={() => setEdit("")}>
+                Cancel
+              </button>
+              {editError && (
+                <small className="danger" role="alert">
+                  {editError}
+                </small>
+              )}
+            </form>
+          </td>
+        </tr>
+      )}
+      {resetUid === p.uid && (
+        <tr className="dirExpandRow">
+          <td colSpan={6}>
+            <form
+              className="row dirInlineForm"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const pw = String(new FormData(form).get("password") || "");
+                try {
+                  await request("account", {
+                    action: "adminResetPassword",
+                    uid: p.uid,
+                    password: pw,
+                  });
+                  setResetUid("");
+                  await send({ action: "read" });
+                } catch (err) {
+                  alert((err as Error).message);
+                }
+              }}
+            >
+              <input
+                aria-label="New password"
+                name="password"
+                type="password"
+                minLength={8}
+                maxLength={200}
+                placeholder="New password (at least 8 chars)"
+                required
+              />
+              <button className="greenBtn">Set password</button>
+              <button type="button" onClick={() => setResetUid("")}>
+                Cancel
+              </button>
+            </form>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 export function BallotForm({

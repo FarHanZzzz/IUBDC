@@ -63,7 +63,14 @@ import {
   ddURL,
   helloURL,
 } from "./library";
-import { Directory, Account, Credentials, Avatar, Scores } from "./Community";
+import {
+  Directory,
+  Account,
+  Credentials,
+  Avatar,
+  Scores,
+  MemberProfileModal,
+} from "./Community";
 import { request } from "./sessionClient";
 import { validateGmail } from "./emailValidation";
 import { getLocalRecordings, type LocalRecMeta, type Studio } from "./studio";
@@ -1264,6 +1271,7 @@ export type Club = {
     preferred: number;
     handle: string;
     online: boolean;
+    created?: string;
     logins: number;
     last_login: string;
     hosted: number;
@@ -1593,15 +1601,18 @@ function MyRecordSection({ record }: { record?: MyRecord | null }) {
 
 function FellowDebatersSection({
   fellows,
+  myUid,
   busy,
   onFollow,
 }: {
   fellows: FellowDebater[];
+  myUid?: string;
   busy: boolean;
   onFollow: (targetUid: string, follow: boolean) => Promise<void>;
 }) {
   const [term, setTerm] = useState("");
   const [tab, setTab] = useState<"all" | "following" | "free">("all");
+  const [viewUid, setViewUid] = useState("");
   const q = term.trim().toLowerCase();
   const visible = fellows.filter((f) => {
     if (tab === "following" && !f.is_following) return false;
@@ -1663,12 +1674,17 @@ function FellowDebatersSection({
         <div className="debaterGrid">
           {visible.map((f) => (
             <article key={f.uid} className="debaterCard">
-              <div className="row spread" style={{ alignItems: "flex-start" }}>
-                <div className="row" style={{ gap: 10, minWidth: 0 }}>
+              <div className="row spread" style={{ alignItems: "flex-start", gap: 10 }}>
+                <button
+                  type="button"
+                  className="debaterNameBtn"
+                  onClick={() => setViewUid(f.uid)}
+                  title={`View ${f.display}'s profile`}
+                >
                   <span className="directoryAvatar">
                     <Avatar person={f} name={f.display} />
                   </span>
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, textAlign: "left" }}>
                     <strong>
                       {f.display}
                       {f.online && (
@@ -1688,15 +1704,24 @@ function FellowDebatersSection({
                       {f.following_count} following
                     </small>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  className={f.is_following ? "plain" : "greenBtn"}
-                  disabled={busy}
-                  onClick={() => void onFollow(f.uid, !f.is_following)}
-                >
-                  {f.is_following ? "Following" : "Follow"}
                 </button>
+                <div className="debaterCardActions">
+                  <button
+                    type="button"
+                    className="plain"
+                    onClick={() => setViewUid(f.uid)}
+                  >
+                    Profile
+                  </button>
+                  <button
+                    type="button"
+                    className={f.is_following ? "plain" : "greenBtn"}
+                    disabled={busy}
+                    onClick={() => void onFollow(f.uid, !f.is_following)}
+                  >
+                    {f.is_following ? "Following" : "Follow"}
+                  </button>
+                </div>
               </div>
               {f.bio && <p className="debaterBio">{f.bio}</p>}
               {f.availability && f.availability.length > 0 ? (
@@ -1717,6 +1742,14 @@ function FellowDebatersSection({
             </article>
           ))}
         </div>
+      )}
+      {viewUid && (
+        <MemberProfileModal
+          uid={viewUid}
+          myUid={myUid}
+          onClose={() => setViewUid("")}
+          onFollow={onFollow}
+        />
       )}
     </section>
   );
@@ -2042,6 +2075,7 @@ export function ClubPages({
             />
             <FellowDebatersSection
               fellows={club.fellows || []}
+              myUid={me.uid}
               busy={busy}
               onFollow={(targetUid, follow) =>
                 send({ action: "follow", targetUid, follow })

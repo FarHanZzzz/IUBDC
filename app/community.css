@@ -1295,3 +1295,407 @@
   background: #e2e8f0;
   color: #334155;
 }
+
+/* Super Admin Filterable Directory Table */
+.dirFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+.dirFilters .dirSearch {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.dirFilters select {
+  flex: 0 1 185px;
+  min-height: 42px;
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+.dirSummaryBar {
+  margin: 12px 0 8px;
+}
+.dirTableWrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #ffffff;
+  -webkit-overflow-scrolling: touch;
+}
+.dirTable {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 1020px;
+  font-size: 0.86rem;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.dirTable thead th {
+  text-align: left;
+  padding: 11px 12px;
+  background: #f3f7ef;
+  color: #214036;
+  font-weight: 650;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border-bottom: 1px solid #d5e0d0;
+  white-space: nowrap;
+}
+.dirTable tbody td {
+  padding: 11px 12px;
+  border-bottom: 1px solid #e7ece4;
+  vertical-align: middle;
+}
+.dirTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+.dirTable tbody tr:hover td {
+  background: #f9fbf7;
+}
+.dirTable tbody tr.dirRowWarn td {
+  background: #fff8f6;
+}
+.dirTable tbody tr.dirExpandRow td {
+  background: #f4f7f2;
+  padding: 12px 14px;
+}
+.dirEmptyCell {
+  text-align: center;
+  color: #51645d;
+  padding: 28px 12px !important;
+}
+.dirNameBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 10px;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  min-width: 210px;
+  max-width: 280px;
+}
+.dirNameBtn:hover {
+  background: #eef4ec;
+}
+.dirNameBtn:hover strong {
+  color: var(--green);
+  text-decoration: underline;
+}
+.dirNameText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dirNameText strong {
+  font-size: 0.92rem;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.dirNameText small {
+  margin: 1px 0 0 !important;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dirEmailCell {
+  font-size: 0.82rem;
+  color: #2f453d;
+  min-width: 190px;
+  max-width: 250px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dirMuted {
+  color: #8ea098;
+}
+.dirStatusCell,
+.dirActivityCell {
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+.dirStatusCell small,
+.dirActivityCell small {
+  margin: 2px 0 0 !important;
+  font-size: 0.74rem;
+}
+.dirActionsCell {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+}
+.dirActionsCell button {
+  padding: 6px 9px;
+  font-size: 0.76rem;
+  min-height: 31px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dirAnalyticsBtn {
+  background: #062a21 !important;
+  color: #f8e1a7 !important;
+  border-color: #062a21 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dirAnalyticsBtn:hover {
+  background: #0b4133 !important;
+}
+.dirInlineForm {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dirInlineForm input {
+  flex: 1 1 150px;
+  min-width: 140px;
+}
+.dirPager {
+  margin-top: 14px;
+  align-items: center;
+}
+.dirPager button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+}
+
+.rolePill {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  white-space: nowrap;
+  background: #eef2ee;
+  color: #2c433b;
+}
+.rolePill.super {
+  background: #062a21;
+  color: #f8e1a7;
+}
+.rolePill.admin {
+  background: #fef3c7;
+  color: #854d0e;
+}
+.onlinePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 650;
+  background: #dcfce7;
+  color: #166534;
+}
+
+/* Clickable Fellow Debater Profile Button */
+.debaterNameBtn {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 10px;
+  color: inherit;
+  cursor: pointer;
+}
+.debaterNameBtn:hover {
+  background: #f2f6ef;
+}
+.debaterNameBtn:hover strong {
+  color: var(--green);
+  text-decoration: underline;
+}
+.debaterCardActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.debaterCardActions button {
+  padding: 7px 11px;
+  font-size: 0.8rem;
+}
+
+/* Member Profile & Super Admin Analytics Modal */
+.profileModal {
+  border: 1px solid #cdd8c9;
+  border-radius: 18px;
+  padding: 0;
+  width: min(94vw, 760px);
+  max-height: 90vh;
+  overflow: auto;
+  background: #fffef9;
+  color: var(--ink);
+  box-shadow: 0 24px 64px rgba(5, 34, 26, 0.32);
+  margin: auto;
+}
+.profileModal::backdrop {
+  background: rgba(4, 24, 18, 0.58);
+  backdrop-filter: blur(3px);
+}
+.profileModalInner {
+  padding: 22px 24px 26px;
+  gap: 18px;
+}
+.profileModalHead {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.profileModalKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  color: var(--green);
+}
+.profileModalState {
+  padding: 28px 0;
+  text-align: center;
+  color: #51645d;
+}
+.profileModalHero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.profileModalAvatar {
+  width: 60px;
+  height: 60px;
+  font-size: 1.5rem;
+  flex: none;
+}
+.profileModalBio {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f5f7f2;
+  border: 1px solid var(--line);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.profileModalSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.profileModalSection h4 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.95rem;
+  color: #15372d;
+}
+.analyticsSection {
+  background: #f3f7ef;
+  border: 1px solid #cedacc;
+  border-radius: 14px;
+  padding: 16px;
+}
+.analyticsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 10px;
+}
+.analyticsStat {
+  background: #ffffff;
+  border: 1px solid #dce5d8;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.analyticsStat strong {
+  display: block;
+  font: 600 1.38rem/1.15 var(--serif);
+  color: #062a21;
+}
+.analyticsStat small {
+  margin: 2px 0 0 !important;
+  font-size: 0.74rem;
+  color: #51645d;
+}
+.analyticsMeta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  padding-top: 6px;
+}
+.analyticsMeta > div {
+  background: #ffffff;
+  border: 1px solid #dce5d8;
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.analyticsMeta small {
+  display: block;
+  margin: 0 0 2px !important;
+  font-size: 0.72rem;
+  color: #51645d;
+}
+.analyticsMeta span {
+  font-size: 0.85rem;
+  font-weight: 550;
+  word-break: break-word;
+}
+.analyticsList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.analyticsListRow {
+  background: #ffffff;
+  border: 1px solid #dce5d8;
+  border-radius: 10px;
+  padding: 9px 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.analyticsListRow strong {
+  font-size: 0.88rem;
+}
+.analyticsListRow small {
+  margin: 2px 0 0 !important;
+  font-size: 0.76rem;
+}
+
+@media (max-width: 740px) {
+  .dirFilters select {
+    flex: 1 1 140px;
+  }
+  .profileModalInner {
+    padding: 16px 15px 20px;
+  }
+  .analyticsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .debaterCardActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
