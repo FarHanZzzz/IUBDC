@@ -624,11 +624,18 @@ export function NotificationBell({
   }
 
   useEffect(() => {
-    void refresh(true);
-    const id = setInterval(() => {
+    // Stagger initial fetch with small jitter to avoid thundering-herd bursts when many users load together
+    const initTimer = window.setTimeout(
+      () => void refresh(true),
+      500 + Math.floor(Math.random() * 1100),
+    );
+    const id = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh(true);
-    }, 45000);
-    return () => clearInterval(id);
+    }, 60000 + Math.floor(Math.random() * 15000));
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(id);
+    };
   }, [myUid]);
 
   useEffect(() => {
@@ -2347,12 +2354,21 @@ export function Sessions({ club }: { club?: Club }) {
     const h = setTimeout(() => void load(false), 180);
     const poll =
       !id && page === 0
-        ? window.setInterval(() => void load(true), 5000)
+        ? window.setInterval(() => {
+            if (document.visibilityState === "visible") void load(true);
+          }, 9000 + Math.floor(Math.random() * 2000))
         : undefined;
+    const onVis = () => {
+      if (document.visibilityState === "visible" && !id && page === 0) {
+        void load(true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       alive = false;
       clearTimeout(h);
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, [query, page, id, version]);
   async function joinRoom(

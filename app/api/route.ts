@@ -4,6 +4,7 @@ import {
   failure,
   Problem,
   rate,
+  rawSessionId,
   reply,
   requireThat as check,
   transaction,
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
     if (u.searchParams.get("task") === "roomWatch")
       return await transaction((db) => watchRoom(db, req, u));
     if (u.searchParams.get("task") === "avatar")
-      return await transaction((db) => avatarImage(db, req, u));
+      return await avatarImage(req, u);
     return reply({
       ai: false,
       voice: false,
@@ -60,6 +61,18 @@ export async function POST(req: Request) {
     if (task === "brief") return await generateBrief(req, d);
     if (task === "briefFeedback") return await saveBriefFeedback(req, d);
     if (task === "account") return await account(req, d);
+    // Zero-DB fast path: logged-out visitors checking club session state use 0 Postgres connections
+    if (task === "club" && d?.action === "read" && !rawSessionId(req)) {
+      return reply({
+        me: null,
+        people: [],
+        fellows: [],
+        myRecord: null,
+        events: [],
+        entries: [],
+        fixtures: [],
+      });
+    }
     if (task === "open" || task === "offer")
       await rate("new:" + req.headers.get("x-real-ip"), 40);
     return await transaction(async (db) => {

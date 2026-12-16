@@ -46,10 +46,65 @@ const dbUrl = normalizeDbUrl(
 );
 const pool = new Pool({
   connectionString: dbUrl,
-  max: process.env.VERCEL ? 2 : 4,
-  connectionTimeoutMillis: 8000,
-  idleTimeoutMillis: 10000,
+  max: process.env.VERCEL ? 3 : 8,
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: process.env.VERCEL ? 3000 : 15000,
+  allowExitOnIdle: true,
+  statement_timeout: 15000,
 });
+pool.on("error", (err) => {
+  console.error("IUBDC PG pool idle error:", err?.message || err);
+});
+
+const TRANSIENT_PG_CODES = new Set([
+  "53300", // too_many_connections / MaxClientsInSessionMode
+  "53400", // configuration_limit_exceeded
+  "08000", // connection_exception
+  "08001", // sqlclient_unable_to_establish_sqlconnection
+  "08003", // connection_does_not_exist
+  "08006", // connection_failure
+  "40001", // serialization_failure
+  "40P01", // deadlock_detected
+  "57P01", // admin_shutdown
+  "57P03", // cannot_connect_now
+]);
+
+function isTransientDbError(e: unknown): boolean {
+  if (!e || typeof e !== "object") return false;
+  const code = String((e as any).code || "");
+  if (TRANSIENT_PG_CODES.has(code)) return true;
+  const msg = String((e as any).message || "").toLowerCase();
+  return (
+    msg.includes("maxclientsinsessionmode") ||
+    msg.includes("max clients reached") ||
+    msg.includes("too many clients") ||
+    msg.includes("connection terminated") ||
+    msg.includes("timeout exceeded when trying to connect") ||
+    msg.includes("econnreset") ||
+    msg.includes("etimedout") ||
+    msg.includes("epipe")
+  );
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function fastQuery(text: string, values?: unknown[]) {
+  requireThat(dbUrl, "Club storage is not configured.", 503);
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      return await pool.query(text, values);
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 2 && isTransientDbError(e)) {
+        await sleep(160 * (attempt + 1) + Math.floor(Math.random() * 180));
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr;
+}
 export { parseGmail, validateGmail } from "../emailValidation";
 import { validateGmail } from "../emailValidation";
 const SCHEMA_SQL = `
@@ -244,30 +299,43 @@ async function ensureSchema(db: DB) {
 }
 export async function transaction<T>(fn: (db: DB) => Promise<T>) {
   requireThat(dbUrl, "Club storage is not configured.", 503);
-  const db = await pool.connect();
-  try {
-    await db.query("BEGIN");
-    await ensureSchema(db);
-    await db.query("SET LOCAL search_path TO iubdc,pg_catalog");
-    const result = await fn(db);
-    await db.query("COMMIT");
-    return result;
-  } catch (e) {
-    await db.query("ROLLBACK");
-    throw e;
-  } finally {
-    db.release();
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let db: DB | undefined;
+    try {
+      db = await pool.connect();
+      await db.query("BEGIN");
+      await ensureSchema(db);
+      await db.query("SET LOCAL search_path TO iubdc,pg_catalog");
+      const result = await fn(db);
+      await db.query("COMMIT");
+      return result;
+    } catch (e) {
+      if (db) {
+        try {
+          await db.query("ROLLBACK");
+        } catch {}
+      }
+      lastErr = e;
+      if (attempt < 2 && isTransientDbError(e)) {
+        await sleep(180 * (attempt + 1) + Math.floor(Math.random() * 220));
+        continue;
+      }
+      throw e;
+    } finally {
+      if (db) db.release();
+    }
   }
+  throw lastErr;
 }
 export const reply = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
-export const token = (req: Request) =>
-  hash(
-    req.headers
-      .get("cookie")
-      ?.match(/(?:^|; *)iubdc_session=([a-f0-9]{64})/)?.[1] || "",
-  );
+export const rawSessionId = (req: Request) =>
+  req.headers
+    .get("cookie")
+    ?.match(/(?:^|; *)iubdc_session=([a-f0-9]{64})/)?.[1] || "";
+export const token = (req: Request) => hash(rawSessionId(req));
 const sessionCache = new Map<string, number>();
 export function clearSessionCache(digest?: string) {
   if (digest) sessionCache.delete(digest);
@@ -278,38 +346,44 @@ export async function hasSession(sessionId?: string) {
   const d = hash(sessionId);
   const cachedUntil = sessionCache.get(d);
   if (cachedUntil && cachedUntil > Date.now()) return true;
-  const r = await pool.query(
+  const r = await fastQuery(
     "SELECT 1 FROM iubdc.tokens WHERE digest=$1 AND expires>now()",
     [d],
   );
   const ok = (r.rowCount || 0) > 0;
   if (ok) {
-    if (sessionCache.size > 500) sessionCache.clear();
-    sessionCache.set(d, Date.now() + 30000);
+    if (sessionCache.size > 2000) sessionCache.clear();
+    sessionCache.set(d, Date.now() + 45000);
   } else {
     sessionCache.delete(d);
   }
   return ok;
 }
 export async function user(db: DB, req: Request) {
+  const sid = rawSessionId(req);
+  if (!sid) return undefined;
+  const dig = hash(sid);
   const { rows } = await db.query(
-    "UPDATE tokens t SET seen=now() FROM members m WHERE t.digest=$1 AND t.uid=m.uid AND t.expires>now() RETURNING m.uid,m.handle,m.role,m.display,m.email,m.club,m.bio,m.preferred,(m.avatar IS NOT NULL) AS has_avatar,m.avatar_v",
-    [token(req)],
+    "SELECT m.uid,m.handle,m.role,m.display,m.email,m.club,m.bio,m.preferred,(m.avatar IS NOT NULL) AS has_avatar,m.avatar_v,(t.seen < now() - interval '60 seconds') AS stale_seen FROM tokens t JOIN members m ON t.uid=m.uid WHERE t.digest=$1 AND t.expires>now()",
+    [dig],
   );
-  return rows[0] as
-    | {
-        uid: string;
-        handle: string;
-        role: string;
-        display: string;
-        email: string;
-        club: string;
-        bio: string;
-        preferred: number;
-        has_avatar: boolean;
-        avatar_v: number;
-      }
-    | undefined;
+  const row = rows[0];
+  if (!row) return undefined;
+  if (row.stale_seen) {
+    await db.query("UPDATE tokens SET seen=now() WHERE digest=$1", [dig]);
+  }
+  return {
+    uid: row.uid as string,
+    handle: row.handle as string,
+    role: row.role as string,
+    display: row.display as string,
+    email: row.email as string,
+    club: row.club as string,
+    bio: row.bio as string,
+    preferred: row.preferred as number,
+    has_avatar: Boolean(row.has_avatar),
+    avatar_v: Number(row.avatar_v || 0),
+  };
 }
 export const allowed = (req: Request) =>
   req.headers.get("x-floorline") === "room" &&
@@ -354,17 +428,15 @@ export async function createSessionForUser(
   );
   return id;
 }
-export async function rate(key: string, max: number, windowMinutes = 10) {
+async function rateInTx(db: DB, key: string, max: number, windowMinutes = 10) {
   const mins = Math.max(1, Math.min(10080, Math.floor(windowMinutes)));
-  const hits = await transaction(async (db) => {
-    const r = await db.query(
-      "INSERT INTO limits VALUES($1,1,now()+($2 * interval '1 minute')) ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN limits.expires<=now() THEN 1 ELSE limits.hits+1 END, expires=CASE WHEN limits.expires<=now() THEN excluded.expires ELSE limits.expires END RETURNING hits",
-      [hash(key), mins],
-    );
-    if (Math.random() < 0.05)
-      await db.query("DELETE FROM limits WHERE expires<now()");
-    return r.rows[0].hits;
-  });
+  const r = await db.query(
+    "INSERT INTO limits VALUES($1,1,now()+($2 * interval '1 minute')) ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN limits.expires<=now() THEN 1 ELSE limits.hits+1 END, expires=CASE WHEN limits.expires<=now() THEN excluded.expires ELSE limits.expires END RETURNING hits",
+    [hash(key), mins],
+  );
+  if (Math.random() < 0.05)
+    await db.query("DELETE FROM limits WHERE expires<now()");
+  const hits = r.rows[0].hits;
   requireThat(
     hits <= max,
     mins >= 1440
@@ -375,17 +447,27 @@ export async function rate(key: string, max: number, windowMinutes = 10) {
     429,
   );
 }
+export async function rate(key: string, max: number, windowMinutes = 10) {
+  await transaction((db) => rateInTx(db, key, max, windowMinutes));
+}
 export async function account(req: Request, data: any) {
   const { action, password } = data;
-  if (action !== "logout")
-    await rate(
-      "auth:" +
-        (req.headers.get("x-vercel-forwarded-for") ||
-          req.headers.get("x-real-ip") ||
-          "local"),
-      30,
-    );
+  const ip =
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "local";
   return transaction(async (db) => {
+    if (action !== "logout") {
+      // Campus-WiFi friendly: generous shared-IP ceiling (150/10m) + strict per-account+IP limit (20/10m)
+      await rateInTx(db, "auth-ip:" + ip, 150);
+      const acctKey = String(data.handle || data.email || "")
+        .trim()
+        .toLowerCase()
+        .slice(0, 64);
+      if (acctKey) {
+        await rateInTx(db, "auth-acct:" + ip + ":" + acctKey, 20);
+      }
+    }
     const cookie = (id: string) => {
       const r = reply({ ok: true });
       r.headers.set("set-cookie", sessionCookieHeader(req, id));

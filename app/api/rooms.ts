@@ -1633,11 +1633,13 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         isMyFloorTurn);
     const effectiveCam = canShowCam && !!d?.cam;
 
-    // Prune stale peers (> 12s) and upsert this peer
-    await db.query("DELETE FROM room_peers WHERE room_id=$1 AND seen<$2", [
-      id,
-      now - 12000,
-    ]);
+    // Probabilistically prune stale peers (> 22s) and upsert this peer
+    if (Math.random() < 0.15) {
+      await db.query("DELETE FROM room_peers WHERE room_id=$1 AND seen<$2", [
+        id,
+        now - 22000,
+      ]);
+    }
     await db.query(
       `INSERT INTO room_peers(peer_id,room_id,uid,display,club_role,room_role,mic,cam,seen)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -1657,7 +1659,9 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     );
 
     // Process outgoing WebRTC signals (offers / answers)
-    await db.query("DELETE FROM room_signals WHERE created<$1", [now - 60000]);
+    if (Math.random() < 0.15) {
+      await db.query("DELETE FROM room_signals WHERE created<$1", [now - 60000]);
+    }
     if (Array.isArray(d?.signals) && d.signals.length > 0) {
       const activePeers = new Set(
         (
@@ -1698,7 +1702,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       await db.query(
         `SELECT peer_id,uid,display,club_role,room_role,mic,cam
          FROM room_peers WHERE room_id=$1 AND seen>=$2 ORDER BY seen ASC`,
-        [id, now - 12000],
+        [id, now - 22000],
       )
     ).rows;
 
@@ -1736,7 +1740,11 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     const publicState = { ...state };
     delete publicState.prepNotes;
 
-    await db.query("UPDATE rooms SET updated=now() WHERE id=$1", [id]);
+    // Touch room timestamp at most once every 30s to eliminate row-lock pile-ups under high load
+    await db.query(
+      "UPDATE rooms SET updated=now() WHERE id=$1 AND updated < now() - interval '30 seconds'",
+      [id],
+    );
 
     return reply({
       room: {

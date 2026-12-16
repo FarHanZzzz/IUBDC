@@ -282,6 +282,7 @@ export default function Portal({ view }: { view: string }) {
       action: "read",
       directory: view === "profile",
       community: view === "profile",
+      tournaments: view === "tournaments" || view === "profile",
     })
       .then((d) => {
         if (!alive) return;

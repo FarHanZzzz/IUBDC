@@ -2,6 +2,9 @@ import {
   type DB,
   Problem,
   clearSessionCache,
+  fastQuery,
+  hasSession,
+  rawSessionId,
   user,
   reply,
   requireThat as check,
@@ -19,14 +22,14 @@ const str = (v: unknown, n: number) =>
 const uuid = (s: unknown) =>
   typeof s === "string" &&
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
-export async function avatarImage(db: DB, req: Request, u: URL) {
-  const me = await user(db, req);
-  check(me, "Sign in first.", 401);
+export async function avatarImage(req: Request, u: URL) {
+  const ok = await hasSession(rawSessionId(req));
+  check(ok, "Sign in first.", 401);
   const uid = u.searchParams.get("uid");
   check(uuid(uid), "Invalid member.");
   const row = (
-    await db.query(
-      "SELECT avatar,avatar_mime FROM members WHERE uid=$1 AND avatar IS NOT NULL",
+    await fastQuery(
+      "SELECT avatar,avatar_mime FROM iubdc.members WHERE uid=$1 AND avatar IS NOT NULL",
       [uid],
     )
   ).rows[0];
@@ -35,7 +38,7 @@ export async function avatarImage(db: DB, req: Request, u: URL) {
     headers: {
       "Content-Type": row.avatar_mime,
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": "private, max-age=86400, immutable",
       "Content-Security-Policy": "default-src 'none'; sandbox",
     },
   });
@@ -890,21 +893,29 @@ export async function club(db: DB, req: Request, d: any) {
       ? await computeDebateRecord(rows, member.uid, member.display)
       : null;
 
+  const wantTournaments = d.tournaments !== false;
   return reply({
     me: enrichedMe,
     people,
     fellows,
     myRecord,
-    events: (await rows("SELECT * FROM events ORDER BY starts DESC")).map(
-      (e) => ({ ...e, starts: Number(e.starts) }),
-    ),
-    entries: await rows(
-      "SELECT event,entries.uid,team,coalesce(display,'Former member') AS display FROM entries LEFT JOIN members ON members.uid=entries.uid",
-    ),
-    fixtures: await rows(
-      "SELECT id,event,gov,opp,winner,CASE WHEN opp=$1 AND expires>$2 THEN invite END AS invite FROM fixtures",
-      uid || null,
-      Date.now(),
-    ),
+    events: wantTournaments
+      ? (await rows("SELECT * FROM events ORDER BY starts DESC")).map((e) => ({
+          ...e,
+          starts: Number(e.starts),
+        }))
+      : [],
+    entries: wantTournaments
+      ? await rows(
+          "SELECT event,entries.uid,team,coalesce(display,'Former member') AS display FROM entries LEFT JOIN members ON members.uid=entries.uid",
+        )
+      : [],
+    fixtures: wantTournaments
+      ? await rows(
+          "SELECT id,event,gov,opp,winner,CASE WHEN opp=$1 AND expires>$2 THEN invite END AS invite FROM fixtures",
+          uid || null,
+          Date.now(),
+        )
+      : [],
   });
 }

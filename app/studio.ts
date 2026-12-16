@@ -121,6 +121,8 @@ export class Studio {
   private lastPrepFilterKey = "";
   private pulseTimer?: number;
   private pulseInFlight = false;
+  private pulseFailures = 0;
+  private pulseLoopActive = false;
   private signalFlushTimer?: number;
   private messageTimer?: number;
   private leftSent = false;
@@ -431,13 +433,31 @@ export class Studio {
     }
 
     if (location.pathname === "/room" && this.roomId && !this.disposed) {
+      this.pulseLoopActive = true;
       await this.pulse();
-      clearInterval(this.pulseTimer);
-      this.pulseTimer = window.setInterval(() => {
-        if (!this.disposed) void this.pulse();
-      }, 1400);
+      this.scheduleNextPulse();
     }
     this.draw();
+  }
+
+  private scheduleNextPulse() {
+    clearTimeout(this.pulseTimer);
+    if (!this.pulseLoopActive || this.disposed || this.roomClosed || this.kicked) return;
+    const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    let baseDelay = hidden
+      ? 11000
+      : this.isAudience
+        ? 3800
+        : 2000;
+    if (this.pulseFailures > 0) {
+      baseDelay = Math.min(10000, baseDelay * Math.pow(1.7, Math.min(this.pulseFailures, 3)));
+    }
+    const jitter = Math.floor(Math.random() * 450);
+    this.pulseTimer = window.setTimeout(async () => {
+      if (this.disposed || !this.pulseLoopActive) return;
+      await this.pulse();
+      this.scheduleNextPulse();
+    }, baseDelay + jitter);
   }
 
   tell(message: string) {
@@ -544,9 +564,10 @@ export class Studio {
 
       if (res.closed) {
         this.roomClosed = true;
+        this.pulseLoopActive = false;
         this.stopMedia();
         this.mesh.closeAll();
-        clearInterval(this.pulseTimer);
+        clearTimeout(this.pulseTimer);
         this.tell("This debate room was closed.");
         this.draw();
         return;
@@ -554,9 +575,10 @@ export class Studio {
 
       if (res.kicked) {
         this.kicked = true;
+        this.pulseLoopActive = false;
         this.stopMedia();
         this.mesh.closeAll();
-        clearInterval(this.pulseTimer);
+        clearTimeout(this.pulseTimer);
         this.tell("You were removed from this debate room by the Judge.");
         this.draw();
         setTimeout(() => {
@@ -671,9 +693,11 @@ export class Studio {
       if (Array.isArray(res.signals) && res.signals.length) {
         await this.mesh.handleSignals(res.signals, this.myRoomRole);
       }
+      this.pulseFailures = 0;
       this.draw();
     } catch {
-      // transient network blip; next pulse retries cleanly
+      // transient network blip or high-load spike; back off smoothly
+      this.pulseFailures = Math.min(this.pulseFailures + 1, 5);
     } finally {
       this.pulseInFlight = false;
     }
@@ -858,7 +882,8 @@ export class Studio {
 
   dispose() {
     this.disposed = true;
-    clearInterval(this.pulseTimer);
+    this.pulseLoopActive = false;
+    clearTimeout(this.pulseTimer);
     clearTimeout(this.signalFlushTimer);
     clearTimeout(this.messageTimer);
     this.notifyLeavePeer();
