@@ -313,6 +313,7 @@ export function BriefStudio({
     cached: boolean;
     created: string;
     key: string;
+    quota?: { dailyLimit: number; used: number };
   }>();
   const [tab, setTab] = useState<TabId>("overview");
   const [copied, setCopied] = useState(false);
@@ -554,7 +555,11 @@ export function BriefStudio({
               )}
               {result?.created && (
                 <span className="briefStamp">
-                  {result.cached ? "Cached · " : "Prepared "}
+                  {result.cached
+                    ? "Cached (Free · 0 quota) · "
+                    : result.quota
+                      ? `Free quota ${result.quota.used}/${result.quota.dailyLimit} today · `
+                      : "Prepared "}
                   {relativeTime(result.created)}
                 </span>
               )}
@@ -625,7 +630,7 @@ export function BriefStudio({
             </div>
           </header>
 
-          <nav className="briefTabs" aria-label="Brief sections">
+          <div className="briefTabs" role="tablist" aria-label="Brief sections">
             {(
               [
                 ["overview", "Overview", BookOpen],
@@ -640,6 +645,8 @@ export function BriefStudio({
               <button
                 key={id}
                 type="button"
+                role="tab"
+                aria-selected={tab === id}
                 className={tab === id ? "active" : ""}
                 onClick={() => setTab(id)}
               >
@@ -647,7 +654,7 @@ export function BriefStudio({
                 {label}
               </button>
             ))}
-          </nav>
+          </div>
 
           <div className="briefBody">
             <section

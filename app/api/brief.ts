@@ -10,7 +10,7 @@ import {
 } from "./db";
 
 const PROMPT_VERSION = 1;
-const CACHE_TTL_DAYS = 30;
+const CACHE_TTL_DAYS = 180;
 const WIKI_UA = "IUBDC-Debate-Studio/1.0 (https://iubdc.vercel.app; iubdcofficial@gmail.com)";
 
 const ALLOWED_HOSTS = new Set([
@@ -727,10 +727,16 @@ export async function generateBrief(req: Request, d: any) {
         .filter((r: BriefArchiveMotion) => r.title)
     : [];
 
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .replace(/[.?!]+$/, "")
+      .trim();
   const key = hash(
     JSON.stringify({
-      m: motion.toLowerCase(),
-      i: info.toLowerCase(),
+      m: norm(motion),
+      i: norm(info),
       f: format,
       l: lens,
       v: PROMPT_VERSION,
@@ -764,13 +770,24 @@ export async function generateBrief(req: Request, d: any) {
     503,
   );
 
-  await rate("brief:h:" + me.uid, 10, 60);
-  await rate("brief:d:" + me.uid, 30, 1440);
+  const dailyLimit =
+    me.role === "admin" || me.role === "super" ? 10 : 5;
+  await rate("brief:h:" + me.uid, 3, 60);
+  await rate("brief:d:" + me.uid, dailyLimit, 1440);
   await rate(
     "brief:all",
-    Math.max(10, Number(process.env.IUBDC_BRIEF_DAILY_CAP) || 150),
+    Math.max(10, Number(process.env.IUBDC_BRIEF_DAILY_CAP) || 60),
     1440,
   );
+  const usedRow = await transaction(async (db) => {
+    return (
+      await db.query(
+        "SELECT hits FROM limits WHERE bucket=$1 AND expires>now()",
+        ["brief:d:" + me.uid],
+      )
+    ).rows[0];
+  });
+  const dailyUsed = Number(usedRow?.hits || 1);
 
   const planSystem =
     "You are a tournament debate research planner. Analyze the debate motion and return JSON ONLY with keys: " +
@@ -947,6 +964,7 @@ export async function generateBrief(req: Request, d: any) {
     cached: false,
     created: saved?.created || new Date().toISOString(),
     key,
+    quota: { dailyLimit, used: dailyUsed },
   });
 }
 

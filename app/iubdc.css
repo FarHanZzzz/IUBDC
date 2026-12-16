@@ -1472,19 +1472,30 @@ footer .seal img {
 }
 .briefTabs {
   display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  height: auto;
+  min-height: 0;
+  order: 0;
   gap: 4px;
   padding: 10px 16px 0;
   background: #f5f3ea;
   border-bottom: 1px solid #d8dfd6;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .briefTabs button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: auto;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 6px 6px 0 0;
   padding: 10px 13px;
   font-size: 0.86rem;
+  line-height: 1.2;
   color: #465b53;
   white-space: nowrap;
   gap: 6px;

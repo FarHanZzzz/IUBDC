@@ -59,6 +59,7 @@ type Results = {
     cached: boolean;
     created: string;
     key: string;
+    quota?: { dailyLimit: number; used: number };
   };
   briefFeedback: { ok: boolean };
 } & Record<
