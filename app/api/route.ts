@@ -13,6 +13,7 @@ import { club, avatarImage, saveAvatar } from "./club";
 import { listing, record } from "./archive";
 import { roomAction, watchRoom } from "./rooms";
 import { assistant, enabled, gatewayEnabled } from "./intelligence";
+import { generateBrief, saveBriefFeedback } from "./brief";
 export const maxDuration = 60;
 export async function GET(req: Request) {
   try {
@@ -26,6 +27,11 @@ export async function GET(req: Request) {
     return reply({
       ai: enabled,
       voice: gatewayEnabled,
+      briefReady: !!(
+        process.env.GEMINI_API_KEY?.trim() ||
+        process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() ||
+        process.env.GROQ_API_KEY?.trim()
+      ),
       googleAuth: !!(
         process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
       ),
@@ -68,6 +74,8 @@ export async function POST(req: Request) {
       return await transaction((db) => saveAvatar(db, req, blob));
     }
     const d = task === "upload" ? await req.blob() : await req.json();
+    if (task === "brief") return await generateBrief(req, d);
+    if (task === "briefFeedback") return await saveBriefFeedback(req, d);
     if (task === "account") return await account(req, d);
     if (task === "open" || task === "offer")
       await rate("new:" + req.headers.get("x-real-ip"), 40);

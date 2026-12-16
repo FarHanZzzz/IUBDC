@@ -126,16 +126,38 @@ CREATE TABLE IF NOT EXISTS iubdc.spectators(
  expires bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS spectators_room ON iubdc.spectators(room_id);
+CREATE TABLE IF NOT EXISTS iubdc.motion_briefs(
+ key text PRIMARY KEY,
+ motion text NOT NULL,
+ info text NOT NULL DEFAULT '',
+ format smallint NOT NULL DEFAULT 1,
+ lens text NOT NULL DEFAULT 'global',
+ brief jsonb NOT NULL,
+ model text NOT NULL DEFAULT '',
+ prompt_version int NOT NULL DEFAULT 1,
+ created timestamptz DEFAULT now(),
+ created_by text REFERENCES iubdc.members ON DELETE SET NULL,
+ hits int NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS motion_briefs_created ON iubdc.motion_briefs(created DESC);
+CREATE TABLE IF NOT EXISTS iubdc.brief_feedback(
+ key text REFERENCES iubdc.motion_briefs ON DELETE CASCADE,
+ uid text REFERENCES iubdc.members ON DELETE CASCADE,
+ vote smallint NOT NULL CHECK(vote IN (-1,1)),
+ note text NOT NULL DEFAULT '',
+ created timestamptz DEFAULT now(),
+ PRIMARY KEY(key,uid)
+);
 `;
 let schemaReady = false;
 async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='roster') AS rr",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='reset_requested') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='roster') AS rr",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.av || !checkRow?.rr) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.av || !checkRow?.rr) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }
@@ -185,15 +207,28 @@ export const token = (req: Request) =>
       .get("cookie")
       ?.match(/(?:^|; *)iubdc_session=([a-f0-9]{64})/)?.[1] || "",
   );
+const sessionCache = new Map<string, number>();
+export function clearSessionCache(digest?: string) {
+  if (digest) sessionCache.delete(digest);
+  else sessionCache.clear();
+}
 export async function hasSession(sessionId?: string) {
   if (!dbUrl || !sessionId || !/^[a-f0-9]{64}$/.test(sessionId)) return false;
-  return transaction(async (db) => {
-    const r = await db.query(
-      "SELECT 1 FROM tokens WHERE digest=$1 AND expires>now()",
-      [hash(sessionId)],
-    );
-    return (r.rowCount || 0) > 0;
-  });
+  const d = hash(sessionId);
+  const cachedUntil = sessionCache.get(d);
+  if (cachedUntil && cachedUntil > Date.now()) return true;
+  const r = await pool.query(
+    "SELECT 1 FROM iubdc.tokens WHERE digest=$1 AND expires>now()",
+    [d],
+  );
+  const ok = (r.rowCount || 0) > 0;
+  if (ok) {
+    if (sessionCache.size > 500) sessionCache.clear();
+    sessionCache.set(d, Date.now() + 30000);
+  } else {
+    sessionCache.delete(d);
+  }
+  return ok;
 }
 export async function user(db: DB, req: Request) {
   const { rows } = await db.query(
@@ -258,17 +293,26 @@ export async function createSessionForUser(
   );
   return id;
 }
-export async function rate(key: string, max: number) {
+export async function rate(key: string, max: number, windowMinutes = 10) {
+  const mins = Math.max(1, Math.min(10080, Math.floor(windowMinutes)));
   const hits = await transaction(async (db) => {
     const r = await db.query(
-      "INSERT INTO limits VALUES($1,1,now()+interval '10 minutes') ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN limits.expires<=now() THEN 1 ELSE limits.hits+1 END, expires=CASE WHEN limits.expires<=now() THEN excluded.expires ELSE limits.expires END RETURNING hits",
-      [hash(key)],
+      "INSERT INTO limits VALUES($1,1,now()+($2 * interval '1 minute')) ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN limits.expires<=now() THEN 1 ELSE limits.hits+1 END, expires=CASE WHEN limits.expires<=now() THEN excluded.expires ELSE limits.expires END RETURNING hits",
+      [hash(key), mins],
     );
     if (Math.random() < 0.05)
       await db.query("DELETE FROM limits WHERE expires<now()");
     return r.rows[0].hits;
   });
-  requireThat(hits <= max, "Too many requests. Try again in ten minutes.", 429);
+  requireThat(
+    hits <= max,
+    mins >= 1440
+      ? "Daily limit reached. Cached briefs are still available."
+      : mins >= 60
+        ? "Hourly limit reached. Try again later or open a cached brief."
+        : "Too many requests. Try again in ten minutes.",
+    429,
+  );
 }
 export async function account(req: Request, data: any) {
   const { action, password } = data;
@@ -287,7 +331,9 @@ export async function account(req: Request, data: any) {
       return r;
     };
     if (action === "logout") {
-      await db.query("DELETE FROM tokens WHERE digest=$1", [token(req)]);
+      const d = token(req);
+      clearSessionCache(d);
+      await db.query("DELETE FROM tokens WHERE digest=$1", [d]);
       return cookie("");
     }
     if (action === "adminResetPassword") {
@@ -311,6 +357,7 @@ export async function account(req: Request, data: any) {
       );
       requireThat(r.rowCount, "Cannot reset this account.");
       await db.query("DELETE FROM tokens WHERE uid=$1", [targetUid]);
+      clearSessionCache();
       return reply({ ok: true });
     }
     const handle = String(data.handle || "")

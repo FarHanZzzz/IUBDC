@@ -46,6 +46,7 @@ export default function AmbientMusic() {
   const readyRef = useRef(false);
   const mutedRef = useRef(false);
   const inRoomRef = useRef(inRoom);
+  const bootRef = useRef<(() => void) | null>(null);
 
   const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -61,6 +62,8 @@ export default function AmbientMusic() {
     setMuted(savedMuted);
 
     let alive = true;
+    let startedLoad = false;
+    let idleTimer: number | undefined;
 
     const tryPlay = () => {
       const p = playerRef.current;
@@ -107,23 +110,13 @@ export default function AmbientMusic() {
       });
     };
 
-    const onGesture = (ev: Event) => {
-      if (
-        ev.target instanceof Element &&
-        ev.target.closest(".bgmToggle")
-      )
+    const loadYoutube = () => {
+      if (!alive || startedLoad) return;
+      startedLoad = true;
+      if (window.YT?.Player) {
+        mountPlayer();
         return;
-      if (!mutedRef.current && !inRoomRef.current) {
-        tryPlay();
       }
-    };
-
-    window.addEventListener("pointerdown", onGesture, { passive: true });
-    window.addEventListener("keydown", onGesture, { passive: true });
-
-    if (window.YT?.Player) {
-      mountPlayer();
-    } else {
       const prevReady = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         prevReady?.();
@@ -137,10 +130,32 @@ export default function AmbientMusic() {
         script.async = true;
         document.head.appendChild(script);
       }
+    };
+    bootRef.current = loadYoutube;
+
+    const onGesture = (ev: Event) => {
+      if (
+        ev.target instanceof Element &&
+        ev.target.closest(".bgmToggle")
+      )
+        return;
+      if (!mutedRef.current && !inRoomRef.current) {
+        loadYoutube();
+        tryPlay();
+      }
+    };
+
+    window.addEventListener("pointerdown", onGesture, { passive: true });
+    window.addEventListener("keydown", onGesture, { passive: true });
+
+    if (!savedMuted && !inRoomRef.current) {
+      idleTimer = window.setTimeout(loadYoutube, 900);
     }
 
     return () => {
       alive = false;
+      bootRef.current = null;
+      if (idleTimer) clearTimeout(idleTimer);
       window.removeEventListener("pointerdown", onGesture);
       window.removeEventListener("keydown", onGesture);
       try {
@@ -152,6 +167,7 @@ export default function AmbientMusic() {
   }, []);
 
   useEffect(() => {
+    if (!inRoom && !muted) bootRef.current?.();
     const p = playerRef.current;
     if (!p || !readyRef.current) return;
     if (inRoom || muted) {
@@ -171,6 +187,9 @@ export default function AmbientMusic() {
     try {
       localStorage.setItem(STORAGE_KEY, nextMuted ? "1" : "0");
     } catch {}
+    if (!nextMuted && !inRoomRef.current) {
+      bootRef.current?.();
+    }
     const p = playerRef.current;
     if (!p || !readyRef.current) return;
     if (nextMuted) {

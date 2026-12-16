@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {
   useState,
   useEffect,
@@ -37,7 +38,9 @@ import {
   Phone,
   Globe,
   MapPin,
+  Sparkles,
 } from "lucide-react";
+import { BriefStudio } from "./Brief";
 import stats from "./stats.json";
 import {
   formats,
@@ -66,9 +69,9 @@ import type { Studio } from "./studio";
 
 export function Brand() {
   return (
-    <a href="/" className="seal">
+    <Link href="/" className="seal">
       IUBDC
-    </a>
+    </Link>
   );
 }
 export function Top({
@@ -94,23 +97,29 @@ export function Top({
             ["sessions", "Sessions"],
             ["history", "History"],
           ].map(([path, title]) => (
-            <a
+            <Link
               href={"/" + path}
               className={view === path ? "here" : ""}
               key={path}
+              onClick={() => set(false)}
             >
               {title}
-            </a>
+            </Link>
           ))}
         </nav>
         <div className="row">
-          <a className="navroom" href="/setup">
+          <Link className="navroom" href="/setup" onClick={() => set(false)}>
             <Mic />
             Debate room
-          </a>
-          <a className="profileButton" aria-label="My profile" href="/profile">
+          </Link>
+          <Link
+            className="profileButton"
+            aria-label="My profile"
+            href="/profile"
+            onClick={() => set(false)}
+          >
             <Avatar person={me} name={name} fallback={<UserRound />} />
-          </a>
+          </Link>
           <button
             aria-label="Navigation"
             className="menuBtn"
@@ -221,18 +230,18 @@ export function Foot() {
           aria-label="Footer navigation"
         >
           <span className="footLabel">Navigate</span>
-          <a href="/motions">
+          <Link href="/motions">
             <LibraryBig size={15} />
             <span>Motion library</span>
-          </a>
-          <a href="/tournaments">
+          </Link>
+          <Link href="/tournaments">
             <Trophy size={15} />
             <span>Tournaments</span>
-          </a>
-          <a href="/profile">
+          </Link>
+          <Link href="/profile">
             <UserRound size={15} />
             <span>My profile</span>
-          </a>
+          </Link>
         </div>
       </div>
     </footer>
@@ -241,173 +250,237 @@ export function Foot() {
 export function Home() {
   return (
     <>
-      <section
-        className="hero"
-        onPointerMove={(e) => {
-          if (e.pointerType !== "mouse") return;
-          e.currentTarget.style.setProperty(
-            "--drift",
-            (e.clientX / window.innerWidth - 0.5) * 12 + "px",
-          );
-        }}
-      >
-        <div className="heroLens" />
-        <div className="atmosphere" aria-hidden="true">
-          {Array.from({ length: 22 }, (_, i) => (
-            <i
-              key={i}
-              style={{
-                left: 47 + ((i * 29) % 53) + "%",
-                top: ((i * 41) % 94) + "%",
-                animationDelay: -i * 0.91 + "s",
-              }}
-            />
-          ))}
-        </div>
-        <div className="wrap">
-          <div className="heroCopy">
-            <div className="broadcast">
-              <span className="liveDot" aria-hidden="true" />
-              <AudioLines />
-              IUBDC • Debate studio
+      <section className="homeHero">
+        <div className="homeHeroBg" aria-hidden="true" />
+        <div className="wrap homeHeroWrap">
+          <div className="homeHeroCopy">
+            <div className="homeEyebrow">
+              <span className="homeRule" aria-hidden="true" />
+              IUBDC · Parliamentary Debate Studio
             </div>
             <h1>Take the floor.</h1>
-            <p>
-              Pick a motion. Speak for your side. Face a live opponent or
-              practise your speeches with the club.
+            <p className="homeLead">
+              Select a tournament motion, step into a live parliamentary chamber
+              with the club, or compete in IUBDC draws and tournaments.
             </p>
-            <div className="heroActions">
-              <a className="gold" href="/setup">
-                <Mic />
+            <div className="homeActions">
+              <Link className="gold" href="/setup">
+                <Mic size={18} />
                 Start a debate
-              </a>
-              <a className="glass" href="/motions">
-                <LibraryBig />
+              </Link>
+              <Link className="glass" href="/motions">
+                <LibraryBig size={17} />
                 Motion library
-              </a>
-              <a className="glass" href="/sessions">
-                <Users />
-                Live sessions
-              </a>
+              </Link>
+              <Link className="homeGhostLink" href="/sessions">
+                Live sessions <ChevronRight size={16} />
+              </Link>
             </div>
-            <div className="heroStats" aria-label="Club highlights">
+            <dl className="homeMetrics" aria-label="Studio overview">
               <div>
-                <strong>46,573+</strong>
-                <span>Tournament motions</span>
+                <dt>Archive motions</dt>
+                <dd>{count(stats.size)}</dd>
               </div>
               <div>
-                <strong>3 Formats</strong>
-                <span>Quick Duel · AP · BP</span>
+                <dt>Formats</dt>
+                <dd>Quick Duel · AP · BP</dd>
               </div>
               <div>
-                <strong>Live Chambers</strong>
-                <span>Debate, judge &amp; audience</span>
+                <dt>Live rooms</dt>
+                <dd>Benches, Judge &amp; Audience</dd>
               </div>
-            </div>
+            </dl>
           </div>
         </div>
       </section>
-      <main className="wrap welcome">
-        <div className="quickModes">
-          {[
-            [
-              "/setup?mode=ai",
-              "Solo · Voice Drill",
-              "Solo practice",
-              "Practise your speeches, build cases, and sharpen rebuttals.",
-              "/mode-ai.jpg",
-            ],
-            [
-              "/setup?mode=live",
-              "Multi-speaker · Live",
-              "Live debate",
-              "Choose a role and invite the other bench.",
-              "/mode-live.jpg",
-            ],
-            [
-              "/tournaments",
-              "Club · Draws & Brackets",
-              "Tournaments",
-              "Register your team or view the draw.",
-              "/mode-tournaments.jpg",
-            ],
-          ].map(([url, tag, title, blurb, img]) => (
-            <a key={url} href={url}>
-              <span>
-                <img src={img} alt="" width={80} height={80} />
-              </span>
-              <div>
-                <em className="modeTag">{tag}</em>
-                <h3>{title}</h3>
-                <small>{blurb}</small>
-              </div>
-              <ChevronRight />
-            </a>
-          ))}
-        </div>
-        <div className="spread row sectionHead">
-          <h2>Explore by topic</h2>
-          <a href="/motions">
-            View all motions <ChevronRight />
-          </a>
-        </div>
-        <div className="topics">
-          {themes.map((title, i) => (
-            <a key={title} href={"/motions?topic=" + encodeURIComponent(title)}>
-              <span className={"drawing art" + i} />
-              <div>
-                <h3>{title}</h3>
-                <small>
-                  {count((stats.topics as Record<string, number>)[title] || 0)}{" "}
-                  motions
-                </small>
-              </div>
-              <ChevronRight />
-            </a>
-          ))}
-        </div>
 
-        <section className="studioSection" aria-label="Inside the studio">
-          <div className="spread row sectionHead">
-            <h2>Inside the studio</h2>
-            <a href="/sessions">
-              Open live rooms <ChevronRight />
-            </a>
-          </div>
-          <div className="clubPillars">
-            <article className="pillarCard">
-              <span className="pillarIcon">
-                <Landmark />
-              </span>
-              <h3>Claim Your Speaker Bench</h3>
-              <p>
-                Pick Government or Opposition and enroll in an open speaker slot
-                (PM, LO, DPM, Whip) or join any lobby as a Judge.
-              </p>
-            </article>
-            <article className="pillarCard">
-              <span className="pillarIcon warm">
-                <Users />
-              </span>
-              <h3>Spectate Live as Audience</h3>
-              <p>
-                Follow any ongoing club debate in real-time audience mode with
-                live floor timers and transcripts without disrupting the bench.
-              </p>
-            </article>
-            <article className="pillarCard">
-              <span className="pillarIcon">
-                <Trophy />
-              </span>
-              <h3>Compete in Club Tournaments</h3>
-              <p>
-                Register your team, follow live draws and brackets, and track
-                results across IUBDC competitions.
-              </p>
-            </article>
-          </div>
-        </section>
-      </main>
+      <div className="homeCanvas">
+        <main className="wrap homeMain">
+          <section className="bentoSection" aria-label="Debate studio tools">
+            <div className="spread row sectionHead homeSecHead">
+              <div>
+                <span className="homeSecKicker">Workspace</span>
+                <h2>From preparation to ballot</h2>
+              </div>
+              <Link href="/setup">
+                Configure a round <ChevronRight size={16} />
+              </Link>
+            </div>
+
+            <div className="bentoGrid">
+              <article className="bentoTile bentoDark bentoSpan7">
+                <div className="bentoTop">
+                  <span className="bentoTag dark">Live Chamber</span>
+                  <h3>Debate on a shared parliamentary floor</h3>
+                  <p>
+                    Claim open speaker slots (PM, LO, DPM, Whip), invite an
+                    opponent or human judge on camera, and let club members
+                    spectate live with synchronized floor timers.
+                  </p>
+                </div>
+                <div className="bentoSchematic" aria-hidden="true">
+                  <div className="bentoBench">
+                    <small>Opposition</small>
+                    <strong>LO · DLO · Whip</strong>
+                  </div>
+                  <div className="bentoClock">
+                    <small>Floor Clock</small>
+                    <strong>07:00</strong>
+                  </div>
+                  <div className="bentoBench">
+                    <small>Government</small>
+                    <strong>PM · DPM · Whip</strong>
+                  </div>
+                </div>
+                <div className="bentoFooterRow">
+                  <Link className="gold" href="/setup?mode=live">
+                    Host a live room
+                  </Link>
+                  <Link className="glass" href="/sessions">
+                    Join open sessions
+                  </Link>
+                </div>
+              </article>
+
+              <Link
+                className="bentoTile bentoBrief bentoSpan5"
+                href="/motions?tab=prep"
+              >
+                <div className="bentoTop">
+                  <span className="bentoTag warm">AI · Coming soon</span>
+                  <h3>Motion Research Brief</h3>
+                  <p>
+                    Paste any motion to pull verified Wikipedia history,
+                    Wikidata-checked human figures, related archive motions, and
+                    structured Gov &amp; Opp cases.
+                  </p>
+                </div>
+                <ul className="bentoChecklist">
+                  <li>
+                    <History size={15} />
+                    <span>Country history &amp; verified dates</span>
+                  </li>
+                  <li>
+                    <UserRound size={15} />
+                    <span>Key human figures checked on Wikidata</span>
+                  </li>
+                  <li>
+                    <Scale size={15} />
+                    <span>Claim → Mechanism → Proof → Impact</span>
+                  </li>
+                </ul>
+                <span className="bentoLink">
+                  Preview studio (Coming soon) <ChevronRight size={16} />
+                </span>
+              </Link>
+
+              <Link
+                className="bentoTile bentoLight bentoSpan4"
+                href="/setup?mode=solo"
+              >
+                <div className="bentoCardRow">
+                  <span className="bentoArt">
+                    <img src="/mode-ai.jpg" alt="" width={64} height={64} />
+                  </span>
+                  <div>
+                    <span className="bentoTag">Solo Practice</span>
+                    <h3>Voice drill</h3>
+                  </div>
+                </div>
+                <p>
+                  Practise speeches on your own mic, time every turn, and review
+                  recordings before a round.
+                </p>
+                <span className="bentoLink">
+                  Start solo drill <ChevronRight size={15} />
+                </span>
+              </Link>
+
+              <Link
+                className="bentoTile bentoLight bentoSpan4"
+                href="/tournaments"
+              >
+                <div className="bentoCardRow">
+                  <span className="bentoArt">
+                    <img
+                      src="/mode-tournaments.jpg"
+                      alt=""
+                      width={64}
+                      height={64}
+                    />
+                  </span>
+                  <div>
+                    <span className="bentoTag">Competitions</span>
+                    <h3>Tournaments</h3>
+                  </div>
+                </div>
+                <p>
+                  Register your team, follow live draws and match brackets, and
+                  review club results.
+                </p>
+                <span className="bentoLink">
+                  View tournaments <ChevronRight size={15} />
+                </span>
+              </Link>
+
+              <Link className="bentoTile bentoLight bentoSpan4" href="/sessions">
+                <div className="bentoCardRow">
+                  <span className="bentoArt">
+                    <img src="/mode-live.jpg" alt="" width={64} height={64} />
+                  </span>
+                  <div>
+                    <span className="bentoTag">Live Club Floor</span>
+                    <h3>Active sessions</h3>
+                  </div>
+                </div>
+                <p>
+                  Take an open speaker seat, adjudicate a live debate on camera,
+                  or spectate as audience.
+                </p>
+                <span className="bentoLink">
+                  Open live sessions <ChevronRight size={15} />
+                </span>
+              </Link>
+            </div>
+          </section>
+
+          <section
+            className="topicSection"
+            aria-label="Explore motions by topic"
+          >
+            <div className="spread row sectionHead homeSecHead">
+              <div>
+                <span className="homeSecKicker">Archive</span>
+                <h2>Explore by topic</h2>
+              </div>
+              <Link href="/motions">
+                Browse all {count(stats.size)} motions{" "}
+                <ChevronRight size={16} />
+              </Link>
+            </div>
+            <div className="topics homeTopics">
+              {themes.map((title, i) => (
+                <Link
+                  key={title}
+                  href={"/motions?topic=" + encodeURIComponent(title)}
+                >
+                  <span className={"drawing art" + i} />
+                  <div>
+                    <h3>{title}</h3>
+                    <small>
+                      {count(
+                        (stats.topics as Record<string, number>)[title] || 0,
+                      )}{" "}
+                      motions
+                    </small>
+                  </div>
+                  <ChevronRight />
+                </Link>
+              ))}
+            </div>
+          </section>
+        </main>
+      </div>
     </>
   );
 }
@@ -443,7 +516,7 @@ const base = {
   kind: "",
   saved: false,
 };
-export function Library() {
+export function Library({ club }: { club?: Club }) {
   const [list, setList] = useState<Motion[]>([]);
   const [error, err] = useState("");
   const [filters, filter] = useState(base);
@@ -454,7 +527,28 @@ export function Library() {
   const [saved, save] = useState<string[]>([]);
   const [details, select] = useState<Motion>();
   const [event, eventId] = useState("");
+  const [libTab, setLibTab] = useState<"browse" | "prep">("browse");
+  const [briefSeed, setBriefSeed] = useState<{
+    motion: string;
+    info?: string;
+    format?: number;
+    auto?: boolean;
+    seq: number;
+  }>();
   const q = useDeferredValue(name);
+  function openBrief(m: { title: string; info?: string; style?: string }, auto = true) {
+    const fmt = m.style?.toLowerCase().includes("british") ? 2 : 1;
+    select(undefined);
+    setLibTab("prep");
+    setBriefSeed((prev) => ({
+      motion: m.title,
+      info: m.info || "",
+      format: fmt,
+      auto,
+      seq: (prev?.seq || 0) + 1,
+    }));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
   function load() {
     err("");
     loadLibrary()
@@ -470,54 +564,91 @@ export function Library() {
       saved: params.has("saved"),
     });
     eventId(params.get("draw") || "");
+    if (params.get("tab") === "prep") {
+      setLibTab("prep");
+      const mParam = params.get("motion") || "";
+      const infoParam = params.get("info") || "";
+      const fmtParam = params.get("format");
+      if (mParam) {
+        setBriefSeed({
+          motion: mParam,
+          info: infoParam,
+          format:
+            fmtParam === "0" || fmtParam === "1" || fmtParam === "2"
+              ? Number(fmtParam)
+              : 1,
+          auto: params.get("auto") === "1",
+          seq: 1,
+        });
+      }
+    }
     save(getSaved());
     load();
   }, []);
+  const hasSearch = q.trim().length > 0;
   const index = useMemo(
     () =>
-      list.map((m) =>
-        short(
-          [m.title, m.event, m.place, m.round, m.tags.join(" "), m.kind].join(
-            " ",
-          ),
-        ),
-      ),
-    [list],
+      hasSearch
+        ? list.map((m) =>
+            short(
+              [
+                m.title,
+                m.event,
+                m.place,
+                m.round,
+                m.tags.join(" "),
+                m.kind,
+              ].join(" "),
+            ),
+          )
+        : [],
+    [list, hasSearch],
   );
   const facets = useMemo(() => {
-    function choices(k: "year" | "style" | "kind" | "level") {
-      const counts = new Map<string, number>();
-      for (const row of list) {
-        const s = row[k];
-        if (s && s.length < 50) counts.set(s, (counts.get(s) || 0) + 1);
-      }
-      return Array.from(counts.keys())
-        .filter((s) => (k === "year" ? /^\d{4}$/.test(s) : counts.get(s)! >= 3))
-        .sort();
+    const yearMap = new Map<string, number>();
+    const styleMap = new Map<string, number>();
+    const kindMap = new Map<string, number>();
+    const levelMap = new Map<string, number>();
+    for (const row of list) {
+      if (row.year && row.year.length < 50)
+        yearMap.set(row.year, (yearMap.get(row.year) || 0) + 1);
+      if (row.style && row.style.length < 50)
+        styleMap.set(row.style, (styleMap.get(row.style) || 0) + 1);
+      if (row.kind && row.kind.length < 50)
+        kindMap.set(row.kind, (kindMap.get(row.kind) || 0) + 1);
+      if (row.level && row.level.length < 50)
+        levelMap.set(row.level, (levelMap.get(row.level) || 0) + 1);
     }
+    const pick = (m: Map<string, number>, min: number) =>
+      Array.from(m.keys())
+        .filter((s) => m.get(s)! >= min)
+        .sort();
     return {
       topic: Object.keys(stats.topics).sort(),
-      style: choices("style"),
-      year: choices("year").reverse(),
-      level: choices("level"),
-      kind: choices("kind"),
+      style: pick(styleMap, 3),
+      year: Array.from(yearMap.keys())
+        .filter((s) => /^\d{4}$/.test(s))
+        .sort()
+        .reverse(),
+      level: pick(levelMap, 3),
+      kind: pick(kindMap, 3),
       source: ["HelloMotions", "DebateData"],
     };
   }, [list]);
   const result = useMemo(() => {
-    const words = short(q).split(" ").filter(Boolean),
+    const words = hasSearch ? short(q).split(" ").filter(Boolean) : [],
       f = filters,
-      book = new Set(saved);
+      book = f.saved ? new Set(saved) : null;
     const out = list.filter(
       (m, i) =>
-        (!f.saved || book.has(m.id)) &&
+        (!book || book.has(m.id)) &&
         (!f.topic || m.tags.includes(f.topic)) &&
         (!f.style || m.style === f.style) &&
         (!f.year || m.year === f.year) &&
         (!f.level || m.level === f.level) &&
         (!f.kind || m.kind === f.kind) &&
         (!f.source || (f.source === "HelloMotions" ? m.hello : m.dd)) &&
-        words.every((w) => index[i].includes(w)),
+        (!words.length || words.every((w) => index[i].includes(w))),
     );
     if (sort === "Oldest") out.reverse();
     if (sort === "Tournament")
@@ -571,32 +702,68 @@ export function Library() {
             DebateData
           </a>
         </p>
-        <div className="searchline">
-          <div className="searchbox">
-            <Search />
-            <input
-              value={name}
-              type="search"
-              onChange={(e) => {
-                search(e.target.value);
-                turn(1);
-              }}
-              placeholder="Search motions, tournaments, topics or countries"
-              aria-label="Search motions"
-            />
-          </div>
+        <div className="libModeTabs" role="tablist" aria-label="Motion library mode">
           <button
-            className="gold"
-            disabled={!result.length}
-            onClick={() =>
-              select(result[Math.floor(Math.random() * result.length)])
-            }
+            type="button"
+            role="tab"
+            aria-selected={libTab === "browse"}
+            className={libTab === "browse" ? "active" : ""}
+            onClick={() => setLibTab("browse")}
           >
-            <Shuffle />
-            Shuffle motion
+            <LibraryBig size={16} />
+            Browse archive ({count(stats.size)})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={libTab === "prep"}
+            className={libTab === "prep" ? "active" : ""}
+            onClick={() => setLibTab("prep")}
+          >
+            <Sparkles size={16} />
+            Prep a motion (Research brief)
           </button>
         </div>
+        {libTab === "browse" && (
+          <div className="searchline">
+            <div className="searchbox">
+              <Search />
+              <input
+                value={name}
+                type="search"
+                onChange={(e) => {
+                  search(e.target.value);
+                  turn(1);
+                }}
+                placeholder="Search motions, tournaments, topics or countries"
+                aria-label="Search motions"
+              />
+            </div>
+            <button
+              className="gold"
+              disabled={!result.length}
+              onClick={() =>
+                select(result[Math.floor(Math.random() * result.length)])
+              }
+            >
+              <Shuffle />
+              Shuffle motion
+            </button>
+          </div>
+        )}
       </Intro>
+      {libTab === "prep" ? (
+        <main className="wrap briefWrap">
+          <BriefStudio
+            archive={list}
+            canRefresh={
+              club?.me?.role === "admin" || club?.me?.role === "super"
+            }
+            seed={briefSeed}
+            onPickMotion={(r) => openBrief({ title: r.title, info: r.info }, true)}
+          />
+        </main>
+      ) : (
       <main className="wrap catalog">
         <button className="facetBtn" onClick={() => setShow(!show)}>
           <Settings2 />
@@ -690,9 +857,18 @@ export function Library() {
                     </button>
                   ))}
                 </div>
-                <button className="plain use" onClick={() => choose(m)}>
-                  {event ? "Choose for draw" : "Use motion"}
-                </button>
+                <div className="row motionRowActions">
+                  <button
+                    className="plain briefLinkBtn"
+                    onClick={() => openBrief(m, true)}
+                  >
+                    <Sparkles size={14} />
+                    Research brief
+                  </button>
+                  <button className="plain use" onClick={() => choose(m)}>
+                    {event ? "Choose for draw" : "Use motion"}
+                  </button>
+                </div>
               </div>
             </article>
           ))}
@@ -725,6 +901,7 @@ export function Library() {
           )}
         </div>
       </main>
+      )}
       {details && (
         <dialog
           className="detail"
@@ -781,6 +958,10 @@ export function Library() {
             </div>
             <div className="row">
               {bookmark(details)}
+              <button onClick={() => openBrief(details, true)}>
+                <Sparkles size={16} />
+                Research brief
+              </button>
               <button className="gold" onClick={() => choose(details)}>
                 {event ? "Choose for draw" : "Set up debate"}
               </button>
@@ -1542,10 +1723,19 @@ export function Setup({
       setRoster(names || {});
     }
     const mode = new URLSearchParams(location.search).get("mode");
+    if (mode === "solo")
+      update({
+        opponent: "Pass the mic",
+        judge: "Self-review",
+        f: 0,
+        side: 0,
+        roleIndex: 0,
+        seconds: 120,
+      });
     if (mode === "ai")
       update({
-        opponent: "AI opponent",
-        judge: "AI judge",
+        opponent: s.cloud ? "AI opponent" : "Pass the mic",
+        judge: s.cloud ? "AI judge" : "Self-review",
         f: 0,
         side: 0,
         roleIndex: 0,
@@ -1615,7 +1805,7 @@ export function Setup({
       !s.cloud &&
       (field.opponent === "AI opponent" || field.judge === "AI judge")
     ) {
-      tell("Connect the free voice service or choose a human round.");
+      tell("AI opponent and AI judge are coming soon. Choose Live opponent, Human judge, or Pass the mic.");
       return;
     }
     const roleIndex =
@@ -1740,9 +1930,13 @@ export function Setup({
                 "Practice partner",
                 "AI opponent",
               ].map((x) => (
-                <option key={x} value={x}>
+                <option
+                  key={x}
+                  value={x}
+                  disabled={x.startsWith("AI") && !s.cloud}
+                >
                   {x}
-                  {x.startsWith("AI") && !s.cloud ? " · connect" : ""}
+                  {x.startsWith("AI") && !s.cloud ? " (Coming soon)" : ""}
                 </option>
               ))}
             </select>
@@ -1763,9 +1957,13 @@ export function Setup({
               onChange={(e) => update({ judge: e.target.value })}
             >
               {["Self-review", "Human judge", "AI judge"].map((x) => (
-                <option key={x} value={x}>
+                <option
+                  key={x}
+                  value={x}
+                  disabled={x.startsWith("AI") && !s.cloud}
+                >
                   {x}
-                  {x.startsWith("AI") && !s.cloud ? " · connect" : ""}
+                  {x.startsWith("AI") && !s.cloud ? " (Coming soon)" : ""}
                 </option>
               ))}
             </select>
@@ -1861,6 +2059,23 @@ export function Setup({
                   <Shuffle />
                   {randomizing ? "Loading…" : "Shuffle"}
                 </button>
+                <a
+                  className="glass"
+                  href={(() => {
+                    const p = new URLSearchParams({
+                      tab: "prep",
+                      motion:
+                        motion?.title ||
+                        "This House believes that the AI race does more harm than good.",
+                      format: String(field.f),
+                    });
+                    if (motion?.info) p.set("info", motion.info);
+                    return "/motions?" + p.toString();
+                  })()}
+                >
+                  <Sparkles size={16} />
+                  Research brief
+                </a>
               </div>
             )}
           </section>
@@ -1877,14 +2092,16 @@ export function Setup({
                 ? "Free AI connected"
                 : s.cloud
                   ? "AI connected"
-                  : "Voice & judging"}
+                  : "AI Voice & Judging · Coming soon"}
             </h3>
             <p>
               {s.localVoice
                 ? "English speech recognition, local AI judging and two neural voices."
-                : "Start IUBDC Voice locally, or connect Gemini AI on the server."}
+                : s.cloud
+                  ? "Server AI judging and voice synthesis are active."
+                  : "AI opponent rebuttals and AI adjudication are coming soon. Use Live opponent, Human judge, or Pass the mic right now."}
             </p>
-            {s.cloud ? (
+            {s.cloud && (
               <button
                 onClick={async () => {
                   if (preview) {
@@ -1907,17 +2124,6 @@ export function Setup({
               >
                 <AudioLines />
                 {preview ? "Stop preview" : "Preview judge"}
-              </button>
-            ) : (
-              <button
-                disabled={connecting}
-                onClick={async () => {
-                  connect(true);
-                  await s.connect();
-                  connect(false);
-                }}
-              >
-                {connecting ? "Connecting…" : "Connect free AI"}
               </button>
             )}
           </section>

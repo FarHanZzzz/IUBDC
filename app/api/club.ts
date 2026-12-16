@@ -1,6 +1,7 @@
 import {
   type DB,
   Problem,
+  clearSessionCache,
   user,
   reply,
   requireThat as check,
@@ -223,6 +224,7 @@ export async function club(db: DB, req: Request, d: any) {
             ).rowCount,
             "Cannot remove owner.",
           );
+          clearSessionCache();
         }
         break;
       }

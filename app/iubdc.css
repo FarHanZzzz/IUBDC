@@ -702,7 +702,8 @@ footer .seal img {
 .setupMotion p {
   color: #f3efdb;
 }
-.setupMotion button {
+.setupMotion button,
+.setupMotion a.glass {
   padding: 12px 15px;
 }
 .setupSummary p {
@@ -1250,5 +1251,610 @@ footer .seal img {
   }
   .heroActions svg {
     display: none;
+  }
+}
+
+/* Motion Research Brief Studio */
+.libModeTabs {
+  display: inline-flex;
+  gap: 8px;
+  margin-top: 22px;
+  padding: 5px;
+  border-radius: 10px;
+  background: #04251d99;
+  border: 1px solid #ebd89b38;
+  flex-wrap: wrap;
+}
+.libModeTabs button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #dbe7de;
+  padding: 10px 16px;
+  border-radius: 7px;
+  font-size: 0.9rem;
+}
+.libModeTabs button:hover {
+  background: #ffffff14;
+  color: #fffbed;
+}
+.libModeTabs button.active {
+  background: var(--gold);
+  color: #0e3427;
+  border-color: #ead29b;
+}
+.motionRowActions {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.briefLinkBtn {
+  color: #0b5a44;
+  font-weight: 600;
+  gap: 5px;
+}
+.briefLinkBtn:hover {
+  color: #06382c;
+}
+.briefWrap {
+  padding: 28px 0 64px;
+}
+.briefStudio {
+  display: grid;
+  gap: 24px;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+.briefForm {
+  padding: 28px;
+  display: grid;
+  gap: 16px;
+}
+.briefKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #0e5843;
+  background: #e7f2ec;
+  padding: 4px 10px;
+  border-radius: 99px;
+  margin-bottom: 8px;
+}
+.briefFormHead h2 {
+  font-size: 1.75rem;
+  margin-bottom: 6px;
+}
+.briefFormHead p {
+  color: #4f635b;
+  max-width: 72ch;
+}
+.briefField {
+  display: grid;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.briefField input,
+.briefField select,
+.briefField textarea {
+  font-weight: 400;
+}
+.briefOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.briefFormActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.briefProgress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #eef6f1;
+  border: 1px solid #c9e0d3;
+  color: #0c4535;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.briefSpinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #b8d5c6;
+  border-top-color: #0b5a44;
+  animation: briefSpin 0.8s linear infinite;
+  flex: none;
+}
+@keyframes briefSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.briefError {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fdf2ef;
+  border: 1px solid #ecc6bc;
+  color: #96351e;
+  font-size: 0.9rem;
+}
+.briefComingSoon {
+  padding: 13px 16px;
+  border-radius: 9px;
+  background: #f8f2df;
+  border: 1px solid #dfd0a2;
+  color: #5b4310;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.briefSheet {
+  padding: 0;
+  overflow: hidden;
+}
+.briefSheetHead {
+  background: linear-gradient(155deg, #062f25, #0a3f32);
+  color: #fffbed;
+  padding: 28px;
+  display: grid;
+  gap: 12px;
+}
+.briefSheetHead h2 {
+  color: #fff9e6;
+  font-size: clamp(1.45rem, 2.2vw, 2rem);
+  line-height: 1.2;
+}
+.briefInfoSlide {
+  background: #ffffff12;
+  border-left: 3px solid var(--gold);
+  padding: 10px 14px;
+  border-radius: 0 8px 8px 0;
+  color: #e6efe8;
+  font-size: 0.92rem;
+}
+.briefNotice {
+  background: #ebd89b22;
+  border: 1px solid #ebd89b55;
+  color: #fff2cc;
+  padding: 10px 13px;
+  border-radius: 8px;
+  font-size: 0.86rem;
+}
+.briefMetaRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.briefPill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: var(--gold);
+  color: #10382a;
+}
+.briefPill.subtle {
+  background: #ffffff1c;
+  color: #eef4ee;
+  border: 1px solid #ffffff30;
+}
+.briefPill.warm {
+  background: #3d2f0e;
+  color: #fae3a2;
+  border: 1px solid #ebd89b66;
+}
+.briefStamp {
+  font-size: 0.8rem;
+  color: #c8dcd0;
+  margin-left: auto;
+}
+.briefToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+.briefToolbar button {
+  padding: 10px 15px;
+  font-size: 0.88rem;
+}
+.briefTabs {
+  display: flex;
+  gap: 4px;
+  padding: 10px 16px 0;
+  background: #f5f3ea;
+  border-bottom: 1px solid #d8dfd6;
+  overflow-x: auto;
+}
+.briefTabs button {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  padding: 10px 13px;
+  font-size: 0.86rem;
+  color: #465b53;
+  white-space: nowrap;
+  gap: 6px;
+}
+.briefTabs button:hover {
+  color: #083b2e;
+  background: #eae8dd;
+}
+.briefTabs button.active {
+  color: #07382b;
+  border-bottom-color: #084d3b;
+  background: #fffef9;
+}
+.briefBody {
+  padding: 26px 28px;
+  background: #fffef9;
+}
+.briefSection {
+  display: none;
+}
+.briefSection.shown {
+  display: grid;
+  gap: 18px;
+}
+.briefPrintHeading {
+  display: none;
+}
+.briefOverviewGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.briefCard {
+  background: #f8f7f1;
+  border: 1px solid #dce2d8;
+  border-radius: 10px;
+  padding: 16px;
+  display: grid;
+  gap: 6px;
+}
+.briefCard.accent {
+  background: #eef6f1;
+  border-color: #bfd9ca;
+}
+.briefCard small,
+.briefBlock small,
+.briefClashSplit small,
+.briefWeigh small {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #165946;
+}
+.briefDefs dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 10px 0 0;
+}
+.briefDefs dt {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.briefDefs dd {
+  margin: 0;
+  color: #4a5e56;
+  font-size: 0.92rem;
+}
+.briefTimeline {
+  display: grid;
+  gap: 14px;
+}
+.briefTimeItem {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  background: #f8f7f1;
+  border: 1px solid #dce2d8;
+  border-left: 3px solid #0b5a44;
+  border-radius: 10px;
+}
+.briefTimeBadge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.briefTimeBadge strong {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  color: #093f32;
+}
+.briefTimeBadge span {
+  font-size: 0.8rem;
+  color: #5a6d65;
+}
+.briefTimeCopy {
+  display: grid;
+  gap: 6px;
+}
+.briefTimeCopy h4 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+.briefFigureGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.briefFigureCard {
+  background: #f8f7f1;
+  border: 1px solid #dce2d8;
+  border-radius: 10px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+}
+.briefFigureCard h4 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+}
+.briefRoleEra {
+  color: #5b6e66;
+  font-weight: 600;
+}
+.briefRel {
+  color: #32473f;
+  font-size: 0.9rem;
+}
+.briefSideTag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 99px;
+}
+.briefSideTag.gov {
+  background: #dff1e7;
+  color: #0c5540;
+}
+.briefSideTag.opp {
+  background: #fae8d6;
+  color: #8f431a;
+}
+.briefSideTag.both {
+  background: #eee9d7;
+  color: #5f4b15;
+}
+.briefArgs {
+  display: grid;
+  gap: 16px;
+}
+.briefArgCard {
+  background: #fbfaf4;
+  border: 1px solid #d8dfd5;
+  border-top: 3px solid #0c5843;
+  border-radius: 12px;
+  padding: 20px;
+  display: grid;
+  gap: 12px;
+}
+.briefArgCard.isOpp {
+  border-top-color: #a95428;
+}
+.briefArgCard h3 {
+  font-family: var(--serif);
+  font-size: 1.25rem;
+  margin: 0;
+}
+.briefArgIndex {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #4f635b;
+}
+.briefEvTag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 99px;
+}
+.briefEvTag.sourced {
+  background: #dff1e7;
+  color: #0b5a44;
+}
+.briefEvTag.analysis {
+  background: #f2ece0;
+  color: #6b521a;
+}
+.briefBlock {
+  display: grid;
+  gap: 5px;
+}
+.briefBlock ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.briefSplit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e3e8e0;
+}
+.briefExtra {
+  margin-top: 6px;
+}
+.briefExtGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.briefClashes {
+  display: grid;
+  gap: 14px;
+}
+.briefClashCard {
+  background: #f8f7f1;
+  border: 1px solid #dce2d8;
+  border-radius: 10px;
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+}
+.briefClashCard h4 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.15rem;
+}
+.briefClashSplit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.briefWeigh {
+  padding-top: 10px;
+  border-top: 1px solid #dfe5dc;
+}
+.briefChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.briefChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.77rem;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 99px;
+  background: #e9f2ec;
+  color: #0a4d3b;
+  border: 1px solid #cde0d4;
+  text-decoration: none;
+  max-width: 100%;
+}
+.briefChip:hover {
+  background: #d7eae0;
+}
+.briefRelatedList {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.briefSourceList {
+  display: grid;
+  gap: 10px;
+  padding-left: 20px;
+  margin: 10px 0 0;
+}
+.briefSourceList li {
+  display: grid;
+  gap: 3px;
+}
+.briefSourceList a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.briefFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 28px;
+  background: #f5f3ea;
+  border-top: 1px solid #d8dfd6;
+}
+.briefFeedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+.briefFeedback button {
+  padding: 6px 10px;
+}
+.briefFeedback button.active {
+  background: #094d3b;
+  color: #fffbed;
+  border-color: #094d3b;
+}
+.briefFeedback input {
+  width: 240px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+.briefEmpty {
+  color: #566961;
+}
+@media (max-width: 820px) {
+  .briefOptions,
+  .briefOverviewGrid,
+  .briefDefs dl,
+  .briefFigureGrid,
+  .briefSplit,
+  .briefExtGrid,
+  .briefClashSplit {
+    grid-template-columns: 1fr;
+  }
+  .briefTimeItem {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .briefForm,
+  .briefSheetHead,
+  .briefBody,
+  .briefFooter {
+    padding: 18px;
+  }
+  .briefStamp {
+    margin-left: 0;
+  }
+}
+@media print {
+  header,
+  footer,
+  .intro,
+  .briefForm,
+  .briefToolbar,
+  .briefTabs,
+  .briefFooter,
+  .bgmToggle {
+    display: none !important;
+  }
+  .briefSection {
+    display: grid !important;
+    gap: 12px;
+    break-inside: avoid;
+    margin-bottom: 20px;
+  }
+  .briefPrintHeading {
+    display: block;
+    font-family: var(--serif);
+    font-size: 1.3rem;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 4px;
+    margin: 8px 0 4px;
   }
 }

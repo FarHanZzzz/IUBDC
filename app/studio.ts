@@ -399,7 +399,7 @@ export class Studio {
       this.tell(error(e));
     }
     if (["/setup", "/room", "/history"].includes(location.pathname))
-      await this.connect(false);
+      void this.connect(false);
     if ((this.audience || this.memberSeat) && !this.disposed)
       void this.startWatch();
     this.draw();

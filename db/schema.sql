@@ -74,4 +74,26 @@ CREATE TABLE IF NOT EXISTS spectators(
  expires bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS spectators_room ON spectators(room_id);
+CREATE TABLE IF NOT EXISTS motion_briefs(
+ key text PRIMARY KEY,
+ motion text NOT NULL,
+ info text NOT NULL DEFAULT '',
+ format smallint NOT NULL DEFAULT 1,
+ lens text NOT NULL DEFAULT 'global',
+ brief jsonb NOT NULL,
+ model text NOT NULL DEFAULT '',
+ prompt_version int NOT NULL DEFAULT 1,
+ created timestamptz DEFAULT now(),
+ created_by text REFERENCES members ON DELETE SET NULL,
+ hits int NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS motion_briefs_created ON motion_briefs(created DESC);
+CREATE TABLE IF NOT EXISTS brief_feedback(
+ key text REFERENCES motion_briefs ON DELETE CASCADE,
+ uid text REFERENCES members ON DELETE CASCADE,
+ vote smallint NOT NULL CHECK(vote IN (-1,1)),
+ note text NOT NULL DEFAULT '',
+ created timestamptz DEFAULT now(),
+ PRIMARY KEY(key,uid)
+);
 COMMIT;

@@ -2,15 +2,11 @@ const local = "http://127.0.0.1:8799/";
 export let deviceAI = false;
 let gatewayVoice = false;
 export async function connectDevice(manual = false) {
-  if (
-    !manual &&
-    !["127.0.0.1", "localhost"].includes(location.hostname) &&
-    localStorage.getItem("iubdc.voice") !== "local"
-  )
+  if (!manual && localStorage.getItem("iubdc.voice") !== "local")
     return false;
   try {
     const response = await fetch(local + "health", {
-      signal: AbortSignal.timeout(5500),
+      signal: AbortSignal.timeout(manual ? 5500 : 1500),
       cache: "no-store",
     });
     deviceAI =
@@ -19,10 +15,17 @@ export async function connectDevice(manual = false) {
     deviceAI = false;
   }
   if (deviceAI) localStorage.setItem("iubdc.voice", "local");
+  else localStorage.removeItem("iubdc.voice");
   return deviceAI;
 }
 type Results = {
-  "": { ai: boolean; voice?: boolean; googleAuth?: boolean; ice: RTCIceServer[] };
+  "": {
+    ai: boolean;
+    voice?: boolean;
+    briefReady?: boolean;
+    googleAuth?: boolean;
+    ice: RTCIceServer[];
+  };
   club: import("./Club").Club;
   read: { answer?: string; offer: string };
   offer: unknown;
@@ -48,6 +51,13 @@ type Results = {
   watchOffer: { ok: boolean };
   watchRead: { answer: string | null };
   watchAnswer: { ok: boolean };
+  brief: {
+    brief: import("./api/brief").MotionBrief;
+    cached: boolean;
+    created: string;
+    key: string;
+  };
+  briefFeedback: { ok: boolean };
 } & Record<
   "analysis" | "reaction" | "speech" | "judge" | "transcribe",
   { text: string }

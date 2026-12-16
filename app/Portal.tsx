@@ -293,13 +293,16 @@ export default function Portal({ view }: { view: string }) {
         if (view === "profile" || view === "tournaments") s.tell(e.message);
       });
 
-    const timer = setInterval(() => {
-      s.tick();
-      if (s.poi) setNow(Date.now());
-    }, 500);
+    const timer =
+      view === "room"
+        ? setInterval(() => {
+            s.tick();
+            if (s.poi) setNow(Date.now());
+          }, 500)
+        : undefined;
     return () => {
       alive = false;
-      clearInterval(timer);
+      if (timer) clearInterval(timer);
       s.dispose();
     };
   }, [s, view]);
@@ -513,7 +516,7 @@ export default function Portal({ view }: { view: string }) {
       ) : view === "sessions" ? (
         <Sessions club={club} />
       ) : view === "motions" ? (
-        <Library />
+        <Library club={club} />
       ) : view === "setup" ? (
         <Setup s={s} club={club} rules={showRules} />
       ) : view !== "room" ? (
@@ -887,7 +890,16 @@ export default function Portal({ view }: { view: string }) {
                             ? ["Practice partner"]
                             : []),
                         ].map((kind) => (
-                          <option key={kind}>{kind}</option>
+                          <option
+                            key={kind}
+                            value={kind}
+                            disabled={kind === "AI opponent" && !s.cloud}
+                          >
+                            {kind}
+                            {kind === "AI opponent" && !s.cloud
+                              ? " (Coming soon)"
+                              : ""}
+                          </option>
                         ))}
                       </select>
                     )}
@@ -904,7 +916,16 @@ export default function Portal({ view }: { view: string }) {
                       >
                         {["Self-review", "Human judge", "AI judge"].map(
                           (kind) => (
-                            <option key={kind}>{kind}</option>
+                            <option
+                              key={kind}
+                              value={kind}
+                              disabled={kind === "AI judge" && !s.cloud}
+                            >
+                              {kind}
+                              {kind === "AI judge" && !s.cloud
+                                ? " (Coming soon)"
+                                : ""}
+                            </option>
                           ),
                         )}
                       </select>
