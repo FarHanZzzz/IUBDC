@@ -785,3 +785,248 @@
   font-size: 0.88rem;
   color: #42564f;
 }
+
+
+/* Discord-style green speaking light & real-time sticky clock */
+.discordSpeaking {
+  box-shadow:
+    0 0 0 3px #23a55a,
+    0 0 22px rgba(35, 165, 90, 0.52) !important;
+  border-color: #23a55a !important;
+  transition: box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.speakingPill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(18, 92, 52, 0.92);
+  border: 1px solid #23a55a;
+  color: #ecfdf5;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.speakingPill.small {
+  top: 7px;
+  right: 7px;
+  padding: 2px 7px;
+  font-size: 0.65rem;
+}
+.speakingPill i,
+.speakDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #23a55a;
+  box-shadow: 0 0 8px #23a55a;
+  display: inline-block;
+  flex: none;
+  animation: speakPulse 1s ease-in-out infinite;
+}
+@keyframes speakPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.28); opacity: 0.72; }
+}
+.liveTileMic.talking {
+  background: #23a55a !important;
+  color: #fff !important;
+  box-shadow: 0 0 10px rgba(35, 165, 90, 0.75);
+}
+.wave.greenWave i {
+  background: #23a55a !important;
+}
+.liveClockStrip {
+  position: sticky;
+  top: 72px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 18px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #062a21, #0d3d30);
+  color: #fff;
+  border: 1px solid rgba(244, 201, 107, 0.35);
+  box-shadow: 0 10px 26px rgba(4, 25, 19, 0.22);
+}
+.liveClockStrip.isWarning {
+  background: linear-gradient(135deg, #422c06, #664207);
+  border-color: #f4c96b;
+}
+.liveClockStrip.isOvertime {
+  background: linear-gradient(135deg, #5c0f15, #8a1620);
+  border-color: #fca5a5;
+}
+.liveClockStrip.isPrep {
+  background: linear-gradient(135deg, #0c2b3a, #124259);
+  border-color: #7dd3fc;
+}
+.liveClockMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.liveClockPhase {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #f8e1a7;
+}
+.liveClockMeta strong {
+  font-size: 0.96rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.liveClockDigits {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 1.55rem/1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  flex: none;
+}
+.recActive {
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+
+/* Upgraded Judge Checklist & Custom Rubric Cards + History Track Record */
+.rubricBox {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #fafbf8;
+}
+.rubricBox legend {
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0 6px;
+}
+.checklistGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.checkItem {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.checkItem input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  accent-color: #115845;
+}
+.tieRow {
+  font-size: 0.8rem;
+  color: #51645d;
+}
+.customCriteriaEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.customCritRow input[type="text"] {
+  flex: 1;
+}
+.customCritRow input[type="number"] {
+  width: 72px;
+}
+.scoreCardTeam {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.scoreCardTeam:last-of-type {
+  border-bottom: 0;
+}
+.tickBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tickBadge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e6f4ec;
+  color: #115845;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.teamRemark {
+  margin: 0;
+  font-size: 0.82rem;
+  font-style: italic;
+  color: #3b4f48;
+}
+.judgeReasonCard {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f5f8f5;
+  border-left: 3px solid #115845;
+}
+.judgeReasonCard small {
+  display: block;
+  font-weight: 600;
+  color: #115845;
+  margin-bottom: 4px;
+}
+.judgeReasonCard p {
+  margin: 0;
+  font-size: 0.86rem;
+}
+.historyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.historyMoments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.momentChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fdf6e4;
+  border: 1px solid #e7d19b;
+  color: #5c4308;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.localRecRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f5f7f2;
+  border: 1px solid var(--line);
+}

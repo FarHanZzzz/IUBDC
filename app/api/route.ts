@@ -12,7 +12,6 @@ import {
 import { club, avatarImage, saveAvatar } from "./club";
 import { listing, record } from "./archive";
 import { roomAction, watchRoom } from "./rooms";
-import { assistant, enabled, gatewayEnabled } from "./intelligence";
 import { generateBrief, saveBriefFeedback } from "./brief";
 export const maxDuration = 60;
 export async function GET(req: Request) {
@@ -25,8 +24,8 @@ export async function GET(req: Request) {
     if (u.searchParams.get("task") === "avatar")
       return await transaction((db) => avatarImage(db, req, u));
     return reply({
-      ai: enabled,
-      voice: gatewayEnabled,
+      ai: false,
+      voice: false,
       briefReady: !!(
         process.env.GEMINI_API_KEY?.trim() ||
         process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() ||
@@ -53,22 +52,6 @@ export async function POST(req: Request) {
       "Request too large.",
       413,
     );
-    if (
-      [
-        "speech",
-        "transcribe",
-        "voice",
-        "analysis",
-        "judge",
-        "reaction",
-      ].includes(task)
-    ) {
-      const me = await transaction((db) => user(db, req));
-      check(me, "Sign in to use AI.", 401);
-      await rate("ai:" + me.uid, 100);
-      await rate("all-ai", 350);
-      return await assistant(task, req);
-    }
     if (task === "avatar") {
       const blob = await req.blob();
       return await transaction((db) => saveAvatar(db, req, blob));

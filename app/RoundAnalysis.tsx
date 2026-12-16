@@ -23,7 +23,7 @@ import {
   formats,
   sides,
 } from "./debate";
-import { api, storage, say, silence, deviceAI } from "./media";
+import { storage, say, silence } from "./media";
 
 function onePlayer(element?: HTMLMediaElement) {
   document.querySelectorAll("audio").forEach((el) => {
@@ -231,90 +231,6 @@ function Retry() {
           "Download your retry to keep it. Changing speeches or closing the review clears it."}
       </small>
     </div>
-  );
-}
-const categories = ["strength", "gap", "rebuttal", "drill"] as const;
-type Report = Partial<
-  Record<(typeof categories)[number], { quote: string; advice: string }>
->;
-const labels = {
-  strength: "Argument strength",
-  gap: "Logical gap",
-  rebuttal: "Rebuttal coverage",
-  drill: "Next drill",
-};
-const normalize = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
-function Coach({
-  speech,
-  against,
-  round,
-}: {
-  speech: Speech;
-  against?: Speech;
-  round: Round;
-}) {
-  const [report, show] = useState<Report>({});
-  const [error, warn] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function analyze() {
-    warn("");
-    setBusy(true);
-    try {
-      const result = await api("analysis", {
-        motion: chosen(round.c).title,
-        format: formats[round.c.f],
-        selected: { role: speech.role, text: speech.text },
-        opposing: against ? { role: against.role, text: against.text } : null,
-      });
-      const data = JSON.parse(result.text);
-      const verified: Report = {};
-      for (const k of categories) {
-        const { quote, advice } = data[k] || {};
-        const source = k === "rebuttal" ? against : speech;
-        if (
-          typeof quote === "string" &&
-          normalize(quote).length >= 8 &&
-          typeof advice === "string" &&
-          advice.trim() &&
-          source &&
-          normalize(source.text).includes(normalize(quote))
-        )
-          verified[k] = { quote, advice };
-      }
-      if (!Object.keys(verified).length) throw Error();
-      show(verified);
-    } catch {
-      warn(
-        "Couldn’t verify feedback against these speeches. Review the recordings or try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <section className="coach">
-      <h3>AI analysis</h3>
-      {categories.map(
-        (k) =>
-          report[k] && (
-            <div key={k}>
-              <strong>{labels[k]}</strong>
-              <blockquote>“{report[k]!.quote}”</blockquote>
-              <p>{report[k]!.advice}</p>
-            </div>
-          ),
-      )}
-      <small>
-        {deviceAI
-          ? "Analyse the selected text on this computer."
-          : "Send the selected text to OpenAI for feedback."}{" "}
-        Check each quote against the recording.
-      </small>
-      <button disabled={busy} onClick={analyze}>
-        {busy ? "Reading speeches…" : "Analyze this exchange"}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </section>
   );
 }
 const prompts = [
@@ -547,14 +463,6 @@ export function RoundAnalysis({
             </div>
           ))}
           {error && <small>{error}</small>}
-          {cloud && selected.text.trim() && (!rival || rival.text.trim()) && (
-            <Coach
-              key={earlier}
-              speech={selected}
-              against={rival}
-              round={round}
-            />
-          )}
           <div className="assignment">
             <h3>
               <Target />

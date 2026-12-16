@@ -9,6 +9,32 @@ import {
 } from "./debate";
 import { api, silence, storage } from "./media";
 import { RoomMesh, type MeshPeer } from "./mesh";
+import { VoiceMonitor } from "./vad";
+
+export type LocalRecMeta = {
+  key: string;
+  label: string;
+  created: string;
+  bytes: number;
+};
+
+export function getLocalRecordings(roundId: string): LocalRecMeta[] {
+  try {
+    const all = JSON.parse(localStorage.getItem("iubdc:localRecs") || "{}");
+    return Array.isArray(all[roundId]) ? all[roundId] : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalRecMeta(roundId: string, item: LocalRecMeta) {
+  try {
+    const all = JSON.parse(localStorage.getItem("iubdc:localRecs") || "{}");
+    const list: LocalRecMeta[] = Array.isArray(all[roundId]) ? all[roundId] : [];
+    all[roundId] = [item, ...list.filter((x) => x.key !== item.key)].slice(0, 12);
+    localStorage.setItem("iubdc:localRecs", JSON.stringify(all));
+  } catch {}
+}
 
 export type Phase =
   | "Lobby"
@@ -74,12 +100,22 @@ export class Studio {
   myPrepNote = "";
   judgePrepChannel: "both" | "gov" | "opp" = "both";
 
-  // Media & mesh
+  // Media, mesh, voice activity & free local recording
   local?: MediaStream;
   mic = false;
   cam = false;
   mesh: RoomMesh;
+  vad: VoiceMonitor;
+  recording = false;
+  recordStarted = 0;
+  private recCtx?: AudioContext;
+  private recNodes: MediaStreamAudioSourceNode[] = [];
+  private recorder?: MediaRecorder;
+  private recChunks: Blob[] = [];
+  private recLabel = "";
 
+  private serverOffset = 0;
+  private hasServerOffset = false;
   private lastMuteSeq = -1;
   private lastPersonalMuteSeq = -1;
   private lastPrepFilterKey = "";
@@ -91,13 +127,106 @@ export class Studio {
   disposed = false;
 
   constructor(public draw: () => void) {
+    this.vad = new VoiceMonitor(() => this.draw());
     this.mesh = new RoomMesh(
-      () => this.draw(),
+      () => {
+        this.syncVoiceMonitor();
+        this.draw();
+      },
       () => {
         clearTimeout(this.signalFlushTimer);
         this.signalFlushTimer = window.setTimeout(() => void this.pulse(), 80);
       },
     );
+  }
+
+  isTalking(uid?: string | null): boolean {
+    return this.vad.isTalking(uid);
+  }
+
+  private syncVoiceMonitor() {
+    const entries: Array<{ uid: string; stream?: MediaStream; enabled: boolean }> = [];
+    if (this.myUid && this.local && this.mic && this.canUnmute) {
+      entries.push({ uid: this.myUid, stream: this.local, enabled: true });
+    }
+    for (const p of this.peers) {
+      if (p.uid === this.myUid) continue;
+      const stream = this.mesh.getStream(p.peer_id);
+      if (stream && p.mic && this.shouldHearPeer(p)) {
+        entries.push({ uid: p.uid, stream, enabled: true });
+      }
+    }
+    this.vad.sync(entries);
+  }
+
+  async startLocalRecording(label = "Full session audio") {
+    if (this.recording) return;
+    if (typeof MediaRecorder === "undefined") {
+      throw Error("This browser does not support audio recording.");
+    }
+    this.recCtx ??= new AudioContext();
+    if (this.recCtx.state === "suspended") await this.recCtx.resume();
+    const dest = this.recCtx.createMediaStreamDestination();
+    this.recNodes = [];
+    const streams: MediaStream[] = [];
+    if (this.local?.getAudioTracks().length) streams.push(this.local);
+    for (const { stream } of this.mesh.allRemoteStreams(this.peerId)) {
+      if (stream.getAudioTracks().length) streams.push(stream);
+    }
+    if (!streams.length) {
+      throw Error("Turn on a microphone (or wait for an active speaker) before starting local recording.");
+    }
+    for (const st of streams) {
+      try {
+        const src = this.recCtx.createMediaStreamSource(st);
+        src.connect(dest);
+        this.recNodes.push(src);
+      } catch {}
+    }
+    this.recChunks = [];
+    this.recLabel = label;
+    const rec = new MediaRecorder(dest.stream, { audioBitsPerSecond: 48000 });
+    rec.ondataavailable = (e) => {
+      if (e.data.size) this.recChunks.push(e.data);
+    };
+    this.recorder = rec;
+    this.recording = true;
+    this.recordStarted = Date.now();
+    rec.start(1000);
+    this.tell("Recording locally on your device (100% free — saved to History).");
+    this.draw();
+  }
+
+  async stopLocalRecording(customLabel?: string) {
+    if (!this.recording || !this.recorder) return;
+    const rec = this.recorder;
+    this.recorder = undefined;
+    this.recording = false;
+    await new Promise<void>((resolve) => {
+      rec.onstop = () => resolve();
+      rec.stop();
+    });
+    for (const n of this.recNodes) {
+      try {
+        n.disconnect();
+      } catch {}
+    }
+    this.recNodes = [];
+    const blob = new Blob(this.recChunks, { type: rec.mimeType || "audio/webm" });
+    this.recChunks = [];
+    const keyTarget = this.id || this.roomId || "local-" + Date.now();
+    const recKey = `rec:${keyTarget}:${Date.now()}`;
+    if (blob.size > 0) {
+      await storage(recKey, blob);
+      saveLocalRecMeta(keyTarget, {
+        key: recKey,
+        label: customLabel || this.recLabel || "Session recording",
+        created: new Date().toISOString(),
+        bytes: blob.size,
+      });
+      this.tell("Recording saved free on this device — play or download anytime in History.");
+    }
+    this.draw();
   }
 
   get rounds() {
@@ -380,6 +509,7 @@ export class Studio {
     }
     this.gate();
     await this.mesh.setLocalStream(this.local);
+    this.syncVoiceMonitor();
     this.draw();
     void this.pulse();
   }
@@ -390,6 +520,7 @@ export class Studio {
     this.mic = false;
     this.cam = false;
     void this.mesh.setLocalStream(undefined);
+    this.syncVoiceMonitor();
     this.draw();
   }
 
@@ -400,6 +531,7 @@ export class Studio {
     this.pulseInFlight = true;
     try {
       const outgoing = this.mesh.drainSignals();
+      const t0 = Date.now();
       const res = await api("roomPulse", {
         id: this.roomId,
         peerId: this.peerId,
@@ -408,6 +540,7 @@ export class Studio {
         watch: this.watchRequested,
         signals: outgoing,
       });
+      const t1 = Date.now();
       if (this.disposed) return;
 
       if (res.closed) {
@@ -494,7 +627,15 @@ export class Studio {
         }
 
         const st = r.live_state || {};
-        const offset = Date.now() - (res.serverNow || Date.now());
+        const rtt = Math.max(0, t1 - t0);
+        const sampleOffset = t1 - ((res.serverNow || t1) + Math.round(rtt / 2));
+        if (!this.hasServerOffset || Math.abs(sampleOffset - this.serverOffset) > 800) {
+          this.serverOffset = sampleOffset;
+          this.hasServerOffset = true;
+        } else {
+          this.serverOffset = Math.round(this.serverOffset * 0.75 + sampleOffset * 0.25);
+        }
+        const offset = this.serverOffset;
         if (st.c) {
           this.c = {
             ...defaults,
@@ -526,6 +667,7 @@ export class Studio {
         this.peers = res.peers;
         this.refreshPrepMeshFilter();
         this.mesh.syncPeers(this.peers, this.peerId, this.myRoomRole);
+        this.syncVoiceMonitor();
       }
       if (Array.isArray(res.signals) && res.signals.length) {
         await this.mesh.handleSignals(res.signals, this.myRoomRole);
@@ -721,8 +863,13 @@ export class Studio {
     clearTimeout(this.signalFlushTimer);
     clearTimeout(this.messageTimer);
     this.notifyLeavePeer();
+    if (this.recording) {
+      void this.stopLocalRecording().catch(() => {});
+    }
+    this.vad.dispose();
     this.local?.getTracks().forEach((t) => t.stop());
     this.mesh.closeAll();
+    void this.recCtx?.close().catch(() => {});
     silence();
   }
 }

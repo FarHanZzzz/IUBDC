@@ -1,22 +1,6 @@
-const local = "http://127.0.0.1:8799/";
-export let deviceAI = false;
-let gatewayVoice = false;
-export async function connectDevice(manual = false) {
-  if (!manual && localStorage.getItem("iubdc.voice") !== "local")
-    return false;
-  try {
-    const response = await fetch(local + "health", {
-      signal: AbortSignal.timeout(manual ? 5500 : 1500),
-      cache: "no-store",
-    });
-    deviceAI =
-      response.ok && ((await response.json()) as { ai?: boolean }).ai === true;
-  } catch {
-    deviceAI = false;
-  }
-  if (deviceAI) localStorage.setItem("iubdc.voice", "local");
-  else localStorage.removeItem("iubdc.voice");
-  return deviceAI;
+export const deviceAI = false;
+export async function connectDevice() {
+  return false;
 }
 type Results = {
   "": {
@@ -85,15 +69,12 @@ export async function api<K extends keyof Results>(
   task: K,
   payload?: unknown,
 ): Promise<Results[K]> {
-  const useDevice =
-    deviceAI &&
-    ["speech", "judge", "transcribe", "reaction", "analysis"].includes(task);
   const r = await fetch(
-    useDevice ? local + task : "/api" + (task ? "?task=" + task : ""),
+    "/api" + (task ? "?task=" + task : ""),
     payload
       ? {
           method: "POST",
-          signal: AbortSignal.timeout(useDevice ? 165000 : 60000),
+          signal: AbortSignal.timeout(60000),
           headers: {
             "x-floorline": "room",
             ...(payload instanceof FormData
@@ -108,10 +89,6 @@ export async function api<K extends keyof Results>(
     throw Error("The room service is unavailable.");
   const value = (await r.json()) as Results[K] & { error?: string };
   if (!r.ok) throw Error(value.error || "Could not reach the room.");
-  if (task === "") {
-    const cfg = value as unknown as Results[""];
-    gatewayVoice = cfg.voice ?? cfg.ai;
-  }
   return value;
 }
 export function storage(
@@ -313,61 +290,8 @@ export async function say(
   text: string,
   judge = false,
   onStart?: () => void,
-  record?: (stream: MediaStream) => void,
 ) {
   silence();
-  const id = generation;
-  if (deviceAI || gatewayVoice) {
-    unlockVoice();
-    const parts = text.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g);
-    const chunks: string[] = [];
-    if (!deviceAI || !parts || parts.join("").trim() !== text.trim())
-      chunks.push(text);
-    else
-      for (const p of parts) {
-        if (!chunks.length || chunks[chunks.length - 1].length > 115)
-          chunks.push(p);
-        else chunks[chunks.length - 1] += p;
-      }
-    const prepare = async (input: string) => {
-      const res = await fetch(deviceAI ? local + "voice" : "/api?task=voice", {
-        method: "POST",
-        headers: { "x-floorline": "room", "content-type": "application/json" },
-        body: JSON.stringify({ text: input, judge }),
-        signal: AbortSignal.timeout(75000),
-      });
-      if (!res.ok) throw Error("Voice service unavailable.");
-      return output!.decodeAudioData(await res.arrayBuffer());
-    };
-    let next = prepare(chunks[0]);
-    const capture = record ? output!.createMediaStreamDestination() : undefined;
-    for (let n = 0; n < chunks.length; n++) {
-      const buffer = await next;
-      if (id !== generation) return;
-      if (output!.state !== "running")
-        throw Error("Enable audio to hear the speaker.");
-      if (n === 0) {
-        if (capture) record?.(capture.stream);
-        onStart?.();
-      }
-      if (n + 1 < chunks.length) {
-        next = prepare(chunks[n + 1]);
-        next.catch(() => {});
-      }
-      const source = output!.createBufferSource();
-      current = source;
-      source.buffer = buffer;
-      source.connect(output!.destination);
-      if (capture) source.connect(capture);
-      await new Promise<void>((resolve) => {
-        source.onended = () => resolve();
-        source.start();
-      });
-      if (id !== generation) return;
-      current = undefined;
-    }
-    return;
-  }
   onStart?.();
   return new Promise<void>((resolve, reject) => {
     if (!window.speechSynthesis)

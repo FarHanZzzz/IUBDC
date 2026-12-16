@@ -65,6 +65,8 @@ import {
   Plus,
   SkipForward,
   AlertTriangle,
+  CircleDot,
+  Square,
 } from "lucide-react";
 import { Studio } from "./studio";
 import { RoundAnalysis } from "./RoundAnalysis";
@@ -309,7 +311,7 @@ export default function Portal({ view }: { view: string }) {
         ? setInterval(() => {
             s.tick();
             if (s.poi) setNow(Date.now());
-          }, 500)
+          }, 250)
         : undefined;
     return () => {
       alive = false;
@@ -485,10 +487,16 @@ export default function Portal({ view }: { view: string }) {
             peerInfo?.display)) ||
       "Open bench";
     const speaking = active && (t.side === side || s.poi === "accepted");
+    const voiceActive = !!primaryUid && s.isTalking(primaryUid);
     return (
       <article
         key={side}
-        className={"person p" + side + (speaking ? " speaking" : "")}
+        className={
+          "person p" +
+          side +
+          (speaking ? " speaking" : "") +
+          (voiceActive ? " discordSpeaking" : "")
+        }
       >
         <div className="portrait">
           {avatarSrc ? (
@@ -507,10 +515,15 @@ export default function Portal({ view }: { view: string }) {
           {side ? <Flag /> : <Landmark />}
           {sides[side]}
         </div>
+        {voiceActive && (
+          <div className="speakingPill" aria-label="Currently speaking">
+            <i /> Speaking
+          </div>
+        )}
         <div className="foot">
           <strong>{displayName}</strong>
-          {speaking ? (
-            <div className="wave">
+          {voiceActive || speaking ? (
+            <div className={"wave" + (voiceActive ? " greenWave" : "")}>
               {[1, 2, 3, 4, 5].map((i) => (
                 <i key={i} />
               ))}
@@ -542,10 +555,13 @@ export default function Portal({ view }: { view: string }) {
     : s.judgeUid
       ? `Judge · ${s.judgeName}`
       : "Judge seat open";
+  const judgeTalking = !!s.judgeUid && s.isTalking(s.judgeUid);
   const judgeView = (
     <div
       className={
-        "judgeSeat" + (judgeCamOn || judgeAvatar ? " hasVideo" : "")
+        "judgeSeat" +
+        (judgeCamOn || judgeAvatar ? " hasVideo" : "") +
+        (judgeTalking ? " discordSpeaking" : "")
       }
     >
       {judgeAvatar && !judgeCamOn && (
@@ -553,7 +569,7 @@ export default function Portal({ view }: { view: string }) {
       )}
       {judgeCamOn && <Film stream={judgeStream} show={judgeCamOn} muted />}
       <div className="judgeTag">
-        <Gavel />
+        {judgeTalking ? <span className="speakDot" /> : <Gavel />}
         <span>{judgeLabel}</span>
         {judgeMicOn && <Mic size={13} />}
       </div>
@@ -805,6 +821,52 @@ export default function Portal({ view }: { view: string }) {
 
           <div className="layout">
             <div className="floor">
+              {/* Sticky Real-Time Synchronized Floor Clock Bar (visible to every speaker at all times!) */}
+              {live && phase !== "Review" && (
+                <div
+                  className={
+                    "liveClockStrip" +
+                    (s.overtime > 0
+                      ? " isOvertime"
+                      : active && s.remaining <= 60
+                        ? " isWarning"
+                        : phase === "Prep"
+                          ? " isPrep"
+                          : "")
+                  }
+                >
+                  <div className="liveClockMeta">
+                    <span className="liveClockPhase">
+                      {phase === "Prep"
+                        ? s.prepPaused
+                          ? "PREP PAUSED"
+                          : "TEAM PREP"
+                        : phase === "Ready"
+                          ? "UP NEXT"
+                          : s.overtime > 0
+                            ? "OVERTIME · JUDGE GRACE"
+                            : `SPEECH ${s.i + 1} OF ${s.rounds.length}`}
+                    </span>
+                    <strong>
+                      {phase === "Prep"
+                        ? c.f === 1
+                          ? "30-Minute AP Preparation"
+                          : "15-Minute BP Preparation"
+                        : `${t.role}${s.ownerOf(s.i) ? " · " + s.ownerOf(s.i) : ""}`}
+                    </strong>
+                  </div>
+                  <div className="liveClockDigits" aria-live="off">
+                    <Timer size={18} />
+                    <span>
+                      {s.overtime > 0
+                        ? "+" + clock(s.overtime)
+                        : active || phase === "Prep"
+                          ? clock(s.remaining)
+                          : clock(t.duration)}
+                    </span>
+                  </div>
+                </div>
+              )}
               <Chamber s={s} card={card} judge={judgeView} />
 
               <div className="tools row spread">
@@ -821,6 +883,29 @@ export default function Portal({ view }: { view: string }) {
                   ) : (
                     <small>Audience spectate mode (mic &amp; camera off)</small>
                   )}
+                  <button
+                    className={"plain" + (s.recording ? " recActive" : "")}
+                    title="Record debate audio free on your device (saved in History, zero cloud storage cost)"
+                    onClick={() =>
+                      run(() =>
+                        s.recording
+                          ? s.stopLocalRecording()
+                          : s.startLocalRecording(
+                              active ? `${t.role} highlight` : "Session audio",
+                            ),
+                      )
+                    }
+                  >
+                    {s.recording ? (
+                      <>
+                        <Square size={14} /> Stop &amp; save clip
+                      </>
+                    ) : (
+                      <>
+                        <CircleDot size={14} /> Record (Free local)
+                      </>
+                    )}
+                  </button>
                   <button
                     className="plain"
                     onClick={() => setModal("Audio & video")}
@@ -982,6 +1067,7 @@ export default function Portal({ view }: { view: string }) {
                         (p.slots.includes(s.i) ||
                           (t.role.includes("reply") &&
                             p.slots.some((idx) => idx % 2 === t.side)));
+                      const isTalkingNow = s.isTalking(p.uid);
                       return (
                         <div
                           key={p.uid}
@@ -989,7 +1075,8 @@ export default function Portal({ view }: { view: string }) {
                             "liveTile" +
                             (p.cam ? " hasCam" : "") +
                             (p.mic ? " micLive" : "") +
-                            (isFloorNow ? " onFloor" : "")
+                            (isFloorNow ? " onFloor" : "") +
+                            (isTalkingNow ? " discordSpeaking" : "")
                           }
                         >
                           {p.cam && p.stream ? (
@@ -1007,6 +1094,11 @@ export default function Portal({ view }: { view: string }) {
                               </span>
                             </div>
                           )}
+                          {isTalkingNow && (
+                            <div className="speakingPill small">
+                              <i /> Speaking
+                            </div>
+                          )}
                           <div className="liveTileFoot">
                             <div>
                               <strong>
@@ -1018,7 +1110,11 @@ export default function Portal({ view }: { view: string }) {
                                 {roleTag}
                               </small>
                             </div>
-                            <span className="liveTileMic">
+                            <span
+                              className={
+                                "liveTileMic" + (isTalkingNow ? " talking" : "")
+                              }
+                            >
                               {p.mic ? <Mic size={14} /> : <MicOff size={14} />}
                             </span>
                           </div>
@@ -1568,7 +1664,8 @@ export default function Portal({ view }: { view: string }) {
                       return (
                         <div key={p.uid} className="participantRow">
                           <div className="participantInfo">
-                            <strong>
+                            <strong className="row" style={{ gap: 6 }}>
+                              {s.isTalking(p.uid) && <span className="speakDot" />}
                               {p.display}
                               {isSelf ? " (you)" : ""}
                             </strong>

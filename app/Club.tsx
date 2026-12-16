@@ -52,7 +52,7 @@ import {
   order,
   speakerSlots,
 } from "./debate";
-import { api, say, silence } from "./media";
+import { api, say, silence, storage } from "./media";
 import {
   themes,
   count,
@@ -63,10 +63,242 @@ import {
   ddURL,
   helloURL,
 } from "./library";
-import { Directory, Account, Credentials, Avatar } from "./Community";
+import { Directory, Account, Credentials, Avatar, Scores } from "./Community";
 import { request } from "./sessionClient";
 import { validateGmail } from "./emailValidation";
-import type { Studio } from "./studio";
+import { getLocalRecordings, type LocalRecMeta, type Studio } from "./studio";
+import type { Ballot } from "./score";
+
+function LocalRecPlayer({ rec }: { rec: LocalRecMeta }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    let alive = true;
+    let objUrl = "";
+    storage(rec.key)
+      .then((blob) => {
+        if (alive && blob) {
+          objUrl = URL.createObjectURL(blob);
+          setUrl(objUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [rec.key]);
+  if (!url) return null;
+  return (
+    <div className="localRecRow">
+      <div>
+        <strong>{rec.label}</strong>
+        <small style={{ display: "block", color: "#51645d" }}>
+          Saved free on this device · {Math.max(1, Math.round(rec.bytes / 1024))} KB
+        </small>
+      </div>
+      <audio controls src={url} />
+      <a className="plain" href={url} download={rec.label.replace(/\W+/g, "_") + ".webm"}>
+        Download
+      </a>
+    </div>
+  );
+}
+
+type HistorySession = {
+  id: string;
+  owner?: string;
+  created: string;
+  format: number;
+  judge: string;
+  motion: string;
+  speakers: string[];
+  ballot?: Ballot;
+  state: string;
+  turns: number;
+  host: string;
+  log?: {
+    role: string;
+    speaker?: string;
+    seconds: number;
+    text?: string;
+    highlights?: { at: number; label: string }[];
+  }[];
+  verdict?: string;
+};
+
+function HistoryFeed({ me }: { me?: Club["me"] }) {
+  const [rows, setRows] = useState<HistorySession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    const t = setTimeout(() => {
+      request("archive&history=1&q=" + encodeURIComponent(q))
+        .then((res) => {
+          if (alive) setRows(res.sessions || []);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (alive) setLoading(false);
+        });
+    }, 150);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [q]);
+
+  const filtered = onlyMine && me
+    ? rows.filter(
+        (r) =>
+          r.owner === me.uid ||
+          (r.speakers || []).some(
+            (sp) => sp.toLowerCase() === me.display.toLowerCase(),
+          ) ||
+          r.judge.toLowerCase() === me.display.toLowerCase(),
+      )
+    : rows;
+
+  return (
+    <div className="fields">
+      <div className="panel row spread" style={{ flexWrap: "wrap", gap: 12 }}>
+        <div className="searchbox" style={{ flex: "1 1 260px" }}>
+          <Search />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search completed debates by motion, speaker, judge, or winner"
+            aria-label="Search debate history"
+          />
+        </div>
+        <div className="toggle">
+          <button
+            type="button"
+            className={!onlyMine ? "on" : ""}
+            onClick={() => setOnlyMine(false)}
+          >
+            All completed ({rows.length})
+          </button>
+          <button
+            type="button"
+            className={onlyMine ? "on" : ""}
+            onClick={() => setOnlyMine(true)}
+          >
+            My debates
+          </button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="blank">Loading completed debate history…</div>
+      ) : !filtered.length ? (
+        <div className="blank">
+          <History />
+          <h2>No completed debates yet</h2>
+          <p>
+            Every completed session automatically records its motion, speakers,
+            Judge rubric scores, feedback cards, and strong moments here.
+          </p>
+          <a className="gold" href="/setup">
+            Set up a debate
+          </a>
+        </div>
+      ) : (
+        filtered.map((r) => {
+          const log = Array.isArray(r.log) ? r.log : [];
+          const moments = log.flatMap((sp) =>
+            (sp.highlights || []).map((h) => ({
+              speaker: sp.speaker || sp.role,
+              role: sp.role,
+              at: h.at,
+              label: h.label,
+            })),
+          );
+          const localRecs = getLocalRecordings(r.id);
+          return (
+            <article className="panel historyCard" key={r.id}>
+              <div className="row spread">
+                <small>
+                  {new Date(r.created).toLocaleString()} · {formats[r.format]} ·
+                  Judge: {r.judge || "Human judge"}
+                </small>
+                <span className="roomBadge">
+                  {r.ballot?.winner ? `${r.ballot.winner} won` : r.state}
+                </span>
+              </div>
+              <h2 style={{ margin: 0 }}>{r.motion}</h2>
+              {r.speakers?.length > 0 && (
+                <small>
+                  Speakers: {Array.from(new Set(r.speakers.filter(Boolean))).join(" · ")}
+                </small>
+              )}
+
+              {r.ballot ? (
+                <Scores format={r.format} ballot={r.ballot} />
+              ) : r.verdict ? (
+                <div className="judgeReasonCard">
+                  <small>Judge’s remarks</small>
+                  <p>{r.verdict}</p>
+                </div>
+              ) : null}
+
+              {moments.length > 0 && (
+                <div>
+                  <small style={{ display: "block", marginBottom: 6, fontWeight: 600 }}>
+                    Strong moments &amp; Judge highlights
+                  </small>
+                  <div className="historyMoments">
+                    {moments.map((m, idx) => (
+                      <span className="momentChip" key={idx}>
+                        <Gavel size={12} />
+                        {clock(m.at)} · {m.speaker} · {m.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {localRecs.length > 0 && (
+                <div className="fields">
+                  <small style={{ fontWeight: 600 }}>
+                    Saved recordings on this device (Free local storage)
+                  </small>
+                  {localRecs.map((rec) => (
+                    <LocalRecPlayer key={rec.key} rec={rec} />
+                  ))}
+                </div>
+              )}
+
+              {log.length > 0 && (
+                <details>
+                  <summary>
+                    Speech timeline ({log.length} speech
+                    {log.length === 1 ? "" : "es"})
+                  </summary>
+                  <div className="fields" style={{ marginTop: 8 }}>
+                    {log.map((sp, i) => (
+                      <div key={i} className="row spread line">
+                        <div>
+                          <strong>{sp.role}</strong>
+                          {sp.speaker && <small> · {sp.speaker}</small>}
+                        </div>
+                        <small>{clock(sp.seconds)}</small>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </article>
+          );
+        })
+      )}
+    </div>
+  );
+}
 
 export function Brand() {
   return (
@@ -1106,7 +1338,7 @@ export function ClubPages({
       >
         <p>
           {view === "history"
-            ? "Recordings and reviews on this device"
+            ? "Completed debate track record, Judge scorecards, feedback remarks, and free local recordings"
             : view === "profile"
               ? name
               : "Online competition at IUBDC"}
@@ -1119,40 +1351,7 @@ export function ClubPages({
           </p>
         )}
         {view === "history" ? (
-          <>
-            {!s.history.length && (
-              <div className="blank">
-                <History />
-                <h2>Your first round starts here</h2>
-                <p>
-                  Host a debate to replay speeches and review the arguments.
-                </p>
-                <a className="gold" href="/setup">
-                  Set up a debate
-                </a>
-              </div>
-            )}
-            {s.history.map((r) => (
-              <div className="motionRow" key={r.id}>
-                <small>
-                  {new Date(r.date).toLocaleString()} · {formats[r.c.f]} ·{" "}
-                  {r.log.length} speeches
-                </small>
-                <h2>{chosen(r.c).title}</h2>
-                <div className="row">
-                  <button onClick={() => review(r)}>Round analysis</button>
-                  <button
-                    onClick={() => {
-                      if (confirm("Delete the saved round and its audio?"))
-                        s.remove(r);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-          </>
+          <HistoryFeed me={me} />
         ) : !club || (!me && view === "profile") ? (
           <Account />
         ) : view === "profile" && me ? (
@@ -1398,6 +1597,7 @@ export function ClubPages({
                   <select name="format" defaultValue="1">
                     <option value="0">Quick duel</option>
                     <option value="1">Asian Parliamentary</option>
+                    <option value="2">British Parliamentary</option>
                   </select>
                 </label>
                 <label>

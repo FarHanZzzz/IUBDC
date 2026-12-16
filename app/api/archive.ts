@@ -36,25 +36,28 @@ export async function listing(db: DB, req: Request, u: URL) {
     });
   }
   const q = text(u.searchParams.get("q"), 120);
+  const historyMode = u.searchParams.get("history") === "1";
   const offset =
     Math.min(100000, Math.max(0, Number(u.searchParams.get("page")) || 0)) * 12;
   const rows = (
     await db.query(
-      `SELECT r.id,r.created,r.format,r.judge,r.motion,r.speakers,r.ballot,
+      `SELECT r.id,r.owner,r.created,r.format,r.judge,r.motion,r.speakers,r.ballot,
  CASE WHEN state='Live' AND updated < now()-interval '2 hours' THEN 'Interrupted' ELSE state END AS state,
  jsonb_array_length(log) AS turns,coalesce(m.display,'Former member') AS host,
  ARRAY(SELECT turn FROM media WHERE round_id=r.id AND kind='image' ORDER BY turn) AS images,
  ARRAY(SELECT turn FROM media WHERE round_id=r.id AND kind='audio') AS clips
- ${id ? ",r.log,r.verdict" : ""} FROM rounds r LEFT JOIN members m ON m.uid=r.owner
- WHERE ($1::uuid IS NULL OR r.id=$1) AND position(lower($2) in lower(concat_ws(' ',r.motion,r.speakers::text,m.display,r.ballot->>'winner')))>0
- ORDER BY r.created DESC LIMIT 13 OFFSET $3`,
+ ${id || historyMode ? ",r.log,r.verdict" : ""} FROM rounds r LEFT JOIN members m ON m.uid=r.owner
+ WHERE ($1::uuid IS NULL OR r.id=$1)
+   ${historyMode ? "AND (r.state='Closed' OR r.ballot IS NOT NULL OR jsonb_array_length(r.log)>0)" : ""}
+   AND position(lower($2) in lower(concat_ws(' ',r.motion,r.speakers::text,m.display,r.judge,r.ballot->>'winner')))>0
+ ORDER BY r.created DESC LIMIT ${historyMode ? 50 : 13} OFFSET $3`,
       [id, q, offset],
     )
   ).rows;
   return reply({
-    sessions: rows.slice(0, 12),
-    more: rows.length > 12,
-    rooms: !id && offset === 0 ? await activeRooms(db, me, q) : [],
+    sessions: historyMode ? rows : rows.slice(0, 12),
+    more: historyMode ? false : rows.length > 12,
+    rooms: !id && !historyMode && offset === 0 ? await activeRooms(db, me, q) : [],
   });
 }
 export async function record(db: DB, req: Request, u: URL, body: any) {
@@ -68,7 +71,7 @@ export async function record(db: DB, req: Request, u: URL, body: any) {
       [0, 1, 2].includes(format) &&
         text(body.motion, 6000) &&
         body.consent === true &&
-        ["Self-review", "AI judge", "Human judge"].includes(judge),
+        text(judge, 80).length > 0,
       "Confirm public recording and round details.",
     );
     const speakers = order(format, 60).map((_, i) =>

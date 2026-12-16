@@ -1190,17 +1190,46 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       state.verdict = b.winner + " wins. " + b.reason;
       state.phase = "Complete";
       state.end = 0;
+      const turns = order(r.format, Number(state.c?.seconds || 120));
+      const finalSpeakers = turns.map(
+        (t, idx) => state.c?.names?.[String(idx)] || t.team,
+      );
+      const finalJudge = r.judge_name || me.display || "Human judge";
       if (r.round_id) {
         await db.query(
-          `UPDATE rounds SET log=$2::jsonb,verdict=$3,ballot=$4::jsonb,state='Closed',updated=now()
+          `UPDATE rounds SET log=$2::jsonb,verdict=$3,ballot=$4::jsonb,judge=$5,speakers=$6::jsonb,state='Closed',updated=now()
            WHERE id=$1`,
           [
             r.round_id,
             JSON.stringify(state.log),
             state.verdict,
             JSON.stringify(b),
+            finalJudge,
+            JSON.stringify(finalSpeakers),
           ],
         );
+      } else {
+        const newRoundId = crypto.randomUUID();
+        state.id = newRoundId;
+        await db.query(
+          `INSERT INTO rounds(id,owner,motion,format,judge,speakers,log,verdict,ballot,state)
+           VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9::jsonb,'Closed')`,
+          [
+            newRoundId,
+            r.owner,
+            r.motion,
+            r.format,
+            finalJudge,
+            JSON.stringify(finalSpeakers),
+            JSON.stringify(state.log),
+            state.verdict,
+            JSON.stringify(b),
+          ],
+        );
+        await db.query("UPDATE rooms SET round_id=$2 WHERE id=$1", [
+          id,
+          newRoundId,
+        ]);
       }
       await db.query(
         "UPDATE rooms SET stage='Complete',live_state=$2::jsonb,updated=now() WHERE id=$1",

@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "IUBDC · Debate Club",
     short_name: "IUBDC",
     description:
-      "Live parliamentary debate studio with AI practice, open sessions, and club tournaments.",
+      "Live parliamentary debate studio with human-vs-human chambers, open sessions, motion research briefs, and club tournaments.",
     start_url: "/",
     scope: "/",
     display: "standalone",

@@ -18,10 +18,12 @@ import { clock, formats, type Speech } from "./debate";
 import { request } from "./sessionClient";
 import { checkGmailPair, validateGmail } from "./emailValidation";
 import {
+  STANDARD_CHECKLIST,
   calculate,
   metrics,
   teamsFor,
   type Ballot,
+  type CustomCriterion,
   type Metric,
 } from "./score";
 
@@ -845,11 +847,40 @@ export function BallotForm({
   format: number;
   onSave: (value: Ballot) => void | Promise<void>;
 }) {
-  const [metric, set] = useState<Metric>(format === 2 ? "bp" : "schools");
+  const [metric, set] = useState<Metric>("checklist");
+  const teams = teamsFor(format);
+  const [checked, setChecked] = useState<string[][]>(() => teams.map(() => []));
+  const [bonuses, setBonuses] = useState<number[]>(() => teams.map(() => 0));
+  const [customCriteria, setCustomCriteria] = useState<CustomCriterion[]>([
+    { label: "Arguments & Logic", cap: 40 },
+    { label: "Rebuttal & Clash", cap: 30 },
+    { label: "Delivery & Strategy", cap: 30 },
+  ]);
+  const [teamFeedback, setTeamFeedback] = useState<string[]>(() =>
+    teams.map(() => ""),
+  );
   const [error, tell] = useState(""),
     [busy, wait] = useState(false);
-  const teams = teamsFor(format),
-    rubric = metrics[metric];
+  const rubric = metrics[metric];
+
+  const checklistTotal = (teamIdx: number) =>
+    (checked[teamIdx] || []).reduce((sum, id) => {
+      const found = STANDARD_CHECKLIST.find((x) => x.id === id);
+      return sum + (found?.points || 0);
+    }, 0) + (bonuses[teamIdx] || 0);
+
+  const toggleItem = (teamIdx: number, itemId: string) => {
+    setChecked((prev) =>
+      prev.map((arr, i) =>
+        i !== teamIdx
+          ? arr
+          : arr.includes(itemId)
+            ? arr.filter((x) => x !== itemId)
+            : [...arr, itemId],
+      ),
+    );
+  };
+
   return (
     <form
       className="ballot"
@@ -858,71 +889,276 @@ export function BallotForm({
         const data = new FormData(e.currentTarget);
         tell("");
         wait(true);
-        const marks = teams.map((_, i) =>
-          rubric.caps.map((_, k) => Number(data.get(i + "-" + k))),
-        );
         try {
-          await onSave(
-            calculate(format, { metric, marks, reason: data.get("reason") }),
-          );
-        } catch (e) {
-          tell((e as Error).message);
+          let payload: any;
+          if (metric === "checklist") {
+            payload = {
+              metric: "checklist",
+              checked,
+              bonuses,
+              teamFeedback,
+              reason: data.get("reason"),
+            };
+          } else if (metric === "custom") {
+            const marks = teams.map((_, i) =>
+              customCriteria.map((_, k) => Number(data.get(`c-${i}-${k}`))),
+            );
+            payload = {
+              metric: "custom",
+              customCriteria,
+              marks,
+              teamFeedback,
+              reason: data.get("reason"),
+            };
+          } else {
+            const marks = teams.map((_, i) =>
+              rubric.caps.map((_, k) => Number(data.get(i + "-" + k))),
+            );
+            payload = {
+              metric,
+              marks,
+              teamFeedback,
+              reason: data.get("reason"),
+            };
+          }
+          await onSave(calculate(format, payload));
+        } catch (err) {
+          tell((err as Error).message);
         } finally {
           wait(false);
         }
       }}
     >
-      {format !== 2 && (
-        <label>
-          Scoring method
-          <select
-            value={metric}
-            onChange={(e) => set(e.target.value as Metric)}
-          >
-            <option value="schools">World Schools–inspired</option>
-            <option value="manual">Manual · 100 points</option>
-          </select>
-        </label>
-      )}
-      <small>
-        {format === 2
-          ? "Rank each team once, from first to fourth. Points are 3, 2, 1 and 0."
-          : metric === "schools"
-            ? "Team practice template. Weigh arguments, delivery and strategy."
-            : "Award each bench up to 100 points. Explain your criteria below."}
-      </small>
-      {teams.map((team, i) => (
-        <fieldset key={team + metric}>
-          <legend>{team}</legend>
-          <div className="row">
-            {rubric.labels.map((label, k) => (
-              <label key={k}>
-                {label} / {rubric.caps[k]}
+      <label>
+        Judge rubric
+        <select
+          value={metric}
+          onChange={(e) => set(e.target.value as Metric)}
+        >
+          <option value="checklist">Standardized checklist (tick to score)</option>
+          <option value="custom">Custom judge rubric (your own criteria)</option>
+          {format === 2 ? (
+            <option value="bp">BP placement (1st – 4th)</option>
+          ) : (
+            <>
+              <option value="schools">World Schools (Content / Style / Strategy)</option>
+              <option value="manual">Manual total (0 – 100 pts)</option>
+            </>
+          )}
+        </select>
+      </label>
+
+      {metric === "checklist" && (
+        <div className="fields">
+          <small>
+            Tick the capabilities each team demonstrated. Points total
+            automatically (out of 100).
+          </small>
+          {teams.map((team, i) => (
+            <fieldset key={team + "-chk"} className="rubricBox">
+              <legend>
+                {team} · <strong>{checklistTotal(i)} pts</strong>
+              </legend>
+              <div className="checklistGrid">
+                {STANDARD_CHECKLIST.map((item) => (
+                  <label key={item.id} className="checkItem">
+                    <input
+                      type="checkbox"
+                      checked={(checked[i] || []).includes(item.id)}
+                      onChange={() => toggleItem(i, item.id)}
+                    />
+                    <span>
+                      {item.label} <small>(+{item.points})</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <label className="tieRow">
+                Tie-breaker adjustment (-5 to +5)
                 <input
-                  name={i + "-" + k}
                   type="number"
+                  min={-5}
+                  max={5}
                   step={1}
-                  required
-                  min={format === 2 ? 1 : 0}
-                  max={rubric.caps[k]}
+                  value={bonuses[i] || 0}
+                  onChange={(e) => {
+                    const n = Math.max(-5, Math.min(5, Number(e.target.value) || 0));
+                    setBonuses((prev) => prev.map((v, idx) => (idx === i ? n : v)));
+                  }}
                 />
               </label>
+              <input
+                type="text"
+                maxLength={500}
+                placeholder={`Optional remark for ${team}…`}
+                value={teamFeedback[i] || ""}
+                onChange={(e) =>
+                  setTeamFeedback((prev) =>
+                    prev.map((v, idx) => (idx === i ? e.target.value : v)),
+                  )
+                }
+              />
+            </fieldset>
+          ))}
+        </div>
+      )}
+
+      {metric === "custom" && (
+        <div className="fields">
+          <small>
+            Define your own scoring criteria (up to 6), then score each team.
+          </small>
+          <div className="customCriteriaEditor">
+            {customCriteria.map((cr, idx) => (
+              <div key={idx} className="row customCritRow">
+                <input
+                  type="text"
+                  maxLength={48}
+                  value={cr.label}
+                  placeholder="Criterion name"
+                  required
+                  onChange={(e) =>
+                    setCustomCriteria((prev) =>
+                      prev.map((item, k) =>
+                        k === idx ? { ...item, label: e.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={cr.cap}
+                  aria-label="Max points"
+                  required
+                  onChange={(e) =>
+                    setCustomCriteria((prev) =>
+                      prev.map((item, k) =>
+                        k === idx
+                          ? { ...item, cap: Math.max(1, Math.min(100, Number(e.target.value) || 10)) }
+                          : item,
+                      ),
+                    )
+                  }
+                />
+                {customCriteria.length > 1 && (
+                  <button
+                    type="button"
+                    className="plain danger"
+                    onClick={() =>
+                      setCustomCriteria((prev) => prev.filter((_, k) => k !== idx))
+                    }
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             ))}
+            {customCriteria.length < 6 && (
+              <button
+                type="button"
+                className="plain"
+                onClick={() =>
+                  setCustomCriteria((prev) => [
+                    ...prev,
+                    { label: `Criterion ${prev.length + 1}`, cap: 20 },
+                  ])
+                }
+              >
+                + Add rubric criterion
+              </button>
+            )}
           </div>
-        </fieldset>
-      ))}
+          {teams.map((team, i) => (
+            <fieldset key={team + "-custom"} className="rubricBox">
+              <legend>{team}</legend>
+              <div className="row">
+                {customCriteria.map((cr, k) => (
+                  <label key={k}>
+                    {cr.label || `Criterion ${k + 1}`} / {cr.cap}
+                    <input
+                      name={`c-${i}-${k}`}
+                      type="number"
+                      step={1}
+                      required
+                      min={0}
+                      max={cr.cap}
+                    />
+                  </label>
+                ))}
+              </div>
+              <input
+                type="text"
+                maxLength={500}
+                placeholder={`Optional remark for ${team}…`}
+                value={teamFeedback[i] || ""}
+                onChange={(e) =>
+                  setTeamFeedback((prev) =>
+                    prev.map((v, idx) => (idx === i ? e.target.value : v)),
+                  )
+                }
+              />
+            </fieldset>
+          ))}
+        </div>
+      )}
+
+      {metric !== "checklist" && metric !== "custom" && (
+        <>
+          <small>
+            {metric === "bp"
+              ? "Rank each team once, from first to fourth. Points are 3, 2, 1 and 0."
+              : metric === "schools"
+                ? "Weigh Content, Style and Strategy for each bench."
+                : "Award each bench up to 100 points."}
+          </small>
+          {teams.map((team, i) => (
+            <fieldset key={team + metric} className="rubricBox">
+              <legend>{team}</legend>
+              <div className="row">
+                {rubric.labels.map((label, k) => (
+                  <label key={k}>
+                    {label} / {rubric.caps[k]}
+                    <input
+                      name={i + "-" + k}
+                      type="number"
+                      step={1}
+                      required
+                      min={metric === "bp" ? 1 : 0}
+                      max={rubric.caps[k]}
+                    />
+                  </label>
+                ))}
+              </div>
+              <input
+                type="text"
+                maxLength={500}
+                placeholder={`Optional remark for ${team}…`}
+                value={teamFeedback[i] || ""}
+                onChange={(e) =>
+                  setTeamFeedback((prev) =>
+                    prev.map((v, idx) => (idx === i ? e.target.value : v)),
+                  )
+                }
+              />
+            </fieldset>
+          ))}
+        </>
+      )}
+
       <label>
-        Reason for decision
+        Judge’s overall remarks &amp; reason for decision
         <textarea
           name="reason"
           required
           maxLength={2000}
-          placeholder="Which clash decided the round?"
+          placeholder="Which clash decided the round? Key feedback for both benches…"
         />
       </label>
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} className="primary">
-        Submit ballot
+        Submit official ballot
       </button>
     </form>
   );
@@ -934,7 +1170,10 @@ export function Scores({
   ballot: Ballot;
   format: number;
 }) {
-  const m = metrics[b.metric];
+  const m = metrics[b.metric] || metrics.manual;
+  const checklistLabels = new Map<string, string>(
+    STANDARD_CHECKLIST.map((x) => [x.id, x.label]),
+  );
   return (
     <section className="scores">
       <h3>
@@ -943,16 +1182,44 @@ export function Scores({
       </h3>
       <small>{m.title}</small>
       {teamsFor(f).map((team, i) => (
-        <div className="scoreRow" key={team}>
-          <div>
-            {team}
-            <small>
-              {m.labels.map((l, k) => l + " " + b.marks[i][k]).join(" · ")}
-            </small>
+        <div className="scoreCardTeam" key={team}>
+          <div className="scoreRow">
+            <div>
+              <strong>{team}</strong>
+              {b.metric === "custom" && b.customCriteria ? (
+                <small>
+                  {b.customCriteria
+                    .map((c, k) => `${c.label} ${b.marks[i]?.[k] ?? 0}/${c.cap}`)
+                    .join(" · ")}
+                </small>
+              ) : b.metric !== "checklist" ? (
+                <small>
+                  {m.labels.map((l, k) => l + " " + (b.marks[i]?.[k] ?? 0)).join(" · ")}
+                </small>
+              ) : null}
+            </div>
+            <b>{b.totals[i]} pts</b>
           </div>
-          <b>{b.totals[i]} pts</b>
+          {b.metric === "checklist" && b.checked?.[i]?.length ? (
+            <div className="tickBadges">
+              {b.checked[i].map((id) => (
+                <span key={id} className="tickBadge">
+                  ✓ {checklistLabels.get(id) || id}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {b.teamFeedback?.[i] && (
+            <p className="teamRemark">“{b.teamFeedback[i]}”</p>
+          )}
         </div>
       ))}
+      {b.reason && (
+        <div className="judgeReasonCard">
+          <small>Judge’s remarks</small>
+          <p>{b.reason}</p>
+        </div>
+      )}
     </section>
   );
 }
