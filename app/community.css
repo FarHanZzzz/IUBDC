@@ -718,3 +718,70 @@
   flex-direction: column;
   gap: 6px;
 }
+
+
+/* Speaker profile portraits, Judge avatar, Overtime, Prep Breakout & Active Session Lock */
+.roomView .hall .portrait img.memberPortrait {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+.judgeSeat .judgeAvatarBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  opacity: 0.92;
+}
+.liveTileAvatar {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+.liveTile.onFloor {
+  border-color: #f4c96b;
+  box-shadow: 0 0 0 2px rgba(244, 201, 107, 0.42);
+}
+.floorClock.overtime strong,
+.overtimeText {
+  color: #dc2626 !important;
+}
+.prepBreakout {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-left: 4px solid #115845;
+}
+.prepBreakout h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.02rem;
+}
+.prepBreakout textarea {
+  width: 100%;
+  min-height: 110px;
+  resize: vertical;
+  font-family: inherit;
+}
+.activeSessionBanner {
+  grid-column: 1 / -1;
+  border-left: 4px solid #d4a84f;
+  background: #fdf9ef;
+  gap: 16px;
+}
+.activeSessionBanner p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: #42564f;
+}

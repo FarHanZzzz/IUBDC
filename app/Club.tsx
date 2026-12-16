@@ -2090,7 +2090,17 @@ export function Setup({
               No invite link required — debaters and a Human Judge can join
               directly from Debate Sessions and turn on their camera and mic.
             </small>
-            {problem && <p role="alert">{problem}</p>}
+            {problem && (
+              <div role="alert" className="fields">
+                <p>{problem}</p>
+                {problem.includes("Debate Sessions") ||
+                problem.includes("active debate session") ? (
+                  <a className="gold" href="/sessions">
+                    Go to Debate Sessions
+                  </a>
+                ) : null}
+              </div>
+            )}
             {!club?.me ? (
               <a
                 className="greenBtn"
@@ -2318,25 +2328,35 @@ export function Chamber({
           </div>
         </div>
       ))}
-      <div className="floorClock">
+      <div className={"floorClock" + (s.overtime > 0 ? " overtime" : "")}>
         <small>
           {s.phase === "Prep"
-            ? "Preparation"
+            ? s.prepPaused
+              ? "Prep paused"
+              : "Team preparation"
             : s.phase === "Complete"
               ? "Round complete"
               : s.phase === "Lobby"
                 ? "First speaker"
-                : "Speech " + (s.i + 1) + " of " + scheduled.length}
+                : s.overtime > 0
+                  ? "Overtime · Judge grace"
+                  : "Speech " + (s.i + 1) + " of " + scheduled.length}
         </small>
         <strong>
           {s.phase === "Complete"
             ? "✓"
-            : clock(
-                s.active || s.phase === "Prep" ? s.remaining : role.duration,
-              )}
+            : s.overtime > 0
+              ? "+" + clock(s.overtime)
+              : clock(
+                  s.active || s.phase === "Prep" ? s.remaining : role.duration,
+                )}
         </strong>
         <span>
-          {s.phase === "Complete" ? "Review available" : role.role}
+          {s.phase === "Complete"
+            ? "Review available"
+            : s.phase === "Prep"
+              ? "Private Gov & Opp breakouts"
+              : role.role}
         </span>
       </div>
     </div>

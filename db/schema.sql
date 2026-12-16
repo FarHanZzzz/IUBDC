@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS rooms(
  mute_locked boolean NOT NULL DEFAULT false,
  kicked jsonb NOT NULL DEFAULT '[]'::jsonb,
  spectator_uids jsonb NOT NULL DEFAULT '[]'::jsonb,
+ joined_uids jsonb NOT NULL DEFAULT '[]'::jsonb,
  host_participates boolean NOT NULL DEFAULT true,
  created timestamptz DEFAULT now(),
  updated timestamptz DEFAULT now()
@@ -73,6 +74,7 @@ ALTER TABLE rooms ADD COLUMN IF NOT EXISTS mute_seq integer NOT NULL DEFAULT 0;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS mute_locked boolean NOT NULL DEFAULT false;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS kicked jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS spectator_uids jsonb NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS joined_uids jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE rooms ADD COLUMN IF NOT EXISTS host_participates boolean NOT NULL DEFAULT true;
 CREATE INDEX IF NOT EXISTS rooms_updated ON rooms(updated DESC);
 CREATE TABLE IF NOT EXISTS room_peers(

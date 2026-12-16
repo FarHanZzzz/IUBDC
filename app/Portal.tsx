@@ -11,7 +11,16 @@ import {
 } from "./Club";
 import { Sessions, BallotForm, Scores, Account } from "./Community";
 import { api, silence, say, storage } from "./media";
-import { chosen, formats, clock, order, tips, sides, type Round, type Speech } from "./debate";
+import {
+  chosen,
+  formats,
+  clock,
+  order,
+  tips,
+  sides,
+  type Round,
+  type Speech,
+} from "./debate";
 import { getSaved, toggleSaved } from "./library";
 import {
   useEffect,
@@ -38,7 +47,6 @@ import {
   X,
   Check,
   Landmark,
-  Volume2,
   ExternalLink,
   Headphones,
   Hand,
@@ -54,6 +62,9 @@ import {
   Lock,
   Unlock,
   LogOut,
+  Plus,
+  SkipForward,
+  AlertTriangle,
 } from "lucide-react";
 import { Studio } from "./studio";
 import { RoundAnalysis } from "./RoundAnalysis";
@@ -85,15 +96,22 @@ function Film({
   );
 }
 
-function RemoteAudio({ stream }: { stream: MediaStream }) {
+function RemoteAudio({
+  stream,
+  muted,
+}: {
+  stream: MediaStream;
+  muted: boolean;
+}) {
   const ref = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     el.srcObject = stream;
-    el.play().catch(() => {});
-  }, [stream]);
-  return <audio ref={ref} autoPlay playsInline />;
+    el.muted = muted;
+    if (!muted) el.play().catch(() => {});
+  }, [stream, muted]);
+  return <audio ref={ref} autoPlay muted={muted} playsInline />;
 }
 
 function Clip({ id }: { id: string }) {
@@ -226,6 +244,7 @@ export default function Portal({ view }: { view: string }) {
   const [, draw] = useReducer((x) => x + 1, 0);
   const [s] = useState(() => new Studio(draw));
   const [modal, setModal] = useState("");
+  const [leaveTarget, setLeaveTarget] = useState("/sessions");
   const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState(0);
   const [record, setRecord] = useState<Round>();
@@ -235,6 +254,16 @@ export default function Portal({ view }: { view: string }) {
   const [swapA, setSwapA] = useState(0);
   const [swapB, setSwapB] = useState(1);
   const [startWithPrep, setStartWithPrep] = useState(false);
+  const [prepDraft, setPrepDraft] = useState("");
+  const prepSaveTimer = useRef<number | undefined>(undefined);
+  const prepEditing = useRef(false);
+
+  // Sync incoming team prep notes when user isn't actively typing
+  useEffect(() => {
+    if (!prepEditing.current && s.myPrepNote !== prepDraft) {
+      setPrepDraft(s.myPrepNote);
+    }
+  }, [s.myPrepNote]);
 
   useEffect(() => {
     const qs = new URLSearchParams(location.search);
@@ -289,6 +318,49 @@ export default function Portal({ view }: { view: string }) {
     };
   }, [s, view]);
 
+  // Warn before leaving an active debate room (tab close, refresh, or clicking site navigation links)
+  useEffect(() => {
+    if (view !== "room") return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (s.inActiveRoom) {
+        e.preventDefault();
+        e.returnValue =
+          "If you leave this debate room, you will be marked outside the chamber.";
+      }
+    };
+    const onPageHide = () => {
+      if (s.inActiveRoom) s.notifyLeavePeer();
+    };
+    const onLinkClick = (e: MouseEvent) => {
+      if (!s.inActiveRoom) return;
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === "_blank") return;
+      const href = anchor.getAttribute("href") || "";
+      if (
+        !href ||
+        href.startsWith("#") ||
+        href.startsWith("tel:") ||
+        href.startsWith("mailto:") ||
+        href.startsWith("/room")
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaveTarget(href);
+      setModal("Leave room warning");
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("click", onLinkClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("click", onLinkClick, true);
+    };
+  }, [s, view]);
+
   const { c, phase, current: t, active } = s;
   const m = chosen(c);
   const lobby = phase === "Lobby";
@@ -325,16 +397,20 @@ export default function Portal({ view }: { view: string }) {
   const localMedia = (kind: "mic" | "cam") => {
     const audio = kind === "mic";
     const on = s[kind];
-    const locked = audio && !s.canUnmute && !on;
+    const micLocked = audio && !s.canUnmute && !on;
+    const camLocked = !audio && !s.canShowCam && !on;
+    const locked = micLocked || camLocked;
     const label = audio
-      ? locked
+      ? micLocked
         ? "Microphones locked by Judge"
         : on
           ? "Mute microphone"
           : "Enable microphone"
-      : on
-        ? "Turn camera off"
-        : "Turn camera on";
+      : camLocked
+        ? "Camera opens on your speaking turn"
+        : on
+          ? "Turn camera off"
+          : "Turn camera on";
     return (
       <button
         className={"circle " + (on ? "enabled" : "")}
@@ -344,7 +420,7 @@ export default function Portal({ view }: { view: string }) {
         onClick={audio ? mic : camera}
       >
         {audio ? (
-          locked ? (
+          micLocked ? (
             <Lock />
           ) : on ? (
             <Mic />
@@ -361,13 +437,17 @@ export default function Portal({ view }: { view: string }) {
   };
 
   // Resolve active speaker card per side (0 = Government, 1 = Opposition)
+  // Shows the active speaker's real profile picture when camera is off, and live face when camera is on!
   const card = (side: number) => {
     const sideSlotEntries = Object.entries(s.roster).filter(
       ([k]) => Number(k) % 2 === side,
     );
     const activeTurnOwner =
-      t.side === side ? s.slotOwner(s.i) : undefined;
-    // Pick the active floor speaker, or an online speaker on that side with cam on, or the first seated speaker on that side
+      t.side === side
+        ? t.role.includes("reply")
+          ? sideSlotEntries[0]?.[1]
+          : s.slotOwner(s.i)
+        : undefined;
     const onlineSidePeers = sideSlotEntries
       .map(([, v]) => s.peers.find((p) => p.uid === v.uid))
       .filter((p): p is NonNullable<typeof p> => !!p);
@@ -386,8 +466,13 @@ export default function Portal({ view }: { view: string }) {
       : primaryUid
         ? s.mesh.getStreamForUid(primaryUid, s.peers)
         : undefined;
-    const camOn = isMe ? s.cam : !!peerInfo?.cam;
+    // Camera-on-turn: during Speaking/Ready, only show live video on the side whose turn it is
+    const sideAllowedCam =
+      phase === "Lobby" || phase === "Prep" || phase === "Review" || t.side === side;
+    const camOn =
+      sideAllowedCam && (isMe ? s.cam && s.canShowCam : !!peerInfo?.cam);
     const micOn = isMe ? s.mic && s.canUnmute : !!peerInfo?.mic;
+    const avatarSrc = s.avatarUrl(primaryUid);
     const displayName =
       (activeTurnOwner?.name &&
         (activeTurnOwner.uid === s.myUid
@@ -406,7 +491,15 @@ export default function Portal({ view }: { view: string }) {
         className={"person p" + side + (speaking ? " speaking" : "")}
       >
         <div className="portrait">
-          <img alt="" src="/speakers.webp" />
+          {avatarSrc ? (
+            <img
+              className="memberPortrait"
+              alt={displayName}
+              src={avatarSrc}
+            />
+          ) : (
+            <img alt="" src="/speakers.webp" />
+          )}
         </div>
         <Film stream={stream} show={camOn} muted />
         <div className="shade" />
@@ -432,7 +525,7 @@ export default function Portal({ view }: { view: string }) {
     );
   };
 
-  // Judge seat video + mic indicator
+  // Judge seat video + profile photo + mic indicator
   const judgePeer = s.judgeUid
     ? s.peers.find((p) => p.uid === s.judgeUid)
     : undefined;
@@ -443,13 +536,21 @@ export default function Portal({ view }: { view: string }) {
       : undefined;
   const judgeCamOn = s.isJudge ? s.cam : !!judgePeer?.cam;
   const judgeMicOn = s.isJudge ? s.mic : !!judgePeer?.mic;
+  const judgeAvatar = s.avatarUrl(s.judgeUid);
   const judgeLabel = s.isJudge
     ? `${s.name} (Judge · you)`
     : s.judgeUid
       ? `Judge · ${s.judgeName}`
       : "Judge seat open";
   const judgeView = (
-    <div className={"judgeSeat" + (judgeCamOn ? " hasVideo" : "")}>
+    <div
+      className={
+        "judgeSeat" + (judgeCamOn || judgeAvatar ? " hasVideo" : "")
+      }
+    >
+      {judgeAvatar && !judgeCamOn && (
+        <img className="judgeAvatarBg" alt={judgeLabel} src={judgeAvatar} />
+      )}
       {judgeCamOn && <Film stream={judgeStream} show={judgeCamOn} muted />}
       <div className="judgeTag">
         <Gavel />
@@ -459,7 +560,7 @@ export default function Portal({ view }: { view: string }) {
     </div>
   );
 
-  // Build deduplicated participant roster (online peers + seated members) for Live Camera Strip & Judge Controls
+  // Deduplicated participant roster (online peers + seated members)
   const uniqueParticipants = (() => {
     const map = new Map<
       string,
@@ -480,7 +581,8 @@ export default function Portal({ view }: { view: string }) {
       const isMe = p.uid === s.myUid;
       const peerStream = isMe
         ? s.local
-        : s.mesh.getStream(p.peer_id) || s.mesh.getStreamForUid(p.uid, s.peers);
+        : s.mesh.getStream(p.peer_id) ||
+          s.mesh.getStreamForUid(p.uid, s.peers);
       if (!existing) {
         map.set(p.uid, {
           uid: p.uid,
@@ -488,14 +590,14 @@ export default function Portal({ view }: { view: string }) {
           club_role: p.club_role,
           room_role: p.room_role,
           mic: isMe ? s.mic && s.canUnmute : p.mic,
-          cam: isMe ? s.cam : p.cam,
+          cam: isMe ? s.cam && s.canShowCam : p.cam,
           online: true,
           slots: [],
           stream: peerStream,
         });
       } else {
         existing.mic = existing.mic || (isMe ? s.mic && s.canUnmute : p.mic);
-        existing.cam = existing.cam || (isMe ? s.cam : p.cam);
+        existing.cam = existing.cam || (isMe ? s.cam && s.canShowCam : p.cam);
         if (!existing.stream && peerStream) existing.stream = peerStream;
       }
     }
@@ -535,6 +637,7 @@ export default function Portal({ view }: { view: string }) {
   const activeMediaTiles = uniqueParticipants.filter(
     (p) => p.online && p.room_role !== "audience",
   );
+  const peerById = new Map(s.peers.map((p) => [p.peer_id, p]));
   const remoteAudioStreams = s.mesh.allRemoteStreams(s.peerId);
   const currentFloorUid = s.slotOwner(s.i)?.uid;
   const isMyFloorTurn = !!s.myUid && currentFloorUid === s.myUid;
@@ -610,11 +713,13 @@ export default function Portal({ view }: { view: string }) {
         </main>
       ) : (
         <main className={"wrap roomView" + (wide ? " theater" : "")}>
-          {/* Hidden audio players for every connected remote peer */}
+          {/* Hidden audio players for every connected remote peer (with Prep breakout isolation!) */}
           <div style={{ display: "none" }} aria-hidden="true">
-            {remoteAudioStreams.map(({ peerId, stream }) => (
-              <RemoteAudio key={peerId} stream={stream} />
-            ))}
+            {remoteAudioStreams.map(({ peerId, stream }) => {
+              const peer = peerById.get(peerId);
+              const muted = peer ? !s.shouldHearPeer(peer) : false;
+              return <RemoteAudio key={peerId} stream={stream} muted={muted} />;
+            })}
           </div>
 
           <div className="row spread title">
@@ -622,7 +727,7 @@ export default function Portal({ view }: { view: string }) {
               <h1>Debate room</h1>
               <span className={"status " + (live ? "live" : "")}>
                 <i />
-                {myStatusLabel} · {active ? "Live" : phase}
+                {myStatusLabel} · {active ? (s.overtime > 0 ? "Overtime" : "Live") : phase}
               </span>
               {s.muteLocked && (
                 <span className="status">
@@ -640,8 +745,13 @@ export default function Portal({ view }: { view: string }) {
               </button>
               <button
                 onClick={() => {
-                  s.dispose();
-                  location.assign("/sessions");
+                  if (s.inActiveRoom) {
+                    setLeaveTarget("/sessions");
+                    setModal("Leave room warning");
+                  } else {
+                    s.dispose();
+                    location.assign("/sessions");
+                  }
                 }}
               >
                 <LogOut size={16} />
@@ -704,6 +814,9 @@ export default function Portal({ view }: { view: string }) {
                       {localMedia("mic")}
                       {localMedia("cam")}
                       <span className="bar" />
+                      {!s.canShowCam && live && (
+                        <small>Camera unlocks on your turn</small>
+                      )}
                     </>
                   ) : (
                     <small>Audience spectate mode (mic &amp; camera off)</small>
@@ -716,31 +829,137 @@ export default function Portal({ view }: { view: string }) {
                     Devices
                   </button>
                 </div>
-                <div className="row time">
+                <div className={"row time" + (s.overtime > 0 ? " overtimeText" : "")}>
                   <Timer />
-                  {live && phase !== "Ready" && phase !== "Review"
-                    ? clock(s.remaining)
-                    : clock(t.duration)}
-                  <small>{active ? "left" : live ? "" : "per speech"}</small>
+                  {s.overtime > 0
+                    ? "+" + clock(s.overtime)
+                    : live && phase !== "Ready" && phase !== "Review"
+                      ? clock(s.remaining)
+                      : clock(t.duration)}
+                  <small>
+                    {s.overtime > 0
+                      ? "overtime"
+                      : phase === "Prep"
+                        ? s.prepPaused
+                          ? "paused"
+                          : "prep left"
+                        : active
+                          ? "left"
+                          : live
+                            ? ""
+                            : "per speech"}
+                  </small>
                 </div>
               </div>
 
-              {/* Multi-participant Live Camera & Mic Tiles */}
+              {/* 30-min (AP) / 15-min (BP) Private Team Prep Breakout Room */}
+              {phase === "Prep" && (
+                <section className="panel prepBreakout">
+                  <div className="row spread">
+                    <h3>
+                      <Timer size={16} />
+                      {c.f === 1
+                        ? "30-minute Asian Parliamentary Prep"
+                        : "15-minute British Parliamentary Prep"}
+                    </h3>
+                    <span className="roomBadge live">
+                      {s.prepPaused ? "Paused · " : ""}
+                      {clock(s.remaining)}
+                    </span>
+                  </div>
+                  {s.isAudience ? (
+                    <p>
+                      Government and Opposition benches are preparing in private
+                      voice breakout channels. Full chamber audio opens as soon
+                      as prep ends.
+                    </p>
+                  ) : s.canControl && s.mySide === -1 ? (
+                    <div className="fields">
+                      <p>
+                        Gov and Opp audio is isolated into private team
+                        breakouts. Choose which channel your mic broadcasts to:
+                      </p>
+                      <div className="toggle">
+                        {(
+                          [
+                            ["both", "Announce to both"],
+                            ["gov", "Government breakout"],
+                            ["opp", "Opposition breakout"],
+                          ] as const
+                        ).map(([k, lbl]) => (
+                          <button
+                            key={k}
+                            type="button"
+                            className={s.judgePrepChannel === k ? "on" : ""}
+                            onClick={() => s.setJudgePrepChannel(k)}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : s.mySide !== -1 ? (
+                    <div className="fields">
+                      <p>
+                        <strong>
+                          Private {sides[s.mySide]} Breakout Room:
+                        </strong>{" "}
+                        Only your {sides[s.mySide]} teammates (and Judge
+                        announcements) can hear you and read these bench notes.
+                      </p>
+                      <label>
+                        Shared {sides[s.mySide]} prep notes (synced privately to
+                        your bench)
+                        <textarea
+                          rows={5}
+                          maxLength={4000}
+                          value={prepDraft}
+                          placeholder="Outline your stance, key mechanisms, stakeholder impacts, and speaker split…"
+                          onFocus={() => {
+                            prepEditing.current = true;
+                          }}
+                          onBlur={() => {
+                            prepEditing.current = false;
+                            clearTimeout(prepSaveTimer.current);
+                            void s.savePrepNote(prepDraft).catch(() => {});
+                          }}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setPrepDraft(val);
+                            clearTimeout(prepSaveTimer.current);
+                            prepSaveTimer.current = window.setTimeout(() => {
+                              void s.savePrepNote(val).catch(() => {});
+                            }, 500);
+                          }}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <p>
+                      Teams are preparing in private breakouts. Waiting for the
+                      chamber to be called to order.
+                    </p>
+                  )}
+                </section>
+              )}
+
+              {/* Multi-participant Live Chamber Strip (Profile photos + active camera!) */}
               {activeMediaTiles.length > 0 && (
                 <section className="panel liveTilesPanel">
                   <div className="row spread">
                     <h3>
                       <Users size={16} />
-                      Live chamber cameras ({activeMediaTiles.length} active)
+                      In the chamber ({activeMediaTiles.length} online)
                     </h3>
                     <small>
-                      {s.peers.length} total in room · click mic/camera above
-                      anytime
+                      {s.peers.length} total · everyone can unmute · camera
+                      opens on your turn
                     </small>
                   </div>
                   <div className="liveTilesGrid">
                     {activeMediaTiles.map((p) => {
                       const isMe = p.uid === s.myUid;
+                      const avatarSrc = s.avatarUrl(p.uid);
                       const roleTag =
                         p.uid === s.judgeUid
                           ? "Judge"
@@ -758,17 +977,29 @@ export default function Portal({ view }: { view: string }) {
                                   )
                                   .join(", ")
                               : "Lobby";
+                      const isFloorNow =
+                        (active || phase === "Ready") &&
+                        (p.slots.includes(s.i) ||
+                          (t.role.includes("reply") &&
+                            p.slots.some((idx) => idx % 2 === t.side)));
                       return (
                         <div
                           key={p.uid}
                           className={
                             "liveTile" +
                             (p.cam ? " hasCam" : "") +
-                            (p.mic ? " micLive" : "")
+                            (p.mic ? " micLive" : "") +
+                            (isFloorNow ? " onFloor" : "")
                           }
                         >
                           {p.cam && p.stream ? (
                             <Film stream={p.stream} show muted />
+                          ) : avatarSrc ? (
+                            <img
+                              className="liveTileAvatar"
+                              alt={p.display}
+                              src={avatarSrc}
+                            />
                           ) : (
                             <div className="liveTileBlank">
                               <span>
@@ -782,7 +1013,10 @@ export default function Portal({ view }: { view: string }) {
                                 {p.display}
                                 {isMe ? " (you)" : ""}
                               </strong>
-                              <small>{roleTag}</small>
+                              <small>
+                                {isFloorNow ? "At floor · " : ""}
+                                {roleTag}
+                              </small>
                             </div>
                             <span className="liveTileMic">
                               {p.mic ? <Mic size={14} /> : <MicOff size={14} />}
@@ -967,14 +1201,16 @@ export default function Portal({ view }: { view: string }) {
                     ? "Round review"
                     : lobby
                       ? "Debate lobby"
-                      : phase === "Review"
-                        ? "Ballot"
-                        : formats[c.f]}
+                      : phase === "Prep"
+                        ? "Prep clock"
+                        : phase === "Review"
+                          ? "Ballot"
+                          : formats[c.f]}
                 </h3>
 
                 <small className="lobbyHint">
                   {s.judgeUid
-                    ? `Judge in charge: ${s.judgeName}${myClubAdmin && !s.isJudge ? " · You have full Admin access alongside the Judge." : ""}`
+                    ? `Judge in charge: ${s.judgeName}${myClubAdmin && !s.isJudge ? " · Full Admin access active." : ""}`
                     : "No Judge seated yet. Any debater or admin can click Join as Judge — once seated, the Judge controls the room."}
                 </small>
 
@@ -987,59 +1223,160 @@ export default function Portal({ view }: { view: string }) {
                           checked={startWithPrep}
                           onChange={(e) => setStartWithPrep(e.target.checked)}
                         />
-                        Start with {c.f === 1 ? 30 : 15} min prep timer
+                        Start with {c.f === 1 ? 30 : 15} min team prep breakout
                       </label>
                     )}
                     <button
                       className="primary"
                       disabled={busy}
-                      onClick={() => run(() => s.startDebate(startWithPrep))}
+                      onClick={() =>
+                        run(() => s.startDebate(startWithPrep, false))
+                      }
                     >
                       <Play fill="currentColor" />
-                      Start debate session
+                      {startWithPrep
+                        ? `Start ${c.f === 1 ? 30 : 15} min prep`
+                        : "Start debate & clock"}
                     </button>
+                    {!startWithPrep && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => run(() => s.startDebate(false, true))}
+                      >
+                        <Gavel size={15} />
+                        Open floor first (Judge talks before clock)
+                      </button>
+                    )}
                   </>
                 )}
 
                 {lobby && !s.canControl && (
                   <p className="lobbyHint">
-                    Waiting for {s.judgeUid ? `Judge (${s.judgeName})` : "the Judge or Host"} to
-                    start the debate clock.
+                    Waiting for{" "}
+                    {s.judgeUid
+                      ? `Judge (${s.judgeName})`
+                      : "the Judge or Host"}{" "}
+                    to start the debate session.
                   </p>
                 )}
 
-                {(phase === "Prep" || phase === "Ready" || active) && (
+                {phase === "Prep" && (
                   <>
                     <div className="role">
                       <small>
-                        {phase === "Prep"
-                          ? "Preparation time"
+                        {s.prepPaused ? "Prep paused" : "Team preparation"}
+                      </small>
+                      <h2>{c.f === 1 ? "30 min AP Prep" : "15 min BP Prep"}</h2>
+                      <strong>{clock(s.remaining)}</strong>
+                    </div>
+                    {s.canControl && (
+                      <>
+                        <div className="judgeQuickBtns">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => run(() => s.togglePrepPause())}
+                          >
+                            {s.prepPaused ? (
+                              <Play size={14} />
+                            ) : (
+                              <Pause size={14} />
+                            )}
+                            {s.prepPaused ? "Resume" : "Pause prep"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => run(() => s.extendTime(300))}
+                          >
+                            <Plus size={14} />
+                            +5 min
+                          </button>
+                        </div>
+                        <button
+                          className="primary"
+                          disabled={busy}
+                          onClick={() => run(() => s.endPrep())}
+                        >
+                          <Gavel size={15} />
+                          End prep &amp; call chamber
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+
+                {(phase === "Ready" || active) && (
+                  <>
+                    <div className="role">
+                      <small>
+                        {s.overtime > 0
+                          ? "Overtime · Judge grace period"
                           : "Speech " + (s.i + 1) + " of " + s.rounds.length}
                       </small>
                       <h2>{t.role}</h2>
-                      <strong>
-                        {active || phase === "Prep"
-                          ? clock(s.remaining)
-                          : clock(t.duration)}
+                      <strong className={s.overtime > 0 ? "overtimeText" : ""}>
+                        {s.overtime > 0
+                          ? "+" + clock(s.overtime)
+                          : active
+                            ? clock(s.remaining)
+                            : clock(t.duration)}
                       </strong>
                     </div>
 
-                    {active && (
+                    {active && s.overtime === 0 && (
                       <progress
                         value={t.duration - s.remaining}
                         max={t.duration}
                       />
                     )}
 
-                    {s.canControl && (phase === "Ready" || phase === "Prep") && (
-                      <button
-                        className="primary"
-                        disabled={busy}
-                        onClick={() => run(() => s.beginSpeech())}
-                      >
-                        <Play />
-                        Begin speech
-                      </button>
+                    {s.canControl && phase === "Ready" && (
+                      <>
+                        <small className="lobbyHint">
+                          Judge can unmute and speak beforehand. Click below
+                          when ready to start this speaker’s clock.
+                        </small>
+                        <button
+                          className="primary"
+                          disabled={busy}
+                          onClick={() => run(() => s.beginSpeech())}
+                        >
+                          <Play />
+                          Begin speech (start clock)
+                        </button>
+                        <button
+                          type="button"
+                          className="plain"
+                          disabled={busy}
+                          onClick={() => run(() => s.skipSpeech())}
+                        >
+                          <SkipForward size={14} />
+                          Skip speaker
+                        </button>
+                      </>
+                    )}
+
+                    {active && s.canControl && (
+                      <div className="judgeQuickBtns">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => run(() => s.extendTime(15))}
+                        >
+                          <Plus size={14} />
+                          +15s grace
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => run(() => s.extendTime(30))}
+                        >
+                          <Plus size={14} />
+                          +30s grace
+                        </button>
+                      </div>
                     )}
 
                     {active && (s.canControl || isMyFloorTurn) && (
@@ -1048,7 +1385,9 @@ export default function Portal({ view }: { view: string }) {
                         disabled={busy}
                         onClick={() => run(() => s.endSpeech())}
                       >
-                        End speech
+                        {s.canControl
+                          ? "Stop speaker & advance"
+                          : "Finish my speech"}
                       </button>
                     )}
 
@@ -1139,7 +1478,11 @@ export default function Portal({ view }: { view: string }) {
                       disabled={busy}
                       onClick={() => run(() => s.toggleMuteLock())}
                     >
-                      {s.muteLocked ? <Unlock size={15} /> : <Lock size={15} />}
+                      {s.muteLocked ? (
+                        <Unlock size={15} />
+                      ) : (
+                        <Lock size={15} />
+                      )}
                       {s.muteLocked ? "Unlock mics" : "Lock debater mics"}
                     </button>
                   </div>
@@ -1166,8 +1509,10 @@ export default function Portal({ view }: { view: string }) {
                       >
                         {s.allSlots.map((sl) => (
                           <option key={sl.index} value={sl.index}>
-                            {sl.role.replace("Government ", "Gov. ").replace("Opposition ", "Opp. ")} (
-                            {s.slotOwner(sl.index)?.name || "Open"})
+                            {sl.role
+                              .replace("Government ", "Gov. ")
+                              .replace("Opposition ", "Opp. ")}{" "}
+                            ({s.slotOwner(sl.index)?.name || "Open"})
                           </option>
                         ))}
                       </select>
@@ -1178,8 +1523,10 @@ export default function Portal({ view }: { view: string }) {
                       >
                         {s.allSlots.map((sl) => (
                           <option key={sl.index} value={sl.index}>
-                            {sl.role.replace("Government ", "Gov. ").replace("Opposition ", "Opp. ")} (
-                            {s.slotOwner(sl.index)?.name || "Open"})
+                            {sl.role
+                              .replace("Government ", "Gov. ")
+                              .replace("Opposition ", "Opp. ")}{" "}
+                            ({s.slotOwner(sl.index)?.name || "Open"})
                           </option>
                         ))}
                       </select>
@@ -1196,16 +1543,15 @@ export default function Portal({ view }: { view: string }) {
 
                   {/* Participants Management (Mute / Spectate / Kick) */}
                   <div className="participantMgmt">
-                    <strong>
-                      Participants ({uniqueParticipants.length})
-                    </strong>
+                    <strong>Participants ({uniqueParticipants.length})</strong>
                     {uniqueParticipants.map((p) => {
                       const isSelf = p.uid === s.myUid;
                       const targetIsAdmin = ["admin", "super"].includes(
                         p.club_role,
                       );
                       const canModerate =
-                        !isSelf && (!targetIsAdmin || club?.me?.role === "super");
+                        !isSelf &&
+                        (!targetIsAdmin || club?.me?.role === "super");
                       const isForcedSpec = s.spectatorUids.includes(p.uid);
                       const badge =
                         p.uid === s.judgeUid
@@ -1228,7 +1574,7 @@ export default function Portal({ view }: { view: string }) {
                             </strong>
                             <small>
                               {badge}
-                              {p.online ? "" : " · offline"}
+                              {p.online ? "" : " · outside room"}
                               {p.mic ? " · mic on" : ""}
                             </small>
                           </div>
@@ -1239,9 +1585,7 @@ export default function Portal({ view }: { view: string }) {
                                   type="button"
                                   title="Mute microphone"
                                   disabled={busy}
-                                  onClick={() =>
-                                    run(() => s.mutePeer(p.uid))
-                                  }
+                                  onClick={() => run(() => s.mutePeer(p.uid))}
                                 >
                                   <MicOff size={13} />
                                 </button>
@@ -1251,9 +1595,7 @@ export default function Portal({ view }: { view: string }) {
                                   type="button"
                                   title="Allow speaker seats"
                                   disabled={busy}
-                                  onClick={() =>
-                                    run(() => s.allowSpeak(p.uid))
-                                  }
+                                  onClick={() => run(() => s.allowSpeak(p.uid))}
                                 >
                                   Allow
                                 </button>
@@ -1325,6 +1667,35 @@ export default function Portal({ view }: { view: string }) {
       <Foot />
       {modal && (
         <Popup title={modal} close={close}>
+          {modal === "Leave room warning" && (
+            <div className="fields">
+              <p className="row" style={{ alignItems: "flex-start", gap: 10 }}>
+                <AlertTriangle size={20} style={{ flex: "none", color: "#b45309" }} />
+                <span>
+                  <strong>Are you sure you want to leave the debate room?</strong>{" "}
+                  If you leave, you will immediately be disconnected from the
+                  live chamber. You can rejoin this same room later, but you
+                  cannot join a different debate session while this session is
+                  still open.
+                </span>
+              </p>
+              <div className="row">
+                <button className="primary" onClick={close}>
+                  Stay in room
+                </button>
+                <button
+                  className="danger"
+                  onClick={() => {
+                    close();
+                    s.dispose();
+                    location.assign(leaveTarget);
+                  }}
+                >
+                  Leave room anyway
+                </button>
+              </div>
+            </div>
+          )}
           {modal === "End round" && (
             <>
               <p>Move straight to the Judge’s ballot and finish this round?</p>
@@ -1352,9 +1723,9 @@ export default function Portal({ view }: { view: string }) {
           {modal === "Audio & video" && (
             <>
               <p>
-                Every seated debater, the Judge, and Admins can turn on their
-                microphone and camera freely during the session. The Judge can
-                force mute everyone at any time.
+                Everyone in the session can unmute and speak (unless muted by
+                the Judge). Camera video is restricted to the active speaker on
+                the floor (and the Judge) during speeches.
               </p>
               <div className="row">
                 {s.canSendMedia && (

@@ -1,6 +1,5 @@
 import { calculate, type Ballot } from "./score";
 import {
-  chosen,
   defaults,
   order,
   speakerSlots,
@@ -29,6 +28,7 @@ export class Studio {
   i = 0;
   end = 0;
   started = 0;
+  prepPausedRemaining = 0;
   log: Speech[] = [];
   verdict = "";
   ballot?: Ballot;
@@ -61,6 +61,7 @@ export class Studio {
   forcedSpectator = false;
   canControl = false;
   canClose = false;
+  canShowCam = true;
   muteLocked = false;
   kicked = false;
   roomClosed = false;
@@ -68,7 +69,10 @@ export class Studio {
   roster: Record<string, { uid: string; name: string }> = {};
   spectatorUids: string[] = [];
   peers: MeshPeer[] = [];
+  avatars: Record<string, { has_avatar: boolean; avatar_v: number }> = {};
   prep = false;
+  myPrepNote = "";
+  judgePrepChannel: "both" | "gov" | "opp" = "both";
 
   // Media & mesh
   local?: MediaStream;
@@ -78,10 +82,12 @@ export class Studio {
 
   private lastMuteSeq = -1;
   private lastPersonalMuteSeq = -1;
+  private lastPrepFilterKey = "";
   private pulseTimer?: number;
   private pulseInFlight = false;
   private signalFlushTimer?: number;
   private messageTimer?: number;
+  private leftSent = false;
   disposed = false;
 
   constructor(public draw: () => void) {
@@ -104,7 +110,18 @@ export class Studio {
     return this.phase === "Speaking";
   }
   get remaining() {
+    if (this.phase === "Prep" && this.prepPausedRemaining > 0) {
+      return this.prepPausedRemaining;
+    }
     return Math.max(0, Math.ceil((this.end - Date.now()) / 1000));
+  }
+  get overtime() {
+    if (!this.active || !this.end) return 0;
+    const diff = Date.now() - this.end;
+    return diff > 0 ? Math.floor(diff / 1000) : 0;
+  }
+  get prepPaused() {
+    return this.phase === "Prep" && this.prepPausedRemaining > 0;
   }
   get window() {
     return (
@@ -140,6 +157,81 @@ export class Studio {
   get canUnmute() {
     return this.canSendMedia && (!this.muteLocked || this.canControl);
   }
+  get inActiveRoom() {
+    return (
+      !!this.roomId &&
+      this.roomLoaded &&
+      !this.roomClosed &&
+      !this.kicked &&
+      this.phase !== "Complete"
+    );
+  }
+
+  avatarUrl(uid?: string | null): string {
+    if (!uid) return "";
+    const info = this.avatars[uid];
+    if (!info?.has_avatar) return "";
+    return `/api?task=avatar&uid=${encodeURIComponent(uid)}&v=${info.avatar_v || 0}`;
+  }
+
+  sideOfUid(uid: string): number {
+    const found = Object.entries(this.roster).find(([, v]) => v.uid === uid);
+    return found ? Number(found[0]) % 2 : -1;
+  }
+
+  shouldHearPeer(peer: MeshPeer): boolean {
+    if (this.phase !== "Prep") return true;
+    // During Prep, isolate Government and Opposition breakout audio cleanly
+    if (this.isAudience) return false;
+    const peerSide = this.sideOfUid(peer.uid);
+    const peerIsController =
+      peer.uid === this.judgeUid || ["admin", "super"].includes(peer.club_role);
+    if (this.canControl) {
+      if (peerIsController) return true;
+      if (this.judgePrepChannel === "gov") return peerSide === 0;
+      if (this.judgePrepChannel === "opp") return peerSide === 1;
+      return true;
+    }
+    if (peerIsController) return true;
+    if (this.mySide !== -1) return peerSide === this.mySide;
+    return false;
+  }
+
+  private refreshPrepMeshFilter() {
+    const key = [
+      this.phase,
+      this.mySide,
+      this.canControl ? this.judgePrepChannel : "u",
+      this.peers.map((p) => `${p.peer_id}:${p.uid}:${this.sideOfUid(p.uid)}`).join(","),
+    ].join("|");
+    if (key === this.lastPrepFilterKey) return;
+    this.lastPrepFilterKey = key;
+
+    const peerMap = new Map(this.peers.map((p) => [p.peer_id, p]));
+    void this.mesh.setSendFilter((remotePeerId) => {
+      if (this.phase !== "Prep") return true;
+      const remote = peerMap.get(remotePeerId);
+      if (!remote || remote.room_role === "audience") return false;
+      const remoteSide = this.sideOfUid(remote.uid);
+      const remoteIsController =
+        remote.uid === this.judgeUid ||
+        ["admin", "super"].includes(remote.club_role);
+      if (this.canControl) {
+        if (remoteIsController) return true;
+        if (this.judgePrepChannel === "gov") return remoteSide === 0;
+        if (this.judgePrepChannel === "opp") return remoteSide === 1;
+        return true;
+      }
+      if (remoteIsController) return true;
+      return this.mySide !== -1 && remoteSide === this.mySide;
+    });
+  }
+
+  setJudgePrepChannel(ch: "both" | "gov" | "opp") {
+    this.judgePrepChannel = ch;
+    this.refreshPrepMeshFilter();
+    this.draw();
+  }
 
   ownerOf(index: number) {
     const turn = this.rounds[index];
@@ -164,10 +256,8 @@ export class Studio {
     if (!t || this.phase !== "Lobby" || !this.myUid) return false;
     if (this.forcedSpectator && !this.canControl) return false;
     const occ = this.roster[String(index)];
-    // Controllers (Judge / Admin / Super Admin) can click any seat to manage/swap/clear it.
     if (this.canControl) return true;
     if (this.isJudge) return false;
-    // Regular debater can click their own seat (to leave it) or an open seat (up to 2 seats on their side).
     if (occ) return occ.uid === this.myUid;
     if (this.mySlots.length >= 2) return false;
     if (this.mySide !== -1 && t.side !== this.mySide) return false;
@@ -176,6 +266,7 @@ export class Studio {
 
   async init() {
     this.disposed = false;
+    this.leftSent = false;
     this.history = JSON.parse(localStorage.getItem("rounds") || "[]");
     this.saved = JSON.parse(localStorage.getItem("saved") || "[]");
     this.name = localStorage.getItem("alias") || "You";
@@ -191,7 +282,8 @@ export class Studio {
       const saved = sessionStorage.getItem("roomId") || "";
       if (isUuid(saved)) this.roomId = saved;
     }
-    this.watchRequested = qs.get("watch") === "1" || isUuid(qs.get("watch") || "");
+    this.watchRequested =
+      qs.get("watch") === "1" || isUuid(qs.get("watch") || "");
 
     if (!this.peerId) {
       this.peerId =
@@ -244,7 +336,7 @@ export class Studio {
       .forEach((t) => (t.enabled = this.mic && this.canUnmute));
     this.local
       ?.getVideoTracks()
-      .forEach((t) => (t.enabled = this.cam && this.canSendMedia));
+      .forEach((t) => (t.enabled = this.cam && this.canSendMedia && this.canShowCam));
   }
 
   async media(kind: "mic" | "cam", toggle = true) {
@@ -253,6 +345,9 @@ export class Studio {
     }
     if (kind === "mic" && !this.canUnmute && !(this.mic && toggle)) {
       throw Error("Microphones are currently locked by the Judge.");
+    }
+    if (kind === "cam" && !this.canShowCam && !(this.cam && toggle)) {
+      throw Error("Only the active floor speaker (or Judge) can show camera right now.");
     }
     if (!navigator.mediaDevices?.getUserMedia) {
       throw Error("Camera and microphone require HTTPS or localhost.");
@@ -309,7 +404,7 @@ export class Studio {
         id: this.roomId,
         peerId: this.peerId,
         mic: this.mic && this.canUnmute,
-        cam: this.cam && this.canSendMedia,
+        cam: this.cam && this.canSendMedia && this.canShowCam,
         watch: this.watchRequested,
         signals: outgoing,
       });
@@ -340,6 +435,7 @@ export class Studio {
 
       const r = res.room;
       if (r) {
+        const prevCanShowCam = this.canShowCam;
         this.roomLoaded = true;
         this.ownerUid = r.owner || "";
         this.hostName = r.host_name || "";
@@ -351,9 +447,21 @@ export class Studio {
         this.forcedSpectator = !!res.forcedSpectator;
         this.canControl = !!res.canControl;
         this.canClose = !!res.canClose;
+        this.canShowCam = res.canShowCam !== false;
         this.muteLocked = !!r.mute_locked;
+        if (res.avatars) this.avatars = res.avatars;
+        if (typeof res.myPrepNote === "string") this.myPrepNote = res.myPrepNote;
 
-        // Detect Judge force mute all or individual mute
+        // Enforce camera-on-turn: pause local camera when it is no longer your turn
+        if (prevCanShowCam && !this.canShowCam && this.cam) {
+          this.cam = false;
+          this.local?.getVideoTracks().forEach((t) => {
+            t.stop();
+            this.local!.removeTrack(t);
+          });
+          void this.mesh.setLocalStream(this.local);
+        }
+
         const serverMuteSeq = Number(r.mute_seq || 0);
         const serverPersonalSeq = Number(r.my_mute_seq || 0);
         if (this.lastMuteSeq !== -1 && serverMuteSeq > this.lastMuteSeq) {
@@ -378,7 +486,6 @@ export class Studio {
         this.lastMuteSeq = serverMuteSeq;
         this.lastPersonalMuteSeq = serverPersonalSeq;
 
-        // If moved to audience, stop local media cleanly
         if (this.isAudience && (this.mic || this.cam || this.local)) {
           this.stopMedia();
           if (this.forcedSpectator) {
@@ -386,7 +493,6 @@ export class Studio {
           }
         }
 
-        // Apply live state with server clock offset
         const st = r.live_state || {};
         const offset = Date.now() - (res.serverNow || Date.now());
         if (st.c) {
@@ -402,6 +508,7 @@ export class Studio {
         this.end = st.end ? st.end + offset : 0;
         this.started = st.started ? st.started + offset : 0;
         this.until = st.until ? st.until + offset : 0;
+        this.prepPausedRemaining = Number(st.prepPausedRemaining || 0);
         this.log = Array.isArray(st.log) ? st.log : [];
         this.verdict = st.verdict || "";
         this.ballot = st.ballot;
@@ -417,6 +524,7 @@ export class Studio {
 
       if (Array.isArray(res.peers)) {
         this.peers = res.peers;
+        this.refreshPrepMeshFilter();
         this.mesh.syncPeers(this.peers, this.peerId, this.myRoomRole);
       }
       if (Array.isArray(res.signals) && res.signals.length) {
@@ -461,11 +569,8 @@ export class Studio {
 
   async assign(slot: number, name: string) {
     const clean = name.trim();
-    if (!clean) {
-      await this.leaveSeat(slot);
-    } else {
-      await this.claimSeat(slot, clean);
-    }
+    if (!clean) await this.leaveSeat(slot);
+    else await this.claimSeat(slot, clean);
   }
 
   async control(cmd: string, extra: Record<string, unknown> = {}) {
@@ -473,12 +578,35 @@ export class Studio {
     await this.pulse();
   }
 
-  async startDebate(usePrep = false) {
-    await this.control("startDebate", { prep: usePrep });
+  async startDebate(usePrep = false, openFloorFirst = false) {
+    await this.control("startDebate", { prep: usePrep, openFloorFirst });
   }
 
   async beginSpeech() {
     await this.control("beginSpeech");
+  }
+
+  async skipSpeech() {
+    await this.control("skipSpeech");
+  }
+
+  async extendTime(seconds: number) {
+    await this.control("extendTime", { seconds });
+    this.tell(`Extended timer by +${seconds >= 60 ? seconds / 60 + " min" : seconds + "s"}.`);
+  }
+
+  async togglePrepPause() {
+    await this.control("togglePrepPause");
+  }
+
+  async endPrep() {
+    await this.control("endPrep");
+    this.tell("Prep time ended — chamber called to order.");
+  }
+
+  async savePrepNote(note: string) {
+    this.myPrepNote = note;
+    await api("roomControl", { id: this.roomId, cmd: "savePrepNote", note });
   }
 
   async endSpeech() {
@@ -557,9 +685,22 @@ export class Studio {
   async closeRoom() {
     await api("roomClose", { id: this.roomId });
     sessionStorage.removeItem("roomId");
+    this.leftSent = true;
     this.stopMedia();
     this.mesh.closeAll();
     location.assign("/sessions");
+  }
+
+  notifyLeavePeer() {
+    if (this.leftSent || !this.peerId || !this.roomId || this.roomClosed || this.kicked)
+      return;
+    this.leftSent = true;
+    void fetch("/api?task=roomLeavePeer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-floorline": "room" },
+      body: JSON.stringify({ peerId: this.peerId }),
+      keepalive: true,
+    }).catch(() => {});
   }
 
   get allSlots() {
@@ -579,14 +720,7 @@ export class Studio {
     clearInterval(this.pulseTimer);
     clearTimeout(this.signalFlushTimer);
     clearTimeout(this.messageTimer);
-    if (this.peerId && this.roomId && !this.roomClosed && !this.kicked) {
-      void fetch("/api?task=roomLeavePeer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-floorline": "room" },
-        body: JSON.stringify({ peerId: this.peerId }),
-        keepalive: true,
-      }).catch(() => {});
-    }
+    this.notifyLeavePeer();
     this.local?.getTracks().forEach((t) => t.stop());
     this.mesh.closeAll();
     silence();

@@ -1004,6 +1004,8 @@ type RoomListing = {
   is_kicked?: boolean;
   can_close?: boolean;
   my_slots?: number[];
+  locked_room_id?: string | null;
+  locked_room_motion?: string;
 };
 const media = (id: string, kind: string, turn: number) =>
   "/api?task=archive&id=" + id + "&kind=" + kind + "&turn=" + turn;
@@ -1125,6 +1127,29 @@ export function Sessions({ club }: { club?: Club }) {
         </div>
       </section>
       <main className={"wrap archive " + (id ? "detail" : "")}>
+        {!id &&
+          (() => {
+            const lockInfo = rooms.find((rm) => rm.locked_room_id);
+            if (!lockInfo?.locked_room_id) return null;
+            return (
+              <div className="panel activeSessionBanner row spread">
+                <div>
+                  <strong>Active session in progress</strong>
+                  <p>
+                    You left “{lockInfo.locked_room_motion}” before it ended.
+                    Rejoin that room or wait for it to close before joining
+                    another session.
+                  </p>
+                </div>
+                <a
+                  className="greenBtn"
+                  href={"/room?room=" + lockInfo.locked_room_id}
+                >
+                  Rejoin your room
+                </a>
+              </div>
+            );
+          })()}
         {!id && rooms.length > 0 && (
           <section className="liveRooms">
             <div className="row spread">
@@ -1207,6 +1232,19 @@ export function Sessions({ club }: { club?: Club }) {
                       <small className="danger">
                         You were removed from this debate room.
                       </small>
+                    ) : r.locked_room_id ? (
+                      <div className="row roomActions">
+                        <small>
+                          Finish or rejoin your active session before joining
+                          another room.
+                        </small>
+                        <a
+                          className="gold"
+                          href={"/room?room=" + r.id + "&watch=1"}
+                        >
+                          Spectate as audience
+                        </a>
+                      </div>
                     ) : (
                       <>
                         {!r.is_judge &&

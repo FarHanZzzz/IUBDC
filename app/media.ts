@@ -49,6 +49,9 @@ type Results = {
     forcedSpectator?: boolean;
     canControl?: boolean;
     canClose?: boolean;
+    canShowCam?: boolean;
+    myPrepNote?: string;
+    avatars?: Record<string, { has_avatar: boolean; avatar_v: number }>;
     peers?: Array<{
       peer_id: string;
       uid: string;

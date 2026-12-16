@@ -56,6 +56,7 @@ export class RoomMesh {
   private ice: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
   private closed = false;
   private localStream?: MediaStream;
+  private sendFilter: (remotePeerId: string) => boolean = () => true;
 
   constructor(
     private onChange: () => void,
@@ -66,6 +67,15 @@ export class RoomMesh {
     if (Array.isArray(ice) && ice.length) this.ice = ice;
   }
 
+  async setSendFilter(fn: (remotePeerId: string) => boolean) {
+    this.sendFilter = fn;
+    await Promise.all(
+      Array.from(this.conns.entries()).map(([pid, c]) =>
+        this.attachLocalToConn(pid, c),
+      ),
+    );
+  }
+
   drainSignals(): OutgoingSignal[] {
     if (!this.queue.length) return [];
     const copy = this.queue.slice();
@@ -73,10 +83,11 @@ export class RoomMesh {
     return copy;
   }
 
-  private async attachLocalToConn(conn: PeerConn) {
+  private async attachLocalToConn(remotePeerId: string, conn: PeerConn) {
     if (conn.directionMode === "recvonly") return;
-    const audio = this.localStream?.getAudioTracks()[0] || null;
-    const video = this.localStream?.getVideoTracks()[0] || null;
+    const allowed = this.sendFilter(remotePeerId);
+    const audio = allowed ? this.localStream?.getAudioTracks()[0] || null : null;
+    const video = allowed ? this.localStream?.getVideoTracks()[0] || null : null;
     for (const tr of conn.transceivers) {
       if (tr.direction === "recvonly") continue;
       const track = tr.receiver.track.kind === "audio" ? audio : video;
@@ -89,7 +100,9 @@ export class RoomMesh {
   async setLocalStream(stream?: MediaStream) {
     this.localStream = stream;
     await Promise.all(
-      Array.from(this.conns.values()).map((c) => this.attachLocalToConn(c)),
+      Array.from(this.conns.entries()).map(([pid, c]) =>
+        this.attachLocalToConn(pid, c),
+      ),
     );
   }
 
@@ -179,8 +192,9 @@ export class RoomMesh {
 
       const mode: "sendrecv" | "sendonly" = remoteAudience ? "sendonly" : "sendrecv";
       const conn = this.makeConn(peer.peer_id, mode);
-      const audioTrack = this.localStream?.getAudioTracks()[0] || null;
-      const videoTrack = this.localStream?.getVideoTracks()[0] || null;
+      const allowed = this.sendFilter(peer.peer_id);
+      const audioTrack = allowed ? this.localStream?.getAudioTracks()[0] || null : null;
+      const videoTrack = allowed ? this.localStream?.getVideoTracks()[0] || null : null;
       const audioTr = conn.pc.addTransceiver("audio", { direction: mode });
       const videoTr = conn.pc.addTransceiver("video", { direction: mode });
       conn.transceivers = [audioTr, videoTr];
@@ -223,7 +237,7 @@ export class RoomMesh {
               tr.direction = "sendrecv";
             }
           }
-          await this.attachLocalToConn(conn);
+          await this.attachLocalToConn(sig.from_peer, conn);
           const answer = await conn.pc.createAnswer();
           const sdp = await gatherSdp(conn.pc, answer);
           if (this.closed || this.conns.get(sig.from_peer) !== conn || !sdp) continue;
