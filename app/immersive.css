@@ -26,21 +26,6 @@
     bottom: 9px;
   }
 }
-.hall .person {
-  container-type: size;
-}
-.roomView .hall .portrait {
-  inset: 0 auto auto 50%;
-  width: max(200%, 300cqh);
-  height: auto;
-  aspect-ratio: 3;
-  translate: -25% 0;
-  background-position: center;
-  background-size: 100% auto;
-}
-.roomView .hall .p1 .portrait {
-  translate: -75% 0;
-}
 @media (min-width: 921px) {
   .mast nav a[href="/setup"] {
     display: none;
