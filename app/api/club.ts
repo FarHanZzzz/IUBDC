@@ -311,9 +311,16 @@ export async function club(db: DB, req: Request, d: any) {
     )
       check(root, "Only IUBDC can perform this action.", 403);
     if (
-      ["create", "draw", "cancel", "winner", "finish", "editEvent"].includes(
-        op,
-      )
+      [
+        "create",
+        "draw",
+        "cancel",
+        "winner",
+        "finish",
+        "editEvent",
+        "announce",
+        "deleteAnnouncement",
+      ].includes(op)
     )
       check(admin, "Administrator access required.", 403);
     switch (op) {
@@ -403,13 +410,13 @@ export async function club(db: DB, req: Request, d: any) {
       case "notifications": {
         const list = await rows(
           `SELECT n.id,n.actor_uid,n.kind,n.title,n.body,n.seen,n.created,
-                  m.display AS actor_display,m.handle AS actor_handle,
+                  m.display AS actor_display,m.handle AS actor_handle,m.role AS actor_role,
                   (m.avatar IS NOT NULL) AS actor_has_avatar,coalesce(m.avatar_v,0) AS actor_avatar_v
            FROM notifications n
            LEFT JOIN members m ON m.uid=n.actor_uid
            WHERE n.uid=$1
            ORDER BY n.created DESC
-           LIMIT 25`,
+           LIMIT 30`,
           uid,
         );
         const unread = list.filter((n) => !n.seen).length;
@@ -648,6 +655,72 @@ export async function club(db: DB, req: Request, d: any) {
           bcc: bccList,
         });
       }
+      case "announce": {
+        const title = str(d.title, 120);
+        const body = str(d.body, 1200);
+        check(title && body, "Enter an announcement title and message.");
+        const audience = ["all", "members", "admins"].includes(String(d.audience || ""))
+          ? String(d.audience)
+          : "all";
+        const targets =
+          audience === "members"
+            ? await rows("SELECT uid FROM members WHERE role='member'")
+            : audience === "admins"
+              ? await rows(
+                  "SELECT uid FROM members WHERE role IN ('admin','super')",
+                )
+              : await rows("SELECT uid FROM members");
+        const recipientUids = targets.map((r: any) => String(r.uid));
+        check(
+          recipientUids.length > 0,
+          "No matching members found for this audience.",
+        );
+        const ids = recipientUids.map(() => crypto.randomUUID());
+        await query(
+          `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
+           SELECT u.id, u.uid, $3, 'announcement', $4, $5
+           FROM unnest($1::text[], $2::text[]) AS u(id, uid)`,
+          ids,
+          recipientUids,
+          uid,
+          title,
+          body,
+        );
+        return reply({
+          ok: true,
+          sent: recipientUids.length,
+          audience,
+        });
+      }
+      case "deleteAnnouncement": {
+        const annId = str(d.id, 64);
+        check(annId, "Select an announcement to remove.");
+        const sample = (
+          await rows(
+            "SELECT actor_uid,title,body,created FROM notifications WHERE id=$1 AND kind='announcement'",
+            annId,
+          )
+        )[0];
+        check(sample, "Announcement not found.", 404);
+        check(
+          root || sample.actor_uid === uid,
+          "You can only delete announcements you posted.",
+          403,
+        );
+        await query(
+          `DELETE FROM notifications
+           WHERE kind='announcement'
+             AND actor_uid IS NOT DISTINCT FROM $1
+             AND title=$2
+             AND body=$3
+             AND abs(extract(epoch FROM (created - $4::timestamptz))) <= 10`,
+          sample.actor_uid,
+          sample.title,
+          sample.body,
+          sample.created,
+        );
+        break;
+      }
       case "removeAvatar":
         await query(
           "UPDATE members SET avatar=NULL,avatar_mime=NULL,avatar_v=avatar_v+1 WHERE uid=$1",
@@ -848,6 +921,7 @@ export async function club(db: DB, req: Request, d: any) {
       me: null,
       people: [],
       fellows: [],
+      announcements: [],
       myRecord: null,
       events: [],
       entries: [],
@@ -899,12 +973,36 @@ export async function club(db: DB, req: Request, d: any) {
     d.directory || d.community
       ? await computeDebateRecord(rows, member.uid, member.display)
       : null;
+  const announcements =
+    admin && (d.directory || d.community)
+      ? await rows(
+          `SELECT sub.id, sub.title, sub.body, sub.created, sub.recipients,
+                  sub.actor_uid, sub.actor_display, sub.actor_role
+           FROM (
+             SELECT min(n.id) AS id,
+                    n.actor_uid,
+                    n.title,
+                    n.body,
+                    max(n.created) AS created,
+                    count(*)::int AS recipients,
+                    coalesce(m.display, 'IUBDC') AS actor_display,
+                    coalesce(m.role, 'admin') AS actor_role
+             FROM notifications n
+             LEFT JOIN members m ON m.uid=n.actor_uid
+             WHERE n.kind='announcement'
+             GROUP BY n.actor_uid, n.title, n.body, date_trunc('minute', n.created), m.display, m.role
+           ) sub
+           ORDER BY sub.created DESC
+           LIMIT 6`,
+        )
+      : [];
 
   const wantTournaments = d.tournaments !== false;
   return reply({
     me: enrichedMe,
     people,
     fellows,
+    announcements,
     myRecord,
     events: wantTournaments
       ? (await rows("SELECT * FROM events ORDER BY starts DESC")).map((e) => ({

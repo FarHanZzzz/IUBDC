@@ -2312,6 +2312,118 @@
   min-height: 36px;
 }
 
+/* Club Announcement Composer (Admin & Super Admin Profile) */
+.announceCard {
+  border-left: 4px solid #062e24;
+  background:
+    radial-gradient(circle at 96% 6%, rgba(241, 218, 161, 0.2), transparent 40%),
+    #fffef9;
+}
+.announceFormGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(170px, 0.9fr);
+  gap: 12px;
+}
+.announceOk {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e6f4ec;
+  border: 1px solid #b8dec8;
+  color: #0e4a39;
+  font-size: 0.86rem;
+  font-weight: 550;
+}
+.announceHistory {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.announceHistoryHead {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.73rem;
+  color: #466157;
+}
+.announceHistoryList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.announceHistoryItem {
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: #f5f8f2;
+  border: 1px solid #dce5d7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.announceHistoryItem strong {
+  font-size: 0.92rem;
+  color: #133128;
+}
+.announceHistoryItem p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: #30473f;
+  white-space: pre-wrap;
+}
+.announceDelBtn {
+  padding: 5px 7px !important;
+  flex-shrink: 0;
+}
+
+/* Club Announcement Styling in Header Notification Bell */
+.notifAnnounceSection {
+  background: #fbfaf2;
+}
+.notifSectionLabel.announce {
+  color: #0b4a38;
+}
+.notifItem.announcement {
+  background: #ffffff;
+  border-color: #dfd6b8;
+}
+.notifItem.announcement.unread {
+  background: #f7f3e3;
+  border-color: #d6be7a;
+}
+.notifItem.announcement:hover {
+  background: #f4eed7;
+  border-color: #c9ae60;
+}
+.notifAnnounceIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: #062a21;
+  color: #f8e1a7;
+}
+.notifRoleTag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #854d0e;
+}
+.notifRoleTag.super {
+  background: #062a21;
+  color: #f8e1a7;
+}
+.notifAnnounceBody {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 @media (max-width: 1040px) {
   .profileKpiGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2339,7 +2451,8 @@
   .profileEditForm {
     padding: 18px 16px !important;
   }
-  .profileEditGrid {
+  .profileEditGrid,
+  .announceFormGrid {
     grid-template-columns: 1fr;
   }
   .profileKpiGrid {

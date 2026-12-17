@@ -23,6 +23,7 @@ import {
   CheckCheck,
   Volume2,
   VolumeX,
+  Megaphone,
 } from "lucide-react";
 import {
   playFollow,
@@ -576,6 +577,7 @@ type NotifItem = {
   created: string;
   actor_display?: string;
   actor_handle?: string;
+  actor_role?: string;
   actor_has_avatar?: boolean;
   actor_avatar_v?: number;
 };
@@ -675,9 +677,12 @@ export function NotificationBell({
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh(true);
     }, 60000 + Math.floor(Math.random() * 15000));
+    const onCustomRefresh = () => void refresh(true);
+    window.addEventListener("iubdc:notifications", onCustomRefresh);
     return () => {
       clearTimeout(initTimer);
       clearInterval(id);
+      window.removeEventListener("iubdc:notifications", onCustomRefresh);
     };
   }, [myUid]);
 
@@ -850,68 +855,137 @@ export function NotificationBell({
             </div>
           )}
 
-          <div className="notifSection">
-            <small className="notifSectionLabel">
-              <Users size={12} /> Follow &amp; availability alerts
-            </small>
-            {loading && items.length === 0 ? (
-              <p className="notifEmpty">Loading notifications…</p>
-            ) : items.length === 0 ? (
-              <div className="notifEmpty">
-                <p>No alerts yet.</p>
-                <small>
-                  Follow fellow debaters on your profile to get notified when
-                  someone follows you or posts available debate times.
-                </small>
-                <a
-                  href="/debaters"
-                  className="notifProfileLink"
-                  onClick={() => setOpen(false)}
-                >
-                  Browse fellow debaters →
-                </a>
-              </div>
-            ) : (
-              <div className="notifList">
-                {items.map((n) => (
-                  <button
-                    key={n.id}
-                    type="button"
-                    className={"notifItem" + (n.seen ? "" : " unread")}
-                    onClick={() => {
-                      if (!n.seen) void markRead(n.id);
-                      if (n.actor_uid) {
-                        setOpen(false);
-                        setProfileUid(n.actor_uid);
-                      }
-                    }}
-                  >
-                    <span className="directoryAvatar notifAvatar">
-                      <Avatar
-                        person={
-                          n.actor_uid
-                            ? {
-                                uid: n.actor_uid,
-                                display: n.actor_display || n.title,
-                                has_avatar: n.actor_has_avatar,
-                                avatar_v: n.actor_avatar_v,
+          {(() => {
+            const announcements = items.filter((n) => n.kind === "announcement");
+            const alerts = items.filter((n) => n.kind !== "announcement");
+            return (
+              <>
+                {announcements.length > 0 && (
+                  <div className="notifSection notifAnnounceSection">
+                    <small className="notifSectionLabel announce">
+                      <Megaphone size={12} /> Club Announcements
+                    </small>
+                    <div className="notifList">
+                      {announcements.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          className={
+                            "notifItem announcement" + (n.seen ? "" : " unread")
+                          }
+                          onClick={() => {
+                            playClick();
+                            if (!n.seen) void markRead(n.id);
+                          }}
+                        >
+                          <span className="notifAnnounceIcon" aria-hidden="true">
+                            <Megaphone size={15} />
+                          </span>
+                          <span className="notifBodyCol">
+                            <span
+                              className="row"
+                              style={{ gap: 6, flexWrap: "wrap" }}
+                            >
+                              <strong>{n.title}</strong>
+                              <span
+                                className={
+                                  "notifRoleTag " + (n.actor_role || "admin")
+                                }
+                              >
+                                {n.actor_role === "super"
+                                  ? "Super admin"
+                                  : "Admin"}
+                              </span>
+                            </span>
+                            {n.body && (
+                              <small className="notifMsg notifAnnounceBody">
+                                {n.body}
+                              </small>
+                            )}
+                            <small className="notifTime">
+                              {n.actor_display || "IUBDC"} · {shortAgo(n.created)}
+                            </small>
+                          </span>
+                          {!n.seen && <span className="notifUnreadDot" />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="notifSection">
+                  <small className="notifSectionLabel">
+                    <Users size={12} /> Follow &amp; availability alerts
+                  </small>
+                  {loading && items.length === 0 ? (
+                    <p className="notifEmpty">Loading notifications…</p>
+                  ) : alerts.length === 0 ? (
+                    <div className="notifEmpty">
+                      <p>
+                        {announcements.length > 0
+                          ? "No follow or availability alerts yet."
+                          : "No notifications yet."}
+                      </p>
+                      <small>
+                        Follow fellow debaters to get notified when someone
+                        follows you or posts available debate times.
+                      </small>
+                      <a
+                        href="/debaters"
+                        className="notifProfileLink"
+                        onClick={() => setOpen(false)}
+                      >
+                        Browse fellow debaters →
+                      </a>
+                    </div>
+                  ) : (
+                    <div className="notifList">
+                      {alerts.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          className={"notifItem" + (n.seen ? "" : " unread")}
+                          onClick={() => {
+                            if (!n.seen) void markRead(n.id);
+                            if (n.actor_uid) {
+                              setOpen(false);
+                              setProfileUid(n.actor_uid);
+                            }
+                          }}
+                        >
+                          <span className="directoryAvatar notifAvatar">
+                            <Avatar
+                              person={
+                                n.actor_uid
+                                  ? {
+                                      uid: n.actor_uid,
+                                      display: n.actor_display || n.title,
+                                      has_avatar: n.actor_has_avatar,
+                                      avatar_v: n.actor_avatar_v,
+                                    }
+                                  : undefined
                               }
-                            : undefined
-                        }
-                        name={n.actor_display || n.title}
-                      />
-                    </span>
-                    <span className="notifBodyCol">
-                      <strong>{n.title}</strong>
-                      {n.body && <small className="notifMsg">{n.body}</small>}
-                      <small className="notifTime">{shortAgo(n.created)}</small>
-                    </span>
-                    {!n.seen && <span className="notifUnreadDot" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+                              name={n.actor_display || n.title}
+                            />
+                          </span>
+                          <span className="notifBodyCol">
+                            <strong>{n.title}</strong>
+                            {n.body && (
+                              <small className="notifMsg">{n.body}</small>
+                            )}
+                            <small className="notifTime">
+                              {shortAgo(n.created)}
+                            </small>
+                          </span>
+                          {!n.seen && <span className="notifUnreadDot" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
         </div>
       )}
 

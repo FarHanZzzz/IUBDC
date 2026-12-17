@@ -45,6 +45,9 @@ import {
   LogIn,
   LogOut,
   Pencil,
+  Megaphone,
+  Send as SendIcon,
+  Trash2,
 } from "lucide-react";
 import { BriefStudio } from "./Brief";
 import stats from "./stats.json";
@@ -1477,6 +1480,16 @@ export type MyRecord = {
   losses: number;
   recent: MyDebateEntry[];
 };
+export type ClubAnnouncement = {
+  id: string;
+  title: string;
+  body: string;
+  created: string;
+  recipients: number;
+  actor_uid: string | null;
+  actor_display: string;
+  actor_role: string;
+};
 export type Club = {
   me: {
     uid: string;
@@ -1502,6 +1515,7 @@ export type Club = {
   };
   people: Club["me"][];
   fellows?: FellowDebater[];
+  announcements?: ClubAnnouncement[];
   myRecord?: MyRecord | null;
   events: {
     id: string;
@@ -2100,6 +2114,202 @@ function FellowDebatersSection({
   );
 }
 
+function AnnouncementSection({
+  me,
+  announcements,
+  onRefresh,
+  onDelete,
+}: {
+  me: Club["me"];
+  announcements: ClubAnnouncement[];
+  onRefresh: () => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [audience, setAudience] = useState<"all" | "members" | "admins">("all");
+  const [sending, setSending] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
+  const [status, setStatus] = useState<{ ok?: boolean; text: string } | null>(
+    null,
+  );
+  const root = me.role === "super";
+
+  async function publish(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !body.trim()) {
+      setStatus({ text: "Enter both an announcement title and message." });
+      return;
+    }
+    setSending(true);
+    setStatus(null);
+    try {
+      const res = await request("club", {
+        action: "announce",
+        title: title.trim(),
+        body: body.trim(),
+        audience,
+      });
+      setTitle("");
+      setBody("");
+      playSuccess();
+      setStatus({
+        ok: true,
+        text: `Announcement delivered to ${res.sent} member${res.sent === 1 ? "" : "s"}' notification bar.`,
+      });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("iubdc:notifications"));
+      }
+      await onRefresh();
+    } catch (err) {
+      setStatus({
+        text:
+          err instanceof Error ? err.message : "Could not send announcement.",
+      });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <section className="panel fields announceCard">
+      <div className="row spread" style={{ flexWrap: "wrap", gap: 8 }}>
+        <h3>
+          <Megaphone size={18} /> Post Club Announcement
+        </h3>
+        <span className="roomBadge live">Instant notification</span>
+      </div>
+      <small>
+        Broadcast an official IUBDC announcement directly to members&apos;
+        notification bell with an instant alert sound.
+      </small>
+      <form className="fields" onSubmit={publish}>
+        <div className="announceFormGrid">
+          <label>
+            Announcement title
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setStatus(null);
+              }}
+              maxLength={120}
+              placeholder="e.g. Practice session tonight at 8:00 PM"
+              required
+            />
+          </label>
+          <label>
+            Recipients
+            <select
+              value={audience}
+              onChange={(e) =>
+                setAudience(e.target.value as "all" | "members" | "admins")
+              }
+            >
+              <option value="all">All club members</option>
+              <option value="members">Debaters only</option>
+              <option value="admins">Admins &amp; Super admin</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Message
+          <textarea
+            rows={3}
+            maxLength={1200}
+            value={body}
+            onChange={(e) => {
+              setBody(e.target.value);
+              setStatus(null);
+            }}
+            placeholder="Write the announcement details, room link, schedule, or tournament notice…"
+            required
+          />
+        </label>
+        {status && (
+          <p
+            role={status.ok ? "status" : "alert"}
+            className={status.ok ? "announceOk" : "danger"}
+            style={{ margin: 0 }}
+          >
+            {status.text}
+          </p>
+        )}
+        <div className="row spread" style={{ flexWrap: "wrap", gap: 10 }}>
+          <small>
+            Signed as <strong>{me.display}</strong> (
+            {root ? "Super admin" : "Admin"})
+          </small>
+          <button type="submit" className="greenBtn" disabled={sending}>
+            <SendIcon size={15} />
+            {sending ? "Sending…" : "Send announcement"}
+          </button>
+        </div>
+      </form>
+
+      {announcements.length > 0 && (
+        <div className="announceHistory">
+          <small className="announceHistoryHead">
+            Recent announcements ({announcements.length})
+          </small>
+          <div className="announceHistoryList">
+            {announcements.map((a) => {
+              const canRemove = root || a.actor_uid === me.uid;
+              return (
+                <article key={a.id} className="announceHistoryItem">
+                  <div className="row spread" style={{ gap: 8, alignItems: "flex-start" }}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong>{a.title}</strong>
+                      <small style={{ display: "block" }}>
+                        {a.actor_display} (
+                        {a.actor_role === "super" ? "Super admin" : "Admin"}) ·{" "}
+                        {a.recipients} recipient{a.recipients === 1 ? "" : "s"}{" "}
+                        · {new Date(a.created).toLocaleString()}
+                      </small>
+                    </div>
+                    {canRemove && (
+                      <button
+                        type="button"
+                        className="plain danger announceDelBtn"
+                        disabled={deletingId === a.id}
+                        aria-label={"Delete announcement " + a.title}
+                        title="Remove announcement from all members' notification bars"
+                        onClick={async () => {
+                          if (
+                            !confirm(
+                              "Remove this announcement from every member's notification bar?",
+                            )
+                          )
+                            return;
+                          setDeletingId(a.id);
+                          try {
+                            await onDelete(a.id);
+                            if (typeof window !== "undefined") {
+                              window.dispatchEvent(
+                                new Event("iubdc:notifications"),
+                              );
+                            }
+                          } finally {
+                            setDeletingId("");
+                          }
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                  <p>{a.body}</p>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function ClubPages({
   view,
   s,
@@ -2503,6 +2713,14 @@ export function ClubPages({
             {/* 4. Structured 2-Column Main & Right Rail Grid (No More Stretching!) */}
             <div className="profileLayoutGrid">
               <div className="profileMainCol">
+                {admin && (
+                  <AnnouncementSection
+                    me={me}
+                    announcements={club.announcements || []}
+                    onRefresh={() => send({ action: "read" })}
+                    onDelete={(id) => send({ action: "deleteAnnouncement", id })}
+                  />
+                )}
                 <MyRecordSection record={club.myRecord} />
               </div>
               <div className="profileSideCol">
