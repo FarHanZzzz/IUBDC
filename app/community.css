@@ -1116,7 +1116,7 @@
     justify-content: flex-end;
   }
   .liveClockStrip {
-    top: 58px;
+    top: calc(10px + env(safe-area-inset-top, 0px));
     padding: 10px 14px;
     gap: 10px;
     border-radius: 12px;
@@ -2125,7 +2125,7 @@
 @media (max-width: 740px) {
   .notifPopover {
     position: fixed;
-    top: 62px;
+    top: calc(64px + env(safe-area-inset-top, 0px));
     right: 10px;
     left: auto;
     width: min(88vw, 316px);
@@ -2664,9 +2664,17 @@ video {
 }
 
 /* Safe-area padding for notched phones & PWA standalone mode */
+html {
+  background-color: #05271f;
+}
+body {
+  min-height: 100dvh;
+}
 .mast {
+  padding-top: env(safe-area-inset-top, 0px);
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
+  background: #05271f;
 }
 footer {
   padding-bottom: max(18px, env(safe-area-inset-bottom, 0px));

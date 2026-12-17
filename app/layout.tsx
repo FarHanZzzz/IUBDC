@@ -9,7 +9,7 @@ import AmbientMusic from "./AmbientMusic";
 import UiSoundLayer from "./UiSoundLayer";
 
 export const viewport: Viewport = {
-  themeColor: "#062e24",
+  themeColor: "#05271f",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
