@@ -2645,3 +2645,215 @@
     font-size: 0.8rem;
   }
 }
+
+/* ==========================================================================
+   Universal Cross-Device Optimization
+   Covers: 360px Android, iPhone SE/Pro Max (notch & safe areas),
+   iPad Portrait (768px), iPad Landscape (1024px), Laptop (1280-1440px),
+   and Ultrawide Desktops (1920px+).
+   ========================================================================== */
+html,
+body {
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: rgba(9, 92, 70, 0.12);
+}
+img,
+video {
+  max-width: 100%;
+}
+
+/* Safe-area padding for notched phones & PWA standalone mode */
+.mast {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+footer {
+  padding-bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.bgmToggle {
+  bottom: max(16px, calc(12px + env(safe-area-inset-bottom, 0px)));
+  right: max(16px, calc(12px + env(safe-area-inset-right, 0px)));
+}
+.toast {
+  bottom: max(20px, calc(14px + env(safe-area-inset-bottom, 0px)));
+}
+
+/* Ultrawide & Large Desktop Cap (keeps 1920px+ screens centered and balanced) */
+@media (min-width: 1480px) {
+  .wrap,
+  .mast .wrap,
+  footer .wrap {
+    max-width: 1420px;
+    margin-inline: auto;
+  }
+  .wrap.community {
+    max-width: 1300px;
+    margin-inline: auto;
+  }
+  .wrap.prepGrid {
+    max-width: 1240px;
+    margin-inline: auto;
+  }
+}
+
+/* Tablet Landscape & Compact Laptop (921px - 1160px, e.g. iPad Landscape 1024x768) */
+@media (min-width: 921px) and (max-width: 1160px) {
+  .mast .wrap {
+    gap: 10px;
+  }
+  .mast nav {
+    gap: 12px;
+  }
+  .mast nav a {
+    font-size: 0.81rem;
+    white-space: nowrap;
+  }
+  .mast .navroom {
+    padding: 8px 11px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  .roomView .layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+/* Tablet Portrait (741px - 980px, e.g. iPad 768x1024) */
+@media (min-width: 681px) and (max-width: 980px) {
+  .editorialGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .debatersStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 920px) {
+  .prepGrid {
+    grid-template-columns: 1fr;
+  }
+  .roomView .banner {
+    padding: 16px 18px;
+  }
+  .roomView .bannerActions {
+    position: relative;
+    bottom: auto;
+    right: auto;
+    transform: none;
+    margin-top: 12px;
+  }
+  .mast nav.expanded {
+    box-shadow: 0 18px 40px rgba(3, 22, 16, 0.35);
+    border-bottom: 1px solid rgba(241, 218, 161, 0.16);
+    z-index: 40;
+  }
+}
+
+/* Touch devices: prevent iOS Safari auto-zoom on form focus */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 0.95rem);
+  }
+}
+
+/* Modals on smaller viewports use dynamic viewport height (dvh) */
+@media (max-width: 740px) {
+  dialog.profileModal,
+  dialog.detail {
+    width: min(96vw, 760px);
+    max-height: 90dvh;
+    border-radius: 14px;
+  }
+  .briefFeedback input {
+    width: 100%;
+    max-width: 100%;
+  }
+  .resultTitle {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .resultTitle h3 {
+    font-size: 1.38rem;
+  }
+  .libModeTabs {
+    width: 100%;
+  }
+  .libModeTabs button {
+    flex: 1 1 130px;
+    justify-content: center;
+  }
+}
+
+/* Compact floating audio pill on phones so it never blocks card text */
+@media (max-width: 540px) {
+  .bgmToggle {
+    padding: 0 !important;
+    width: 40px;
+    height: 40px;
+    border-radius: 50% !important;
+    justify-content: center;
+    opacity: 0.9;
+  }
+  .bgmToggle span {
+    display: none;
+  }
+  .mast .wrap {
+    height: 62px;
+  }
+  .seal {
+    font-size: 1.36rem;
+  }
+  .notifBtn,
+  .mast .avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .homeTopics {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Smallest Phones (320px - 380px, e.g. 360px Android & iPhone SE) */
+@media (max-width: 380px) {
+  :root {
+    --edge: 12px;
+  }
+  .intro h1 {
+    font-size: 2rem;
+  }
+  .profileHeroCard,
+  .profileEditForm,
+  .panel {
+    padding: 15px 13px;
+  }
+  .profileKpiCard,
+  .debatersStatCard {
+    padding: 12px 13px !important;
+  }
+  .profileHeroActions > * {
+    flex: 1 1 100px;
+    font-size: 0.8rem;
+    padding: 8px 10px;
+  }
+  .notifPopover {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+  }
+  .debaterCardFooter {
+    gap: 6px;
+  }
+  .debaterProfileBtn,
+  .debaterFollowBtn {
+    padding: 8px 8px !important;
+    font-size: 0.78rem !important;
+  }
+  .availForm {
+    grid-template-columns: 1fr;
+  }
+}
