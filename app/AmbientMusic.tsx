@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Volume2, VolumeX } from "lucide-react";
 
-const VIDEO_ID = "8xsyJgBcreY";
+const VIDEO_ID = "PxdVJNh0eyI";
 const STORAGE_KEY = "iubdc.bgm.muted";
 const DEFAULT_VOLUME = 35;
 
