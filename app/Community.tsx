@@ -864,7 +864,7 @@ export function NotificationBell({
                   someone follows you or posts available debate times.
                 </small>
                 <a
-                  href="/profile#fellows"
+                  href="/debaters"
                   className="notifProfileLink"
                   onClick={() => setOpen(false)}
                 >

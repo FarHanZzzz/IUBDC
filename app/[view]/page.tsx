@@ -20,6 +20,7 @@ export default async function Page({
       "tournaments",
       "profile",
       "sessions",
+      "debaters",
     ].includes(view)
   )
     notFound();

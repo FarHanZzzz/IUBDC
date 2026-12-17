@@ -282,7 +282,7 @@ export default function Portal({ view }: { view: string }) {
     api("club", {
       action: "read",
       directory: view === "profile",
-      community: view === "profile",
+      community: view === "profile" || view === "debaters",
       tournaments: view === "tournaments" || view === "profile",
     })
       .then((d) => {

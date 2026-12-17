@@ -886,6 +886,8 @@ export async function club(db: DB, req: Request, d: any) {
                   EXISTS(SELECT 1 FROM tokens t WHERE t.uid=m.uid AND t.expires>now() AND t.seen>now()-interval '5 minutes') AS online,
                   (SELECT count(*)::int FROM follows f WHERE f.following_uid=m.uid) AS followers_count,
                   (SELECT count(*)::int FROM follows f WHERE f.follower_uid=m.uid) AS following_count,
+                  (SELECT count(*)::int FROM rounds r WHERE r.judge_uid=m.uid OR r.participants ? m.uid OR r.owner=m.uid) AS sessions_count,
+                  (SELECT count(*)::int FROM rounds r WHERE r.judge_uid=m.uid) AS judged_count,
                   EXISTS(SELECT 1 FROM follows f WHERE f.follower_uid=$1 AND f.following_uid=m.uid) AS is_following
            FROM members m
            WHERE m.uid<>$1

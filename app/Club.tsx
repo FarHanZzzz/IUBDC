@@ -43,6 +43,8 @@ import {
   Award,
   Medal,
   LogIn,
+  LogOut,
+  Pencil,
 } from "lucide-react";
 import { BriefStudio } from "./Brief";
 import stats from "./stats.json";
@@ -343,6 +345,7 @@ export function Top({
         ["motions", "Motion library"],
         ["tournaments", "Tournaments"],
         ["sessions", "Sessions"],
+        ["debaters", "Debaters"],
         ["history", "History"],
       ]
     : [
@@ -518,6 +521,10 @@ export function Foot({ me }: { me?: Club["me"] }) {
               <Link href="/sessions">
                 <Users size={15} />
                 <span>Live sessions</span>
+              </Link>
+              <Link href="/debaters">
+                <Users size={15} />
+                <span>Fellow debaters</span>
               </Link>
             </>
           )}
@@ -1440,6 +1447,8 @@ export type FellowDebater = {
   online: boolean;
   followers_count: number;
   following_count: number;
+  sessions_count?: number;
+  judged_count?: number;
   is_following: boolean;
 };
 export type MyDebateEntry = {
@@ -1830,13 +1839,14 @@ function FellowDebatersSection({
   onFollow: (targetUid: string, follow: boolean) => Promise<void>;
 }) {
   const [term, setTerm] = useState("");
-  const [tab, setTab] = useState<"all" | "following" | "free">("all");
+  const [tab, setTab] = useState<"all" | "following" | "free" | "online">("all");
   const [viewUid, setViewUid] = useState("");
   const q = term.trim().toLowerCase();
   const visible = fellows.filter((f) => {
     if (tab === "following" && !f.is_following) return false;
     if (tab === "free" && !(f.availability && f.availability.length > 0))
       return false;
+    if (tab === "online" && !f.online) return false;
     if (!q) return true;
     const availText = (f.availability || [])
       .map((a) => `${a.day} ${a.note}`)
@@ -1867,45 +1877,28 @@ function FellowDebatersSection({
     })[];
   }, [fellows]);
 
+  const onlineCount = fellows.filter((f) => f.online).length;
+  const followingCount = fellows.filter((f) => f.is_following).length;
+  const withFreeCount = fellows.filter(
+    (f) => f.availability && f.availability.length > 0,
+  ).length;
+
   return (
-    <section id="fellows" className="panel fields">
-      <div className="row spread" style={{ flexWrap: "wrap", gap: 10 }}>
-        <h3>
-          <Users size={18} /> Fellow Debaters ({fellows.length})
-        </h3>
-        <div className="toggle">
-          <button
-            type="button"
-            className={tab === "all" ? "on" : ""}
-            onClick={() => {
-              playClick();
-              setTab("all");
-            }}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            className={tab === "following" ? "on" : ""}
-            onClick={() => {
-              playClick();
-              setTab("following");
-            }}
-          >
-            Following ({fellows.filter((f) => f.is_following).length})
-          </button>
-          <button
-            type="button"
-            className={tab === "free" ? "on" : ""}
-            onClick={() => {
-              playClick();
-              setTab("free");
-            }}
-          >
-            Free times
-          </button>
-        </div>
+    <div className="fields debatersPage">
+      <div className="debatersStats">
+        {[
+          ["Club debaters", fellows.length],
+          ["Online now", onlineCount],
+          ["Following", followingCount],
+          ["Posted free times", withFreeCount],
+        ].map(([label, n]) => (
+          <div key={String(label)} className="panel debatersStatCard">
+            <strong>{n}</strong>
+            <small>{label}</small>
+          </div>
+        ))}
       </div>
+
       {todayFollowedFree.length > 0 && (
         <div className="freeTodayBanner" role="status">
           <small className="freeTodayHeading">
@@ -1917,7 +1910,10 @@ function FellowDebatersSection({
                 key={f.uid}
                 type="button"
                 className="freeTodayChip"
-                onClick={() => setViewUid(f.uid)}
+                onClick={() => {
+                  playClick();
+                  setViewUid(f.uid);
+                }}
               >
                 <strong>{f.display}</strong>
                 <span>
@@ -1931,35 +1927,86 @@ function FellowDebatersSection({
           </div>
         </div>
       )}
-      <div className="searchbox">
-        <Search />
-        <input
-          type="search"
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-          placeholder="Search debaters by name, @username, club, or free day (e.g. Mon)"
-          aria-label="Search fellow debaters"
-        />
-      </div>
-      {!visible.length ? (
-        <small>No matching debaters found.</small>
-      ) : (
-        <div className="debaterGrid">
-          {visible.map((f) => (
-            <article key={f.uid} className="debaterCard">
-              <div className="row spread" style={{ alignItems: "flex-start", gap: 10 }}>
+
+      <section id="fellows" className="panel fields">
+        <div className="row spread" style={{ flexWrap: "wrap", gap: 10 }}>
+          <h3>
+            <Users size={18} /> Directory ({visible.length})
+          </h3>
+          <div className="toggle">
+            <button
+              type="button"
+              className={tab === "all" ? "on" : ""}
+              onClick={() => {
+                playClick();
+                setTab("all");
+              }}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={tab === "following" ? "on" : ""}
+              onClick={() => {
+                playClick();
+                setTab("following");
+              }}
+            >
+              Following ({followingCount})
+            </button>
+            <button
+              type="button"
+              className={tab === "free" ? "on" : ""}
+              onClick={() => {
+                playClick();
+                setTab("free");
+              }}
+            >
+              Free times
+            </button>
+            <button
+              type="button"
+              className={tab === "online" ? "on" : ""}
+              onClick={() => {
+                playClick();
+                setTab("online");
+              }}
+            >
+              Online ({onlineCount})
+            </button>
+          </div>
+        </div>
+        <div className="searchbox">
+          <Search />
+          <input
+            type="search"
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            placeholder="Search debaters by name, @username, club, or free day (e.g. Mon)"
+            aria-label="Search fellow debaters"
+          />
+        </div>
+        {!visible.length ? (
+          <small>No matching debaters found.</small>
+        ) : (
+          <div className="debaterGrid">
+            {visible.map((f) => (
+              <article key={f.uid} className="debaterCard">
                 <button
                   type="button"
                   className="debaterNameBtn"
-                  onClick={() => setViewUid(f.uid)}
-                  title={`View ${f.display}'s profile`}
+                  onClick={() => {
+                    playClick();
+                    setViewUid(f.uid);
+                  }}
+                  title={`View ${f.display}'s profile & stats`}
                 >
                   <span className="directoryAvatar">
                     <Avatar person={f} name={f.display} />
                   </span>
-                  <div style={{ minWidth: 0, textAlign: "left" }}>
+                  <div className="debaterIdentityText">
                     <strong>
-                      {f.display}
+                      <span className="debaterDisplayName">{f.display}</span>
                       {f.online && (
                         <span
                           className="speakDot"
@@ -1968,30 +2015,64 @@ function FellowDebatersSection({
                         />
                       )}
                     </strong>
-                    <small style={{ display: "block" }}>
+                    <small className="debaterHandleLine">
                       @{f.handle} · {f.club || "IUBDC"} · {formats[f.preferred]}
-                    </small>
-                    <small style={{ display: "block", color: "#51645d" }}>
-                      {f.followers_count} follower
-                      {f.followers_count === 1 ? "" : "s"} ·{" "}
-                      {f.following_count} following
                     </small>
                   </div>
                 </button>
-                <div className="debaterCardActions">
+                <div className="debaterQuickStats">
+                  <span>
+                    <strong>{f.followers_count}</strong> follower
+                    {f.followers_count === 1 ? "" : "s"}
+                  </span>
+                  <span>
+                    <strong>{f.following_count}</strong> following
+                  </span>
+                  <span>
+                    <strong>{f.sessions_count || 0}</strong> debate
+                    {(f.sessions_count || 0) === 1 ? "" : "s"}
+                  </span>
+                  {(f.judged_count || 0) > 0 && (
+                    <span>
+                      <strong>{f.judged_count}</strong> judged
+                    </span>
+                  )}
+                </div>
+                {f.bio && <p className="debaterBio">{f.bio}</p>}
+                {f.availability && f.availability.length > 0 ? (
+                  <div className="availList">
+                    {f.availability.map((sl, idx) => (
+                      <span key={idx} className="availTag">
+                        <Clock3 size={11} />
+                        <strong>{sl.day}</strong> {fmt12(sl.from)}–
+                        {fmt12(sl.to)}
+                        {sl.note ? ` · ${sl.note}` : ""}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <small style={{ color: "#64748b" }}>
+                    No free schedule posted yet
+                  </small>
+                )}
+                <div className="debaterCardFooter">
                   <button
                     type="button"
-                    className="plain"
+                    className="plain debaterProfileBtn"
                     onClick={() => {
                       playClick();
                       setViewUid(f.uid);
                     }}
                   >
-                    Profile
+                    View profile
                   </button>
                   <button
                     type="button"
-                    className={f.is_following ? "plain" : "greenBtn"}
+                    className={
+                      f.is_following
+                        ? "plain debaterFollowBtn following"
+                        : "greenBtn debaterFollowBtn"
+                    }
                     disabled={busy}
                     onClick={() => {
                       if (f.is_following) playUnfollow();
@@ -2002,27 +2083,11 @@ function FellowDebatersSection({
                     {f.is_following ? "Following" : "Follow"}
                   </button>
                 </div>
-              </div>
-              {f.bio && <p className="debaterBio">{f.bio}</p>}
-              {f.availability && f.availability.length > 0 ? (
-                <div className="availList">
-                  {f.availability.map((sl, idx) => (
-                    <span key={idx} className="availTag">
-                      <Clock3 size={11} />
-                      <strong>{sl.day}</strong> {fmt12(sl.from)}–{fmt12(sl.to)}
-                      {sl.note ? ` · ${sl.note}` : ""}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <small style={{ color: "#64748b" }}>
-                  No free schedule posted yet
-                </small>
-              )}
-            </article>
-          ))}
-        </div>
-      )}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
       {viewUid && (
         <MemberProfileModal
           uid={viewUid}
@@ -2031,7 +2096,7 @@ function FellowDebatersSection({
           onFollow={onFollow}
         />
       )}
-    </section>
+    </div>
   );
 }
 
@@ -2092,7 +2157,8 @@ export function ClubPages({
       const c = await api("club", {
         ...data,
         directory: view === "profile",
-        community: view === "profile",
+        community: view === "profile" || view === "debaters",
+        tournaments: view === "tournaments" || view === "profile",
       });
       setClub(c);
       create(false);
@@ -2130,17 +2196,21 @@ export function ClubPages({
         title={
           view === "history"
             ? "Round history"
-            : view === "profile"
-              ? "My profile"
-              : "Tournaments"
+            : view === "debaters"
+              ? "Fellow debaters"
+              : view === "profile"
+                ? "My profile"
+                : "Tournaments"
         }
       >
         <p>
           {view === "history"
             ? "Completed debate track record, Judge scorecards, feedback remarks, and free local recordings"
-            : view === "profile"
-              ? name
-              : "Online competition at IUBDC"}
+            : view === "debaters"
+              ? "Explore IUBDC debaters, view stats & free practice times, and follow sparring partners"
+              : view === "profile"
+                ? `${name} · ${me?.role === "super" ? "Super admin" : admin ? "Administrator" : "Debater"}`
+                : "Online competition at IUBDC"}
         </p>
       </Intro>
       <main className="wrap community">
@@ -2151,46 +2221,99 @@ export function ClubPages({
         )}
         {view === "history" ? (
           <HistoryFeed me={me} />
-        ) : !club || (!me && view === "profile") ? (
+        ) : !club || (!me && (view === "profile" || view === "debaters")) ? (
           <Account />
+        ) : view === "debaters" && me ? (
+          <FellowDebatersSection
+            fellows={club.fellows || []}
+            myUid={me.uid}
+            busy={busy}
+            onFollow={(targetUid, follow) =>
+              send({ action: "follow", targetUid, follow })
+            }
+          />
         ) : view === "profile" && me ? (
-          <>
-            <div className="panel member">
-              <div className="row">
-                <span className="monogram">
-                  <Avatar person={me} name={name} />
-                </span>
-                <div>
-                  <h2>{name}</h2>
-                  <small>
-                    {me.role === "super"
-                      ? "Super admin"
-                      : admin
-                        ? "Administrator"
-                        : "Debater"}{" "}
-                    · {me.club || "Independent"} · {formats[me.preferred]}
-                    {me.email ? " · " + me.email : ""}
-                  </small>
-                  <small style={{ display: "block", marginTop: 4 }}>
-                    <strong>{me.followers_count || 0}</strong> followers ·{" "}
-                    <strong>{me.following_count || 0}</strong> following
-                  </small>
+          <div className="profileShell">
+            {/* 1. Profile Hero Card */}
+            <section className="panel profileHeroCard">
+              <div className="profileHeroTop">
+                <div className="profileHeroIdentity">
+                  <span className="monogram profileHeroAvatar">
+                    <Avatar person={me} name={name} />
+                  </span>
+                  <div className="profileHeroInfo">
+                    <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                      <h2>{name}</h2>
+                      <span className={"rolePill " + me.role}>
+                        {me.role === "super"
+                          ? "Super admin"
+                          : admin
+                            ? "Administrator"
+                            : "Debater"}
+                      </span>
+                    </div>
+                    <small className="profileHeroSub">
+                      @{me.handle} · {me.club || "Independent"} ·{" "}
+                      {formats[me.preferred]}
+                      {me.email ? " · " + me.email : ""}
+                    </small>
+                    <div className="profileHeroPills">
+                      <span>
+                        <strong>{me.followers_count || 0}</strong> followers
+                      </span>
+                      <span>
+                        <strong>{me.following_count || 0}</strong> following
+                      </span>
+                      <span>
+                        <strong>{(me.availability || []).length}</strong> free
+                        slot{(me.availability || []).length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="profileHeroActions">
+                  <button
+                    type="button"
+                    className={edit ? "plain" : "greenBtn"}
+                    onClick={() => {
+                      playClick();
+                      editProfile(!edit);
+                    }}
+                  >
+                    <Pencil size={15} />
+                    {edit ? "Close editor" : "Edit profile"}
+                  </button>
+                  <Link className="profileActionLink" href="/debaters">
+                    <Users size={15} />
+                    Debaters
+                  </Link>
+                  <button
+                    type="button"
+                    className="plain danger"
+                    onClick={async () => {
+                      await request("account", { action: "logout" });
+                      localStorage.removeItem("alias");
+                      location.assign("/profile");
+                    }}
+                  >
+                    <LogOut size={15} />
+                    Sign out
+                  </button>
                 </div>
               </div>
-              {me.bio && <p>{me.bio}</p>}
+              {me.bio && <p className="profileHeroBio">{me.bio}</p>}
               {!me.email && (
-                <p className="err" role="status">
+                <p className="err profileEmailWarn" role="status">
                   Add your Gmail or .edu email in Edit profile so IUBDC can send
                   you club notifications and password resets.
                 </p>
               )}
-              <button onClick={() => editProfile(!edit)}>
-                {edit ? "Cancel" : "Edit profile"}
-              </button>
-            </div>
+            </section>
+
+            {/* 2. Collapsible 2-Column Edit Profile Drawer */}
             {edit && (
               <form
-                className="panel fields"
+                className="panel profileEditForm"
                 onSubmit={(e) => {
                   e.preventDefault();
                   const d = Object.fromEntries(new FormData(e.currentTarget));
@@ -2206,11 +2329,21 @@ export function ClubPages({
                   send({ ...d, action: "profile", format: Number(d.format) });
                 }}
               >
-                <div className="avatarRow">
+                <div className="row spread">
+                  <h3>Edit profile details</h3>
+                  <button
+                    type="button"
+                    className="plain"
+                    onClick={() => editProfile(false)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+                <div className="avatarRow profileEditAvatarBox">
                   <span className="monogram">
                     <Avatar person={me} name={name} />
                   </span>
-                  <div className="fields">
+                  <div className="fields" style={{ flex: 1 }}>
                     <label>
                       Profile picture
                       <input
@@ -2225,10 +2358,12 @@ export function ClubPages({
                           tell("");
                           try {
                             await request("avatar", await fitPhoto(file));
+                            playSuccess();
                             setClub(
                               await api("club", {
                                 action: "read",
                                 directory: root,
+                                community: true,
                               }),
                             );
                           } catch (err) {
@@ -2244,88 +2379,104 @@ export function ClubPages({
                         }}
                       />
                     </label>
-                    <small>JPEG, PNG or WebP up to 400 KB.</small>
-                    {me.has_avatar && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={async () => {
-                          wait(true);
-                          tell("");
-                          try {
-                            setClub(
-                              await api("club", {
-                                action: "removeAvatar",
-                                directory: root,
-                              }),
-                            );
-                          } catch (err) {
-                            tell(
-                              err instanceof Error
-                                ? err.message
-                                : "Could not remove picture.",
-                            );
-                          } finally {
-                            wait(false);
-                          }
-                        }}
-                      >
-                        Remove picture
-                      </button>
-                    )}
+                    <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                      <small>JPEG, PNG or WebP up to 400 KB.</small>
+                      {me.has_avatar && (
+                        <button
+                          type="button"
+                          className="plain danger"
+                          disabled={busy}
+                          onClick={async () => {
+                            wait(true);
+                            tell("");
+                            try {
+                              setClub(
+                                await api("club", {
+                                  action: "removeAvatar",
+                                  directory: root,
+                                  community: true,
+                                }),
+                              );
+                            } catch (err) {
+                              tell(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Could not remove picture.",
+                              );
+                            } finally {
+                              wait(false);
+                            }
+                          }}
+                        >
+                          Remove picture
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <label>
-                  Display name
-                  <input
-                    name="name"
-                    defaultValue={name}
-                    required
-                    maxLength={40}
-                  />
-                </label>
-                <label>
-                  Gmail or .edu email
-                  <input
-                    type="email"
-                    name="email"
-                    defaultValue={me.email || ""}
-                    placeholder="name@gmail.com or 2331430@iub.edu.bd"
-                    maxLength={120}
-                    onChange={(e) => {
-                      const v = e.currentTarget.value.trim();
-                      const r = v ? validateGmail(v) : null;
-                      e.currentTarget.setCustomValidity(
-                        r && !r.ok ? r.error : "",
-                      );
-                      tell("");
-                    }}
-                  />
-                </label>
-                <label>
-                  Club or university
-                  <input name="club" defaultValue={me.club} maxLength={80} />
-                </label>
-                <label>
-                  Preferred format
-                  <select name="format" defaultValue={me.preferred}>
-                    {formats.map((f, i) => (
-                      <option value={i} key={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  About you
-                  <textarea maxLength={240} defaultValue={me.bio} name="bio" />
-                </label>
-                <button className="primary" disabled={busy}>
-                  Save profile
-                </button>
+                <div className="profileEditGrid">
+                  <label>
+                    Display name
+                    <input
+                      name="name"
+                      defaultValue={name}
+                      required
+                      maxLength={40}
+                    />
+                  </label>
+                  <label>
+                    Gmail or .edu email
+                    <input
+                      type="email"
+                      name="email"
+                      defaultValue={me.email || ""}
+                      placeholder="name@gmail.com or 2331430@iub.edu.bd"
+                      maxLength={120}
+                      onChange={(e) => {
+                        const v = e.currentTarget.value.trim();
+                        const r = v ? validateGmail(v) : null;
+                        e.currentTarget.setCustomValidity(
+                          r && !r.ok ? r.error : "",
+                        );
+                        tell("");
+                      }}
+                    />
+                  </label>
+                  <label>
+                    Club or university
+                    <input name="club" defaultValue={me.club} maxLength={80} />
+                  </label>
+                  <label>
+                    Preferred format
+                    <select name="format" defaultValue={me.preferred}>
+                      {formats.map((f, i) => (
+                        <option value={i} key={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="profileEditFull">
+                    About you
+                    <textarea
+                      maxLength={240}
+                      rows={3}
+                      defaultValue={me.bio}
+                      name="bio"
+                      placeholder="Share your debate experience, speaking roles, or favourite topics…"
+                    />
+                  </label>
+                </div>
+                <div className="row" style={{ justifyContent: "flex-end" }}>
+                  <button className="primary" disabled={busy}>
+                    Save profile
+                  </button>
+                </div>
               </form>
             )}
-            <div className="profileStats">
+
+            {/* 3. Balanced 6-Tile KPI Metrics Strip */}
+            <div className="profileKpiGrid">
               {[
                 [
                   "Sessions joined",
@@ -2342,41 +2493,62 @@ export function ClubPages({
                   "/tournaments",
                 ],
               ].map(([k, n, url]) => (
-                <a href={String(url)} className="panel" key={k}>
-                  <h2>{n}</h2>
+                <a href={String(url)} className="panel profileKpiCard" key={k}>
+                  <strong>{n}</strong>
                   <small>{k}</small>
                 </a>
               ))}
             </div>
-            <MyRecordSection record={club.myRecord} />
-            <AvailabilitySection
-              slots={me.availability || []}
-              followersCount={me.followers_count || 0}
-              busy={busy}
-              onSave={(availability) =>
-                send({ action: "availability", availability })
-              }
-            />
-            <FellowDebatersSection
-              fellows={club.fellows || []}
-              myUid={me.uid}
-              busy={busy}
-              onFollow={(targetUid, follow) =>
-                send({ action: "follow", targetUid, follow })
-              }
-            />
-            <button
-              onClick={async () => {
-                await request("account", { action: "logout" });
-                localStorage.removeItem("alias");
-                location.assign("/profile");
-              }}
-            >
-              Sign out
-            </button>
-            <Credentials handle={me.handle} />
+
+            {/* 4. Structured 2-Column Main & Right Rail Grid (No More Stretching!) */}
+            <div className="profileLayoutGrid">
+              <div className="profileMainCol">
+                <MyRecordSection record={club.myRecord} />
+              </div>
+              <div className="profileSideCol">
+                <AvailabilitySection
+                  slots={me.availability || []}
+                  followersCount={me.followers_count || 0}
+                  busy={busy}
+                  onSave={(availability) =>
+                    send({ action: "availability", availability })
+                  }
+                />
+                <section className="panel profileCommunityCard">
+                  <div className="row spread">
+                    <h3>
+                      <Users size={18} /> Fellow Debaters
+                    </h3>
+                    <span className="roomBadge">
+                      {(club.fellows || []).length} members
+                    </span>
+                  </div>
+                  <p>
+                    Follow fellow IUBDC debaters, inspect their stats and free
+                    practice schedules, and receive instant availability alerts.
+                  </p>
+                  <div className="profileCommunityStats">
+                    <span>
+                      <strong>{me.following_count || 0}</strong> following
+                    </span>
+                    <span>
+                      <strong>
+                        {(club.fellows || []).filter((f) => f.online).length}
+                      </strong>{" "}
+                      online now
+                    </span>
+                  </div>
+                  <Link className="greenBtn" href="/debaters">
+                    Browse Fellow Debaters <ChevronRight size={16} />
+                  </Link>
+                </section>
+                <Credentials handle={me.handle} />
+              </div>
+            </div>
+
+            {/* 5. Super Admin Directory (Full Width for Table Readability) */}
             {root && <Directory club={club} send={send} />}
-          </>
+          </div>
         ) : !tournament ? (
           <>
             <div className="row spread">

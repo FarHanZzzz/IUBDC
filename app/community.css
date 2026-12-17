@@ -1517,16 +1517,17 @@
 /* Clickable Fellow Debater Profile Button */
 .debaterNameBtn {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: flex-start;
   text-align: left;
-  gap: 10px;
-  flex: 1 1 auto;
+  gap: 11px;
+  width: 100%;
+  flex: 0 0 auto;
   min-width: 0;
   border: 0;
   background: transparent;
-  padding: 2px 4px;
-  margin: -2px -4px;
+  padding: 4px;
+  margin: -4px;
   border-radius: 10px;
   color: inherit;
   cursor: pointer;
@@ -1963,5 +1964,394 @@
     right: 12px;
     width: auto;
     max-height: 74vh;
+  }
+}
+
+/* Redesigned Structured 2-Column Profile Layout (No More Stretching!) */
+.profileShell {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.profileHeroCard {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 28px !important;
+  border-top: 4px solid #062e24;
+  background:
+    radial-gradient(circle at 96% 8%, rgba(241, 218, 161, 0.22), transparent 36%),
+    #fffef9;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.profileHeroTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.profileHeroIdentity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.profileHeroAvatar {
+  width: 76px !important;
+  height: 76px !important;
+  font-size: 1.95rem !important;
+  border: 3px solid #e6d7a8;
+  box-shadow: 0 8px 20px rgba(6, 46, 36, 0.14);
+  flex: none;
+}
+.profileHeroInfo {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profileHeroInfo h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  line-height: 1.12;
+}
+.profileHeroSub {
+  color: #4a5f57;
+  font-size: 0.88rem;
+  word-break: break-word;
+}
+.profileHeroPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.profileHeroPills span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f2f6ef;
+  border: 1px solid #d7e2d4;
+  font-size: 0.78rem;
+  color: #214036;
+}
+.profileHeroActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.profileHeroActions button,
+.profileActionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  font-size: 0.85rem;
+  min-height: 39px;
+  border-radius: 9px;
+}
+.profileActionLink {
+  border: 1px solid #cdd8c9;
+  background: #ffffff;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+.profileActionLink:hover {
+  background: #f2f7f0;
+  border-color: #8ca593;
+}
+.profileHeroBio {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: #f5f7f1;
+  border: 1px solid #e1e8dc;
+  color: #264238;
+  font-size: 0.93rem;
+  line-height: 1.55;
+}
+.profileEmailWarn {
+  margin: 0;
+}
+
+/* 2-Column Edit Profile Drawer */
+.profileEditForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 26px !important;
+  background: #fcfcf7;
+}
+.profileEditForm h3 {
+  margin: 0;
+}
+.profileEditAvatarBox {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #f4f7f1;
+  border: 1px solid #dce5d7;
+}
+.profileEditGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.profileEditFull {
+  grid-column: 1 / -1;
+}
+
+/* Balanced 6-Tile KPI Metrics Strip */
+.profileKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.profileKpiCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  padding: 16px 18px !important;
+  text-decoration: none;
+  color: var(--ink);
+  border-radius: 14px;
+  background: #fffef9;
+  border: 1px solid #d8dfd5;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.profileKpiCard:hover {
+  transform: translateY(-2px);
+  border-color: #8aa592;
+  box-shadow: 0 10px 24px rgba(18, 59, 44, 0.08);
+}
+.profileKpiCard strong {
+  font: 600 clamp(1.5rem, 2.2vw, 2rem) / 1.05 var(--serif);
+  color: #062a21;
+  font-variant-numeric: tabular-nums;
+}
+.profileKpiCard small {
+  color: #51645d;
+  font-size: 0.78rem;
+  font-weight: 550;
+}
+
+/* Main 2-Column Structured Grid (Debate Record Left + Schedule/Community/Security Right) */
+.profileLayoutGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.92fr);
+  gap: 20px;
+  align-items: start;
+}
+.profileMainCol,
+.profileSideCol {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+/* Compact Right-Rail Availability Form (No More 1200px Stretching!) */
+.profileSideCol .availForm {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.profileSideCol .availForm > label:first-child,
+.profileSideCol .availForm .availNoteField,
+.profileSideCol .availForm > button {
+  grid-column: 1 / -1;
+}
+.profileCommunityCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background:
+    radial-gradient(circle at 95% 10%, rgba(241, 218, 161, 0.2), transparent 45%),
+    #f5f8f2;
+  border-color: #cddcc9;
+}
+.profileCommunityCard p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.52;
+  color: #3f574e;
+}
+.profileCommunityStats {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  color: #214036;
+}
+.profileCommunityCard .greenBtn {
+  width: 100%;
+  justify-content: center;
+  padding: 11px 16px;
+}
+
+/* Dedicated /debaters Page Styles */
+.debatersPage {
+  gap: 20px;
+}
+.debatersStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.debatersStatCard {
+  padding: 16px 18px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: #fffef9;
+}
+.debatersStatCard strong {
+  font: 600 1.85rem/1.08 var(--serif);
+  color: #062a21;
+}
+.debatersStatCard small {
+  color: #51645d;
+  font-size: 0.8rem;
+}
+.debaterQuickStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.78rem;
+  color: #465d55;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f4f7f1;
+  border: 1px solid #e3ebe0;
+}
+.debaterIdentityText {
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.debaterIdentityText strong {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.96rem;
+  line-height: 1.25;
+}
+.debaterDisplayName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.debaterHandleLine {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.79rem;
+  color: #51645d;
+}
+.debaterCardFooter {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #e6ece2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.debaterProfileBtn,
+.debaterFollowBtn {
+  padding: 8px 12px !important;
+  font-size: 0.82rem !important;
+  min-height: 36px;
+  border-radius: 9px !important;
+  justify-content: center;
+  white-space: nowrap;
+}
+.debaterProfileBtn {
+  border: 1px solid #d2dcd0 !important;
+  background: #ffffff !important;
+  color: #193129 !important;
+}
+.debaterProfileBtn:hover {
+  background: #f2f6ef !important;
+  border-color: #9cb3a1 !important;
+}
+.debaterFollowBtn.following {
+  border: 1px solid #b9d4c4 !important;
+  background: #eaf4ee !important;
+  color: #0e523f !important;
+}
+.debaterFollowBtn.following:hover {
+  background: #dfeee5 !important;
+}
+
+/* Uniform Single-Line Filter Pills on /profile and /debaters */
+.profileShell .toggle,
+.debatersPage .toggle {
+  margin-top: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.profileShell .toggle button,
+.debatersPage .toggle button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 8px 13px;
+  font-size: 0.83rem;
+  min-height: 36px;
+}
+
+@media (max-width: 1040px) {
+  .profileKpiGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .profileLayoutGrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 740px) {
+  .profileHeroCard {
+    padding: 18px 16px !important;
+  }
+  .profileHeroAvatar {
+    width: 60px !important;
+    height: 60px !important;
+    font-size: 1.5rem !important;
+  }
+  .profileHeroActions {
+    width: 100%;
+  }
+  .profileHeroActions > * {
+    flex: 1 1 110px;
+    justify-content: center;
+  }
+  .profileEditForm {
+    padding: 18px 16px !important;
+  }
+  .profileEditGrid {
+    grid-template-columns: 1fr;
+  }
+  .profileKpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .debatersStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .profileShell .toggle button,
+  .debatersPage .toggle button {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 0.8rem;
   }
 }
