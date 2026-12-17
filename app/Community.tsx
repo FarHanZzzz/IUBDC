@@ -21,7 +21,19 @@ import {
   Eye,
   Bell,
   CheckCheck,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
+import {
+  playFollow,
+  playUnfollow,
+  playFollowedBy,
+  playNotification,
+  playClick,
+  playSuccess,
+  isUiSoundEnabled,
+  setUiSoundEnabled,
+} from "./sounds";
 import type { Club, MyDebateEntry, AvailabilitySlot } from "./Club";
 import { clock, formats, type Speech } from "./debate";
 import { request } from "./sessionClient";
@@ -601,7 +613,13 @@ export function NotificationBell({
   const [unread, setUnread] = useState(initialUnread);
   const [schedules, setSchedules] = useState<FollowedSchedule[]>([]);
   const [profileUid, setProfileUid] = useState("");
+  const [soundOn, setSoundOn] = useState(true);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const knownIdsRef = useRef<Set<string> | null>(null);
+
+  useEffect(() => {
+    setSoundOn(isUiSoundEnabled());
+  }, []);
 
   useEffect(() => {
     setUnread(initialUnread);
@@ -612,7 +630,31 @@ export function NotificationBell({
     if (!silent) setLoading(true);
     try {
       const res = await request("club", { action: "notifications" });
-      setItems(Array.isArray(res.notifications) ? res.notifications : []);
+      const nextList: NotifItem[] = Array.isArray(res.notifications)
+        ? res.notifications
+        : [];
+      if (knownIdsRef.current === null) {
+        knownIdsRef.current = new Set(nextList.map((n) => n.id));
+      } else {
+        const freshUnread = nextList.filter(
+          (n) => !n.seen && !knownIdsRef.current!.has(n.id),
+        );
+        for (const n of nextList) knownIdsRef.current.add(n.id);
+        if (freshUnread.length > 0) {
+          const gotFollower = freshUnread.some((n) =>
+            n.title.toLowerCase().includes("started following you"),
+          );
+          const gotOtherAlert = freshUnread.some(
+            (n) => !n.title.toLowerCase().startsWith("you are now following"),
+          );
+          if (gotFollower) {
+            playFollowedBy();
+          } else if (gotOtherAlert) {
+            playNotification();
+          }
+        }
+      }
+      setItems(nextList);
       setUnread(Number(res.unread || 0));
       setSchedules(
         Array.isArray(res.followedSchedules) ? res.followedSchedules : [],
@@ -703,7 +745,10 @@ export function NotificationBell({
             : "Availability notifications"
         }
         aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          playClick();
+          setOpen((v) => !v);
+        }}
       >
         <Bell size={18} />
         {unread > 0 ? (
@@ -729,11 +774,28 @@ export function NotificationBell({
                 <button
                   type="button"
                   className="plain notifMarkAll"
-                  onClick={() => void markRead()}
+                  onClick={() => {
+                    playClick();
+                    void markRead();
+                  }}
                 >
                   <CheckCheck size={14} /> Mark all read
                 </button>
               )}
+              <button
+                type="button"
+                className="icon"
+                aria-label={soundOn ? "Mute ASMR UI sounds" : "Enable ASMR UI sounds"}
+                title={soundOn ? "ASMR UI sounds: On (click to mute)" : "ASMR UI sounds: Off (click to enable)"}
+                onClick={() => {
+                  const next = !soundOn;
+                  setUiSoundEnabled(next);
+                  setSoundOn(next);
+                  if (next) playClick();
+                }}
+              >
+                {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+              </button>
               <button
                 type="button"
                 className="icon"
@@ -955,6 +1017,8 @@ export function MemberProfileModal({
   async function handleFollowToggle() {
     if (!data || !onFollow || followBusy) return;
     const next = !data.profile.is_following;
+    if (next) playFollow();
+    else playUnfollow();
     setFollowBusy(true);
     try {
       await onFollow(data.profile.uid, next);
@@ -2388,6 +2452,7 @@ export function Sessions({ club }: { club?: Club }) {
         ...(slot !== undefined ? { slot } : {}),
       });
       if (res.roomUrl) {
+        playSuccess();
         location.assign(res.roomUrl);
       } else if (res.invite) {
         location.assign("/room" + res.invite);

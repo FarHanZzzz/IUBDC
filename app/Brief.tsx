@@ -20,6 +20,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { api } from "./media";
+import { playClick, playBookmark, playSuccess } from "./sounds";
 import { openSetup } from "./library";
 import type { CatalogueMotion } from "./debate";
 import type {
@@ -377,6 +378,7 @@ export function BriefStudio({
       });
       setResult(res);
       setTab("overview");
+      playSuccess();
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Could not generate research brief.",
@@ -608,6 +610,7 @@ export function BriefStudio({
               <button
                 type="button"
                 onClick={() => {
+                  playBookmark();
                   void navigator.clipboard
                     ?.writeText(briefToPlainText(brief))
                     .then(() => {
@@ -654,7 +657,10 @@ export function BriefStudio({
                 role="tab"
                 aria-selected={tab === id}
                 className={tab === id ? "active" : ""}
-                onClick={() => setTab(id)}
+                onClick={() => {
+                  playClick();
+                  setTab(id);
+                }}
               >
                 <Icon size={15} />
                 {label}

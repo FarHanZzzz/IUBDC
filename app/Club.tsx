@@ -80,6 +80,13 @@ import { request } from "./sessionClient";
 import { validateGmail } from "./emailValidation";
 import { getLocalRecordings, type LocalRecMeta, type Studio } from "./studio";
 import { STANDARD_CHECKLIST, type Ballot } from "./score";
+import {
+  playFollow,
+  playUnfollow,
+  playClick,
+  playBookmark,
+  playSuccess,
+} from "./sounds";
 
 function LocalRecPlayer({ rec }: { rec: LocalRecMeta }) {
   const [url, setUrl] = useState("");
@@ -1103,7 +1110,12 @@ export function Library({ club }: { club?: Club }) {
         aria-label={
           saved.includes(m.id) ? "Remove bookmark" : "Bookmark motion"
         }
-        onClick={() => save(toggleSaved(m.id))}
+        onClick={() => {
+          const wasSaved = saved.includes(m.id);
+          if (wasSaved) playClick();
+          else playBookmark();
+          save(toggleSaved(m.id));
+        }}
       >
         <Bookmark fill={saved.includes(m.id) ? "currentColor" : "none"} />
       </button>
@@ -1132,7 +1144,10 @@ export function Library({ club }: { club?: Club }) {
             role="tab"
             aria-selected={libTab === "browse"}
             className={libTab === "browse" ? "active" : ""}
-            onClick={() => setLibTab("browse")}
+            onClick={() => {
+              playClick();
+              setLibTab("browse");
+            }}
           >
             <LibraryBig size={16} />
             Browse archive ({count(stats.size)})
@@ -1142,7 +1157,10 @@ export function Library({ club }: { club?: Club }) {
             role="tab"
             aria-selected={libTab === "prep"}
             className={libTab === "prep" ? "active" : ""}
-            onClick={() => setLibTab("prep")}
+            onClick={() => {
+              playClick();
+              setLibTab("prep");
+            }}
           >
             <Sparkles size={16} />
             Prep a motion (Research brief)
@@ -1166,9 +1184,10 @@ export function Library({ club }: { club?: Club }) {
             <button
               className="gold"
               disabled={!result.length}
-              onClick={() =>
-                select(result[Math.floor(Math.random() * result.length)])
-              }
+              onClick={() => {
+                playClick();
+                select(result[Math.floor(Math.random() * result.length)]);
+              }}
             >
               <Shuffle />
               Shuffle motion
@@ -1539,6 +1558,7 @@ function AvailabilitySection({
     const next = [...list, { day, from, to, note: note.trim().slice(0, 80) }];
     setList(next);
     setNote("");
+    playSuccess();
     void onSave(next).then(() =>
       setMsg(
         followersCount > 0
@@ -1549,6 +1569,7 @@ function AvailabilitySection({
   }
 
   function removeSlot(idx: number) {
+    playUnfollow();
     const next = list.filter((_, i) => i !== idx);
     setList(next);
     void onSave(next).then(() => setMsg("Updated."));
@@ -1856,21 +1877,30 @@ function FellowDebatersSection({
           <button
             type="button"
             className={tab === "all" ? "on" : ""}
-            onClick={() => setTab("all")}
+            onClick={() => {
+              playClick();
+              setTab("all");
+            }}
           >
             All
           </button>
           <button
             type="button"
             className={tab === "following" ? "on" : ""}
-            onClick={() => setTab("following")}
+            onClick={() => {
+              playClick();
+              setTab("following");
+            }}
           >
             Following ({fellows.filter((f) => f.is_following).length})
           </button>
           <button
             type="button"
             className={tab === "free" ? "on" : ""}
-            onClick={() => setTab("free")}
+            onClick={() => {
+              playClick();
+              setTab("free");
+            }}
           >
             Free times
           </button>
@@ -1952,7 +1982,10 @@ function FellowDebatersSection({
                   <button
                     type="button"
                     className="plain"
-                    onClick={() => setViewUid(f.uid)}
+                    onClick={() => {
+                      playClick();
+                      setViewUid(f.uid);
+                    }}
                   >
                     Profile
                   </button>
@@ -1960,7 +1993,11 @@ function FellowDebatersSection({
                     type="button"
                     className={f.is_following ? "plain" : "greenBtn"}
                     disabled={busy}
-                    onClick={() => void onFollow(f.uid, !f.is_following)}
+                    onClick={() => {
+                      if (f.is_following) playUnfollow();
+                      else playFollow();
+                      void onFollow(f.uid, !f.is_following);
+                    }}
                   >
                     {f.is_following ? "Following" : "Follow"}
                   </button>
@@ -2061,9 +2098,12 @@ export function ClubPages({
       create(false);
       editProfile(false);
       if (data.action === "profile") {
+        playSuccess();
         s.name = c.me.display;
         localStorage.setItem("alias", s.name);
         s.draw();
+      } else if (data.action === "register") {
+        playSuccess();
       }
     } catch (e) {
       tell(e instanceof Error ? e.message : "Could not save.");
@@ -3247,14 +3287,20 @@ export function Chamber({
                       type="button"
                       className="greenBtn"
                       disabled={busy}
-                      onClick={() => void act(() => s.moveSeat(slot, s.name))}
+                      onClick={() => {
+                        playSuccess();
+                        void act(() => s.moveSeat(slot, s.name));
+                      }}
                     >
                       Switch to this role
                     </button>
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void act(() => s.claimSeat(slot, s.name))}
+                      onClick={() => {
+                        playSuccess();
+                        void act(() => s.claimSeat(slot, s.name));
+                      }}
                     >
                       Also hold this seat
                     </button>
@@ -3264,7 +3310,10 @@ export function Chamber({
                     type="button"
                     className="greenBtn"
                     disabled={busy}
-                    onClick={() => void act(() => s.claimSeat(slot, s.name))}
+                    onClick={() => {
+                      playSuccess();
+                      void act(() => s.claimSeat(slot, s.name));
+                    }}
                   >
                     Take this seat
                   </button>
@@ -3274,7 +3323,10 @@ export function Chamber({
                   type="button"
                   className="danger"
                   disabled={busy}
-                  onClick={() => void act(() => s.leaveSeat(slot))}
+                  onClick={() => {
+                    playUnfollow();
+                    void act(() => s.leaveSeat(slot));
+                  }}
                 >
                   Release speaker seat
                 </button>

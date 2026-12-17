@@ -70,6 +70,7 @@ import {
 } from "lucide-react";
 import { Studio } from "./studio";
 import { RoundAnalysis } from "./RoundAnalysis";
+import { playBookmark, playClick, playSuccess } from "./sounds";
 
 function Film({
   stream,
@@ -394,7 +395,11 @@ export default function Portal({ view }: { view: string }) {
       className={"icon " + (s.saved.includes(i) ? "saved" : "")}
       aria-label={s.saved.includes(i) ? "Unsave motion" : "Save motion"}
       title={s.saved.includes(i) ? "Unsave motion" : "Save motion"}
-      onClick={() => s.bookmark(i)}
+      onClick={() => {
+        if (s.saved.includes(i)) playClick();
+        else playBookmark();
+        s.bookmark(i);
+      }}
     >
       <Bookmark fill={s.saved.includes(i) ? "currentColor" : "none"} />
     </button>
@@ -1279,7 +1284,10 @@ export default function Portal({ view }: { view: string }) {
                         type="button"
                         className="greenBtn"
                         disabled={busy}
-                        onClick={() => run(() => s.claimJudge())}
+                        onClick={() => {
+                          playSuccess();
+                          void run(() => s.claimJudge());
+                        }}
                       >
                         <Gavel size={15} />
                         Join as Judge
@@ -1518,7 +1526,10 @@ export default function Portal({ view }: { view: string }) {
                             className="mark"
                             key={mark}
                             disabled={busy}
-                            onClick={() => run(() => s.judgeMark(mark))}
+                            onClick={() => {
+                              playClick();
+                              void run(() => s.judgeMark(mark));
+                            }}
                           >
                             + {mark}
                           </button>
