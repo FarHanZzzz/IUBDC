@@ -1722,9 +1722,9 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 1px solid #d2dccf;
-  background: #ffffff;
-  color: #15372d;
+  border: 1px solid rgba(213, 226, 203, 0.33);
+  background: rgba(209, 236, 219, 0.06);
+  color: #f1daa1;
   display: grid;
   place-items: center;
   padding: 0;
@@ -1732,8 +1732,8 @@
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .notifBtn:hover {
-  background: #f2f7f0;
-  border-color: #9bb3a2;
+  background: rgba(241, 218, 161, 0.14);
+  border-color: rgba(241, 218, 161, 0.5);
 }
 .notifBadge {
   position: absolute;
@@ -1749,7 +1749,7 @@
   font-weight: 700;
   display: grid;
   place-items: center;
-  border: 2px solid #ffffff;
+  border: 2px solid #05271f;
   line-height: 1;
 }
 .notifDot {
@@ -1760,7 +1760,7 @@
   height: 9px;
   border-radius: 50%;
   background: #16a34a;
-  border: 2px solid #ffffff;
+  border: 2px solid #05271f;
 }
 @keyframes notifPopIn {
   from {
