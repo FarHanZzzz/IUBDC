@@ -481,6 +481,11 @@ footer a:hover {
 .intro a {
   color: #e7b170;
 }
+.intro .wrap {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
 
 /* Homepage Hero — Blended Deep Plum with Microphone */
 .homeHero {
@@ -1164,4 +1169,26 @@ footer a:hover {
 }
 .bgmToggle.isMuted svg {
   color: #e7b170 !important;
+}
+
+/* Fix iOS Safari native <input type="time"> intrinsic min-width overflow */
+.availForm > label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.availForm input[type="time"] {
+  display: block;
+  width: 100%;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+@media (max-width: 540px) {
+  .availForm,
+  .profileSideCol .availForm {
+    grid-template-columns: 1fr !important;
+  }
 }

@@ -50,6 +50,7 @@ import {
   Trash2,
   Timer,
   ClipboardCheck,
+  Smartphone,
 } from "lucide-react";
 import { BriefStudio } from "./Brief";
 import stats from "./stats.json";
@@ -543,6 +544,10 @@ export function Foot({ me }: { me?: Club["me"] }) {
             <UserRound size={15} />
             <span>{me ? "My profile" : "Sign in"}</span>
           </Link>
+          <a href="/downloads/IUBDC.apk" download="IUBDC.apk">
+            <Smartphone size={15} />
+            <span>Android App (.apk)</span>
+          </a>
         </div>
       </div>
     </footer>
@@ -2778,6 +2783,14 @@ export function ClubPages({
                   <Link className="greenBtn" href="/debaters">
                     Browse Fellow Debaters <ChevronRight size={16} />
                   </Link>
+                  <a
+                    className="profileActionLink"
+                    href="/downloads/IUBDC.apk"
+                    download="IUBDC.apk"
+                    style={{ justifyContent: "center" }}
+                  >
+                    <Smartphone size={15} /> Download Android App (.apk)
+                  </a>
                 </section>
                 <Credentials handle={me.handle} />
               </div>
