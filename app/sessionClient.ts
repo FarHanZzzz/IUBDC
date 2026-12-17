@@ -56,7 +56,7 @@ export async function snapshot() {
   const blob = await toBlob(hall, {
     pixelRatio: Math.min(1, 1024 / hall.clientWidth),
     filter: (n) => n.tagName !== "VIDEO" && n.tagName !== "DIALOG",
-    backgroundColor: "#052b21",
+    backgroundColor: "#512851",
     style: { transform: "none" },
   });
   if (!blob) throw Error("Could not capture chamber.");

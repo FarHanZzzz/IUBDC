@@ -4,12 +4,13 @@ import "./review.css";
 import "./iubdc.css";
 import "./immersive.css";
 import "./community.css";
+import "./plum-theme.css";
 import PwaRegister from "./PwaRegister";
 import AmbientMusic from "./AmbientMusic";
 import UiSoundLayer from "./UiSoundLayer";
 
 export const viewport: Viewport = {
-  themeColor: "#05271f",
+  themeColor: "#512851",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

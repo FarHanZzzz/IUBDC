@@ -48,6 +48,8 @@ import {
   Megaphone,
   Send as SendIcon,
   Trash2,
+  Timer,
+  ClipboardCheck,
 } from "lucide-react";
 import { BriefStudio } from "./Brief";
 import stats from "./stats.json";
@@ -326,8 +328,14 @@ function HistoryFeed({ me }: { me?: Club["me"] }) {
 
 export function Brand() {
   return (
-    <Link href="/" className="seal">
-      IUBDC
+    <Link href="/" className="seal" aria-label="IUBDC · IUB Debate Club">
+      <img
+        src="/iubdc-logo-white.png"
+        alt="IUBDC — IUB Debate Club"
+        className="brandLogoImg"
+        width={100}
+        height={40}
+      />
     </Link>
   );
 }
@@ -584,10 +592,16 @@ export function Home({ me }: { me?: Club["me"] }) {
             </p>
             <div className="homeActions">
               {me ? (
-                <Link className="gold" href="/motions">
-                  <LibraryBig size={17} />
-                  Motion library &amp; prep
-                </Link>
+                <>
+                  <Link className="gold" href="/motions">
+                    <LibraryBig size={17} />
+                    Motion library &amp; prep
+                  </Link>
+                  <Link className="coralBtn" href="/setup">
+                    <Mic size={17} />
+                    Enter live chamber
+                  </Link>
+                </>
               ) : (
                 <>
                   <Link className="gold" href="/profile">
@@ -640,37 +654,42 @@ export function Home({ me }: { me?: Club["me"] }) {
                 </span>
                 <h3>Live chambers built around real adjudication</h3>
                 <p>
-                  Take your seat on Government or Opposition across Quick Duel,
-                  Asian Parliamentary (3v3), or British Parliamentary (4-team).
-                  A dedicated Human Judge runs the synchronized floor clock,
-                  private 30-minute AP and 15-minute BP team prep breakouts,
-                  turn-based speaker cameras, and official scorecards.
+                  Pair up in Asian or British Parliamentary rooms with
+                  structured speaker timers, private team prep rooms, POI
+                  tracking, and Judge rubric scorecards saved straight to your
+                  club history.
                 </p>
-                <div className="chamberPills">
-                  <span>Synchronized live clock</span>
-                  <span>Discord-style speaker light</span>
-                  <span>Private team prep rooms</span>
-                  <span>Judge rubric &amp; remarks</span>
-                </div>
+                {me && (
+                  <div className="chamberShowcaseActions">
+                    <Link className="coralBtn" href="/setup">
+                      Set up a debate
+                    </Link>
+                    <Link className="glass" href="/history">
+                      View round history
+                    </Link>
+                  </div>
+                )}
               </div>
-              <div className="chamberVisual" aria-hidden="true">
-                <div className="chamberJudgeBar">
-                  <span className="chamberJudgeDot" />
-                  <strong>Human Judge · Chair &amp; Clock Control</strong>
+              <div className="chamberFeatureGrid" aria-label="Platform highlights">
+                <div className="chamberFeatureCard">
+                  <Timer size={18} />
+                  <strong>7-min Speeches</strong>
+                  <small>Protected first &amp; last minute cues</small>
                 </div>
-                <div className="chamberBenches">
-                  <div className="chamberBenchCard">
-                    <small>Opposition Bench</small>
-                    <strong>LO · DLO · Whip</strong>
-                  </div>
-                  <div className="chamberClockCard">
-                    <small>Floor Clock</small>
-                    <strong>07:00</strong>
-                  </div>
-                  <div className="chamberBenchCard">
-                    <small>Government Bench</small>
-                    <strong>PM · DPM · Whip</strong>
-                  </div>
+                <div className="chamberFeatureCard">
+                  <ClipboardCheck size={18} />
+                  <strong>Judge Ballots</strong>
+                  <small>Written oral adjudication &amp; scores</small>
+                </div>
+                <div className="chamberFeatureCard">
+                  <Users size={18} />
+                  <strong>Sparring Roster</strong>
+                  <small>Find free members for practice rounds</small>
+                </div>
+                <div className="chamberFeatureCard">
+                  <Trophy size={18} />
+                  <strong>Club Tournaments</strong>
+                  <small>Internal tabs and open registration</small>
                 </div>
               </div>
             </div>

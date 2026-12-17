@@ -17,6 +17,7 @@ import {
   sendGmail,
 } from "./mailer";
 import { teamsFor } from "../score";
+import { pushPublicKey, sendPush } from "./push";
 const str = (v: unknown, n: number) =>
   typeof v === "string" ? v.trim().slice(0, n) : "";
 const uuid = (s: unknown) =>
@@ -477,6 +478,38 @@ export async function club(db: DB, req: Request, d: any) {
         )[0];
         return reply({ ok: true, unread: Number(left?.c || 0) });
       }
+      case "pushSubscribe": {
+        const endpoint = str(d.endpoint, 2048);
+        const p256dh = str(d.p256dh, 256);
+        const auth = str(d.auth, 128);
+        check(
+          endpoint.startsWith("https://") && p256dh.length > 10 && auth.length > 6,
+          "Invalid push subscription.",
+        );
+        await query(
+          `INSERT INTO push_subs(endpoint, uid, p256dh, auth)
+           VALUES($1, $2, $3, $4)
+           ON CONFLICT(endpoint) DO UPDATE SET uid=$2, p256dh=$3, auth=$4, created=now()`,
+          endpoint,
+          uid,
+          p256dh,
+          auth,
+        );
+        return reply({ ok: true });
+      }
+      case "pushUnsubscribe": {
+        const endpoint = str(d.endpoint, 2048);
+        if (endpoint) {
+          await query(
+            "DELETE FROM push_subs WHERE endpoint=$1 AND uid=$2",
+            endpoint,
+            uid,
+          );
+        } else {
+          await query("DELETE FROM push_subs WHERE uid=$1", uid);
+        }
+        return reply({ ok: true });
+      }
       case "availability": {
         const slots = parseAvailability(d.availability);
         await query(
@@ -507,6 +540,13 @@ export async function club(db: DB, req: Request, d: any) {
             title,
             body,
           );
+          await sendPush(rows, query, recipientUids, {
+            title: `${me.display} is free to debate`,
+            body,
+            url: "/debaters",
+            tag: "avail-" + uid,
+            kind: "availability",
+          });
           if (isMailConfigured()) {
             const bccEmails = followers
               .map((f) => String(f.email || "").trim())
@@ -556,16 +596,25 @@ export async function club(db: DB, req: Request, d: any) {
             ? targetRow.availability
             : [];
           if (ins.rowCount) {
+            const followNotifId = crypto.randomUUID();
+            const followBody = `@${me.handle}${me.club ? " · " + me.club : ""} is now following your profile and debate availability.`;
             // 1. Notify the person being followed (targetUid)
             await query(
               `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
                VALUES($1, $2, $3, 'follow', $4, $5)`,
-              crypto.randomUUID(),
+              followNotifId,
               targetUid,
               uid,
               `${me.display} started following you`,
-              `@${me.handle}${me.club ? " · " + me.club : ""} is now following your profile and debate availability.`,
+              followBody,
             );
+            await sendPush(rows, query, [targetUid], {
+              title: `${me.display} started following you`,
+              body: followBody,
+              url: "/debaters",
+              tag: "notif-" + followNotifId,
+              kind: "follow",
+            });
             // 2. Notify the follower (uid) with confirmation + the followed debater's availability
             await query(
               `INSERT INTO notifications(id, uid, actor_uid, kind, title, body)
@@ -705,6 +754,13 @@ export async function club(db: DB, req: Request, d: any) {
           title,
           body,
         );
+        await sendPush(rows, query, recipientUids, {
+          title: `IUBDC · ${title}`,
+          body,
+          url: "/profile",
+          tag: "announce-" + ids[0],
+          kind: "announcement",
+        });
         return reply({
           ok: true,
           sent: recipientUids.length,
@@ -879,6 +935,18 @@ export async function club(db: DB, req: Request, d: any) {
             entries[i].uid,
             entries[i + 1].uid,
           );
+        await sendPush(
+          rows,
+          query,
+          entries.map((x: any) => String(x.uid)),
+          {
+            title: `Tournament draw live: ${e.title}`,
+            body: String(d.motion.title || "").slice(0, 200),
+            url: "/tournaments?event=" + event,
+            tag: "draw-" + event,
+            kind: "tournament",
+          },
+        );
         break;
       }
       case "link":
@@ -1019,6 +1087,7 @@ export async function club(db: DB, req: Request, d: any) {
   const wantTournaments = d.tournaments !== false;
   return reply({
     me: enrichedMe,
+    pushPublicKey: pushPublicKey(),
     people,
     fellows,
     announcements,

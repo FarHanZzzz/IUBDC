@@ -1,0 +1,1167 @@
+/* ==========================================================================
+   IUBDC Modern Academic Palette — Deep Plum, Light Lavender, Muted Coral, Warm Gold
+   Exact Palette:
+     Canvas Background : #F4F1FA (Light Lavender)
+     Header / Nav / Foot: #512851 (Deep Plum)
+     Primary CTAs      : #D18279 (Muted Coral) + #FFFFFF text
+     Surface Cards     : #FFFFFF + #E4D9ED (Soft Lilac) borders
+     Secondary Accents : #E4D9ED (Soft Lilac) + #512851 text
+     Special Badges    : #E7B170 (Warm Gold) + #321634 text
+     Typography        : #512851 headings, #362138 body
+   ========================================================================== */
+
+:root {
+  --plum: #512851;
+  --plum-deep: #3d1d3f;
+  --plum-dark: #321634;
+  --plum-mid: #683868;
+  --coral: #d18279;
+  --coral-hover: #bf6d64;
+  --lilac: #e4d9ed;
+  --lilac-soft: #f2ecf9;
+  --lilac-hover: #d8c7e6;
+  --gold: #e7b170;
+  --gold-hover: #efb97a;
+  --paper: #f4f1fa;
+  --ink: #512851;
+  --body: #362138;
+  --green: #512851;
+  --night: #3d1d3f;
+  --line: #e4d9ed;
+  --gray: #675269;
+  --mint: #f2ecf9;
+}
+
+/* Base Canvas & Typography */
+html {
+  background-color: #512851 !important;
+}
+body {
+  background: #f4f1fa !important;
+  color: #362138 !important;
+}
+h1,
+h2,
+h3,
+h4 {
+  color: #512851;
+}
+p {
+  color: #463149;
+}
+small,
+.summary {
+  color: #675269;
+}
+a {
+  color: #512851;
+}
+button {
+  color: #512851;
+  border-color: #e4d9ed;
+  background: #ffffff;
+}
+button:hover {
+  background: #f2ecf9;
+  border-color: #d3c0e3;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #e7b170 !important;
+  outline-offset: 2px;
+}
+select,
+input,
+textarea {
+  background: #ffffff;
+  border: 1px solid #e4d9ed;
+  color: #362138;
+}
+.check input,
+.checkItem input[type="checkbox"],
+progress {
+  accent-color: #512851;
+}
+
+/* Official IUBDC Brand Logo (Exact PDF Typography) */
+.seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+.mast .seal img.brandLogoImg,
+footer .seal img.brandLogoImg,
+.seal img.brandLogoImg {
+  display: block;
+  width: auto !important;
+  height: 38px !important;
+  max-width: 120px !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 1px 6px rgba(24, 8, 26, 0.25));
+}
+footer .seal img.brandLogoImg {
+  height: 36px !important;
+}
+@media (max-width: 540px) {
+  .mast .seal img.brandLogoImg,
+  .seal img.brandLogoImg {
+    height: 31px !important;
+    max-width: 96px !important;
+  }
+}
+
+/* Header, Top Navigation & Footer — Deep Plum (#512851) */
+.mast,
+footer,
+footer.clubFoot {
+  background: #512851 !important;
+  color: #ffffff !important;
+  border-bottom: 1px solid rgba(228, 217, 237, 0.18) !important;
+}
+footer,
+footer.clubFoot {
+  border-bottom: 0 !important;
+  border-top: 1px solid rgba(228, 217, 237, 0.2) !important;
+}
+.mast a,
+footer a {
+  color: #ffffff;
+}
+.mast nav a {
+  color: rgba(244, 241, 250, 0.86);
+}
+.mast nav a.here,
+.mast nav a:hover,
+footer a:hover {
+  color: #e7b170 !important;
+}
+.mast nav a.here:after {
+  background: #e7b170 !important;
+  height: 2px;
+}
+.mast .navroom {
+  background: #d18279 !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+.mast .navroom:hover {
+  background: #bf6d64 !important;
+  color: #ffffff !important;
+}
+.mast .profileButton {
+  background: #d18279 !important;
+  color: #ffffff !important;
+  border: 1.5px solid rgba(244, 241, 250, 0.42) !important;
+}
+.mast .menuBtn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(228, 217, 237, 0.32) !important;
+  color: #ffffff !important;
+}
+.mast .menuBtn:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+}
+.mast a.navSigninBtn,
+.navSigninBtn {
+  background: #e7b170 !important;
+  color: #321634 !important;
+  border: 1px solid #dca15d !important;
+}
+.mast a.navSigninBtn:hover,
+.navSigninBtn:hover {
+  background: #efb97a !important;
+  color: #240e26 !important;
+}
+@media (max-width: 920px) {
+  .mast nav.expanded {
+    background: #3d1d3f !important;
+    border-bottom: 1px solid rgba(228, 217, 237, 0.2) !important;
+  }
+}
+
+/* Notification Bell in Deep Plum Header */
+.notifBtn {
+  border: 1px solid rgba(228, 217, 237, 0.34) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+.notifBtn:hover {
+  background: rgba(231, 177, 112, 0.18) !important;
+  border-color: rgba(231, 177, 112, 0.55) !important;
+}
+.notifBadge {
+  background: #d18279 !important;
+  color: #ffffff !important;
+  border-color: #512851 !important;
+}
+.notifDot {
+  background: #e7b170 !important;
+  border-color: #512851 !important;
+}
+.notifPopover {
+  background: #ffffff !important;
+  border-color: #e4d9ed !important;
+  color: #362138 !important;
+  box-shadow: 0 16px 40px rgba(50, 22, 52, 0.22) !important;
+}
+.notifHeader {
+  background: #ffffff !important;
+  border-bottom-color: #e4d9ed !important;
+}
+.notifHeader strong {
+  color: #512851;
+}
+.notifCountTag {
+  background: #f2ecf9 !important;
+  color: #512851 !important;
+}
+.notifHeaderAct {
+  color: #512851 !important;
+}
+.notifHeaderAct:hover {
+  background: #f2ecf9 !important;
+}
+.notifHeaderAct.clear {
+  color: #a13a34 !important;
+  background: #fdf0ee !important;
+  border-color: #f0cbc7 !important;
+}
+.notifSwipeHint {
+  background: #f8f5fc !important;
+  border-bottom-color: #e4d9ed !important;
+  color: #675269 !important;
+}
+.notifSection {
+  border-bottom-color: #efe9f7 !important;
+}
+.notifSectionLabel {
+  color: #683868 !important;
+}
+.notifSectionLabel.announce {
+  color: #512851 !important;
+}
+.notifCardSurface {
+  background: #ffffff !important;
+  border-color: #e4d9ed !important;
+}
+.notifCardSurface:hover {
+  background: #faf7fd !important;
+  border-color: #d4c0e4 !important;
+}
+.notifCardSurface.unread {
+  background: #f4eefb !important;
+  border-color: #d4bfe6 !important;
+}
+.notifAnnounceSection {
+  background: #fdf9f3 !important;
+}
+.notifCardSurface.announcement {
+  background: #ffffff !important;
+  border-color: #ecd1ac !important;
+}
+.notifCardSurface.announcement.unread {
+  background: #fdf4e7 !important;
+  border-color: #e7b170 !important;
+}
+.notifAnnounceIcon {
+  background: #512851 !important;
+  color: #e7b170 !important;
+}
+.notifRoleTag,
+.notifRoleTag.super {
+  background: #e7b170 !important;
+  color: #321634 !important;
+}
+.notifUnreadDot {
+  background: #d18279 !important;
+}
+.notifTodayRow {
+  background: #f8f5fc !important;
+  border-color: #e4d9ed !important;
+}
+.notifBodyCol strong {
+  color: #512851;
+}
+.notifMsg {
+  color: #4b3650 !important;
+}
+.notifTime {
+  color: #79657c !important;
+}
+.notifProfileLink {
+  color: #512851 !important;
+}
+.freeNowPill {
+  background: #e4d9ed !important;
+  color: #512851 !important;
+}
+.freeNowPill.now {
+  background: #e7b170 !important;
+  color: #321634 !important;
+}
+
+/* Phone Push Opt-In Strip Inside Notification Popover */
+.notifPushBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: #f4eefb;
+  border-bottom: 1px solid #e4d9ed;
+  font-size: 0.72rem;
+  color: #512851;
+}
+.notifPushBar span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.notifPushBtn {
+  flex: none;
+  padding: 4px 9px !important;
+  font-size: 0.71rem !important;
+  font-weight: 650 !important;
+  border-radius: 999px !important;
+  background: #d18279 !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  white-space: nowrap;
+}
+.notifPushBtn:hover {
+  background: #bf6d64 !important;
+}
+.notifPushBtn.on {
+  background: #e4d9ed !important;
+  color: #512851 !important;
+}
+
+/* Real-Time Hovering Notification Banner (Mobile + PC Heads-Up Toast) */
+@keyframes hoverToastDrop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.liveHoverToast {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  z-index: 98;
+  width: min(calc(100vw - 28px), 356px);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 14px;
+  background: #512851;
+  color: #ffffff;
+  border: 1px solid rgba(231, 177, 112, 0.45);
+  border-left: 4px solid #e7b170;
+  box-shadow: 0 16px 38px rgba(40, 14, 42, 0.34);
+  animation: hoverToastDrop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.liveHoverToastMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.liveHoverToastMain:hover {
+  background: transparent;
+}
+.liveHoverToastBody {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.liveHoverToastBody small.liveHoverKicker {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #e7b170;
+}
+.liveHoverToastBody strong {
+  font-size: 0.85rem;
+  line-height: 1.25;
+  color: #ffffff;
+}
+.liveHoverToastBody span {
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: #e8def0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.liveHoverToastClose {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+.liveHoverToastClose:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Footer Details */
+.footLabel,
+.footCol > a svg,
+.footLoc svg {
+  color: #e7b170 !important;
+}
+.footCol > a {
+  color: #f4f1fa !important;
+}
+.footCol > a strong {
+  color: #ffffff !important;
+}
+.footLoc {
+  color: #ddd0e8 !important;
+}
+.footSocial a {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(228, 217, 237, 0.28) !important;
+  color: #ffffff !important;
+}
+.footSocial a:hover {
+  background: #d18279 !important;
+  border-color: #d18279 !important;
+  color: #ffffff !important;
+}
+
+/* Page Intro Banners — Classical Pillars Faintly Embedded in Deep Plum */
+.intro {
+  background-color: #512851 !important;
+  background-image:
+    linear-gradient(
+      95deg,
+      rgba(61, 29, 63, 0.92) 8%,
+      rgba(81, 40, 81, 0.78) 54%,
+      rgba(81, 40, 81, 0.62) 100%
+    ),
+    url(/chamber.webp) !important;
+  background-blend-mode: normal, luminosity !important;
+  color: #ffffff !important;
+}
+.intro h1 {
+  color: #ffffff !important;
+}
+.intro p {
+  color: #e8def0 !important;
+}
+.intro a {
+  color: #e7b170;
+}
+
+/* Homepage Hero — Blended Deep Plum with Microphone */
+.homeHero {
+  background: #3f1e42 !important;
+  color: #ffffff !important;
+}
+.homeHeroBg {
+  background-color: #512851;
+  background-image: url("/mic.webp") !important;
+  background-position: 72% center;
+  background-size: cover;
+  background-blend-mode: luminosity;
+  opacity: 0.74;
+}
+.homeHero::before {
+  background:
+    linear-gradient(
+      94deg,
+      rgba(63, 30, 66, 0.96) 0%,
+      rgba(81, 40, 81, 0.86) 42%,
+      rgba(81, 40, 81, 0.48) 68%,
+      rgba(63, 30, 66, 0.22) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(63, 30, 66, 0.3) 0%,
+      transparent 28%,
+      rgba(63, 30, 66, 0.88) 100%
+    ) !important;
+}
+@media (max-width: 640px) {
+  .homeHero::before {
+    background: linear-gradient(
+      0deg,
+      rgba(56, 25, 59, 0.98) 0%,
+      rgba(74, 34, 76, 0.9) 42%,
+      rgba(81, 40, 81, 0.58) 70%,
+      rgba(63, 30, 66, 0.22) 100%
+    ) !important;
+  }
+}
+.homeEyebrow {
+  color: #e7b170 !important;
+}
+.homeRule {
+  background: #e7b170 !important;
+}
+.homeHero h1 {
+  color: #ffffff !important;
+}
+.homeLead {
+  color: #eae1f2 !important;
+}
+.homeMetrics {
+  background: rgba(52, 23, 55, 0.58) !important;
+  border: 1px solid rgba(228, 217, 237, 0.24) !important;
+}
+.homeMetrics dt {
+  color: #ddd0e8 !important;
+}
+.homeMetrics dd {
+  color: #e7b170 !important;
+}
+.homeCanvas {
+  background: #f4f1fa !important;
+  border-top: 1px solid rgba(228, 217, 237, 0.35) !important;
+}
+.homeSecKicker {
+  color: #7c4d80 !important;
+}
+.homeSecHead h2 {
+  color: #512851 !important;
+}
+
+/* Homepage Platform Showcase & 2x2 Feature Cards (Matching Reference Mockup 1) */
+.chamberShowcase {
+  background: linear-gradient(145deg, #4b244d 0%, #512851 100%) !important;
+  border: 1px solid rgba(228, 217, 237, 0.22) !important;
+  box-shadow: 0 16px 38px rgba(81, 40, 81, 0.16) !important;
+  color: #ffffff !important;
+}
+.showcaseEyebrow {
+  background: rgba(209, 130, 121, 0.22) !important;
+  border-color: rgba(231, 177, 112, 0.36) !important;
+  color: #f6d5a7 !important;
+}
+.chamberShowcaseCopy h3 {
+  color: #ffffff !important;
+}
+.chamberShowcaseCopy p {
+  color: #e4d9ed !important;
+}
+.chamberShowcaseActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+.chamberShowcaseActions a {
+  padding: 11px 18px;
+  border-radius: 9px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.chamberFeatureGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.chamberFeatureCard {
+  padding: 16px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(228, 217, 237, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chamberFeatureCard svg {
+  color: #e7b170;
+  width: 19px;
+  height: 19px;
+}
+.chamberFeatureCard strong {
+  font-size: 0.95rem;
+  color: #ffffff;
+  font-weight: 650;
+}
+.chamberFeatureCard small {
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: #dfd2ea;
+}
+@media (max-width: 540px) {
+  .chamberFeatureGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Primary Buttons — Muted Coral (#D18279) + White Text */
+.greenBtn,
+.primary,
+.coralBtn {
+  background: #d18279 !important;
+  color: #ffffff !important;
+  border: 1px solid #c7746b !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.greenBtn:hover,
+.primary:hover,
+.coralBtn:hover {
+  background: #bf6d64 !important;
+  border-color: #b46158 !important;
+  color: #ffffff !important;
+}
+.coralBtn {
+  padding: 13px 20px;
+  border-radius: 9px;
+  font-size: 0.94rem;
+  min-height: 46px;
+}
+
+/* Warm Gold Buttons & Special Badges (#E7B170) */
+.gold {
+  background: #e7b170 !important;
+  color: #321634 !important;
+  border: 1px solid #dca15d !important;
+}
+.gold:hover {
+  background: #efb97a !important;
+  color: #240e26 !important;
+}
+.glass {
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(228, 217, 237, 0.36) !important;
+  color: #ffffff !important;
+}
+.glass:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+}
+
+/* Surface Cards — Crisp White (#FFFFFF) + Soft Lilac (#E4D9ED) Borders */
+.panel,
+.motionRow,
+.facets,
+.blank,
+.sessionCard,
+.signin,
+.profileKpiCard,
+.debatersStatCard,
+.debaterCard,
+.recordCard,
+.editorialCard,
+.achieveNatl,
+.homeTopics a,
+.homeTopics a:nth-child(2n) {
+  background: #ffffff !important;
+  border: 1px solid #e4d9ed !important;
+  box-shadow: 0 2px 12px rgba(81, 40, 81, 0.045) !important;
+}
+.editorialCard:hover,
+.profileKpiCard:hover,
+.homeTopics a:hover,
+.sessionCard:hover {
+  border-color: #c8b2db !important;
+  box-shadow: 0 10px 26px rgba(81, 40, 81, 0.09) !important;
+}
+.editorialHighlight {
+  background: linear-gradient(165deg, #ffffff 0%, #fbf5ee 100%) !important;
+  border-color: #e8cfa9 !important;
+}
+.editorialFootLink {
+  color: #512851 !important;
+  border-top-color: #e4d9ed !important;
+}
+.editorialMetaNote {
+  color: #6d5870 !important;
+  border-top-color: #efe9f7 !important;
+}
+.editorialNum {
+  color: #b79dc2 !important;
+}
+.circleIcon {
+  background: #f2ecf9 !important;
+  color: #512851 !important;
+  border-color: #e4d9ed !important;
+}
+.circleIcon.warm {
+  background: #fdf3e4 !important;
+  color: #8c5a18 !important;
+  border-color: #eed1a4 !important;
+}
+.circleIcon.goldRing {
+  background: rgba(231, 177, 112, 0.16) !important;
+  color: #e7b170 !important;
+  border-color: rgba(231, 177, 112, 0.48) !important;
+}
+.circleIcon.forestRing {
+  background: #f2ecf9 !important;
+  color: #512851 !important;
+  border-color: #d9c6e8 !important;
+}
+
+/* Achievements Section */
+.achieveGroupPill.intl {
+  background: #512851 !important;
+  color: #e7b170 !important;
+}
+.achieveGroupPill.natl {
+  background: #e4d9ed !important;
+  color: #512851 !important;
+}
+.achieveIntl {
+  background:
+    radial-gradient(circle at 95% 10%, rgba(231, 177, 112, 0.18), transparent 45%),
+    linear-gradient(155deg, #431f45 0%, #512851 100%) !important;
+  border: 1px solid rgba(231, 177, 112, 0.34) !important;
+  color: #ffffff !important;
+}
+.achieveIntl h3 {
+  color: #ffffff !important;
+}
+.achieveIntl .achieveAward {
+  color: #e7b170 !important;
+}
+.achieveIntl .achieveDesc {
+  color: #e4d9ed !important;
+}
+.achieveIntl .achieveDesc strong {
+  color: #ffffff !important;
+}
+.achieveYear {
+  background: #f2ecf9 !important;
+  color: #512851 !important;
+}
+.achieveYear.dark {
+  background: rgba(231, 177, 112, 0.16) !important;
+  color: #e7b170 !important;
+  border-color: rgba(231, 177, 112, 0.36) !important;
+}
+.achieveNatl {
+  border-top: 3px solid #512851 !important;
+}
+.achieveNatl .achieveAward {
+  color: #7d4580 !important;
+}
+.achieveNatl .achieveDesc {
+  color: #503b53 !important;
+}
+
+/* Explore by Topic Cards — Plum-Tinted Engravings on Crisp White */
+.topicArtBox {
+  background: #f8f5fc !important;
+  border-bottom-color: #e4d9ed !important;
+}
+.homeTopics .drawing {
+  filter: sepia(0.45) hue-rotate(256deg) saturate(1.22) contrast(1.03);
+}
+.topicCardFoot h3 {
+  color: #512851 !important;
+}
+.topicCardFoot svg {
+  color: #512851 !important;
+}
+
+/* Secondary Buttons & Soft Lilac Accents (#E4D9ED + #512851 text) */
+.profileActionLink,
+.debaterProfileBtn,
+.debaterFollowBtn.following {
+  background: #f2ecf9 !important;
+  border: 1px solid #e4d9ed !important;
+  color: #512851 !important;
+}
+.profileActionLink:hover,
+.debaterProfileBtn:hover,
+.debaterFollowBtn.following:hover {
+  background: #e4d9ed !important;
+  border-color: #cfb9e0 !important;
+}
+.profileHeroActions .plain.danger {
+  background: #f2ecf9 !important;
+  border: 1px solid #e4d9ed !important;
+  color: #512851 !important;
+}
+.profileHeroActions .plain.danger:hover {
+  background: #fae8e6 !important;
+  border-color: #e8b8b2 !important;
+  color: #9e312a !important;
+}
+.toggle button {
+  background: #f2ecf9 !important;
+  border-color: #e4d9ed !important;
+  color: #512851 !important;
+}
+.community .toggle {
+  margin-top: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.community .toggle button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 8px 13px;
+  font-size: 0.83rem;
+}
+.profileHeroSub,
+.dirEmailCell,
+.debaterHandleLine,
+.profileKpiCard small,
+.debatersStatCard small,
+.dirStatusCell small,
+.dirActivityCell small {
+  color: #675269 !important;
+}
+.toggle button:hover {
+  background: #e4d9ed !important;
+}
+.toggle button.on {
+  background: #512851 !important;
+  color: #ffffff !important;
+  border-color: #512851 !important;
+}
+.rolePill,
+.roomBadge,
+.tags > *,
+.profileHeroPills span,
+.debaterQuickStats,
+.availChip,
+.availTag,
+.tickBadge,
+.bentoTag {
+  background: #f2ecf9 !important;
+  border-color: #e4d9ed !important;
+  color: #512851 !important;
+}
+.rolePill.super,
+.rolePill.admin,
+.roomBadge.live,
+.bentoTag.warm {
+  background: #e7b170 !important;
+  border-color: #dca15d !important;
+  color: #321634 !important;
+}
+.tags button:hover {
+  background: #e4d9ed !important;
+}
+
+/* Profile Hero, Announcement Card, Community Card & KPI Tiles */
+.profileHeroCard {
+  border-top: 4px solid #512851 !important;
+  background:
+    radial-gradient(circle at 96% 8%, rgba(231, 177, 112, 0.16), transparent 36%),
+    #ffffff !important;
+}
+.profileHeroAvatar,
+.directoryAvatar,
+.monogram {
+  background: #512851 !important;
+  color: #e7b170 !important;
+  border-color: #e7b170 !important;
+}
+.profileHeroBio,
+.profileEditForm,
+.profileEditAvatarBox,
+.profileModalBio {
+  background: #faf7fd !important;
+  border-color: #e4d9ed !important;
+  color: #362138 !important;
+}
+.profileKpiCard strong,
+.debatersStatCard strong,
+.analyticsStat strong,
+.counts strong {
+  color: #512851 !important;
+}
+.announceCard {
+  border-left: 4px solid #512851 !important;
+  background:
+    radial-gradient(circle at 96% 6%, rgba(231, 177, 112, 0.14), transparent 40%),
+    #ffffff !important;
+}
+.announceOk {
+  background: #f2ecf9 !important;
+  border-color: #d6c0e6 !important;
+  color: #512851 !important;
+}
+.announceHistoryItem,
+.judgeReasonCard,
+.seatRow,
+.localRecRow,
+.freeTodayBanner {
+  background: #f8f5fc !important;
+  border-color: #e4d9ed !important;
+}
+.judgeReasonCard {
+  border-left-color: #512851 !important;
+}
+.judgeReasonCard small,
+.freeTodayHeading {
+  color: #512851 !important;
+}
+.profileCommunityCard {
+  background: linear-gradient(160deg, #ffffff 0%, #f3ecfa 100%) !important;
+  border-color: #e4d9ed !important;
+}
+
+/* Super Admin Directory Table & Analytics Modal */
+.counts > div,
+.analyticsSection {
+  background: #f4eefb !important;
+  border-color: #e4d9ed !important;
+}
+.dirTableWrap {
+  border-color: #e4d9ed !important;
+}
+.dirTable thead th {
+  background: #f4eefb !important;
+  color: #512851 !important;
+  border-bottom-color: #e4d9ed !important;
+}
+.dirTable tbody td {
+  border-bottom-color: #f0e8f7 !important;
+}
+.dirTable tbody tr:hover td {
+  background: #faf7fd !important;
+}
+.dirNameBtn:hover,
+.debaterNameBtn:hover {
+  background: #f4eefb !important;
+}
+.dirAnalyticsBtn {
+  background: #512851 !important;
+  color: #ffffff !important;
+  border-color: #512851 !important;
+}
+.dirAnalyticsBtn:hover {
+  background: #683868 !important;
+}
+.profileModal {
+  background: #ffffff !important;
+  border-color: #e4d9ed !important;
+  color: #362138 !important;
+}
+.profileModalKicker,
+.profileModalSection h4 {
+  color: #512851 !important;
+}
+.analyticsStat,
+.analyticsMeta > div,
+.analyticsListRow {
+  background: #ffffff !important;
+  border-color: #e4d9ed !important;
+}
+
+/* Motion Library, Search & Research Brief Studio */
+.searchbox {
+  background: #ffffff !important;
+  border-color: #e4d9ed !important;
+}
+.searchbox button {
+  background: #d18279 !important;
+  color: #ffffff !important;
+}
+.searchbox:focus-within {
+  outline: 3px solid #e7b170 !important;
+}
+.libModeTabs {
+  background: rgba(50, 22, 52, 0.55) !important;
+  border-color: rgba(231, 177, 112, 0.35) !important;
+}
+.libModeTabs button {
+  background: transparent !important;
+  color: #e8def0 !important;
+}
+.libModeTabs button.active {
+  background: #e7b170 !important;
+  color: #321634 !important;
+  border-color: #dca15d !important;
+}
+.motionTitle,
+.use,
+.saveMotion,
+.briefLinkBtn {
+  color: #512851 !important;
+}
+.briefKicker,
+.briefChip,
+.briefProgress {
+  background: #f2ecf9 !important;
+  color: #512851 !important;
+  border-color: #e4d9ed !important;
+}
+.briefSheetHead {
+  background: linear-gradient(155deg, #431f45, #512851) !important;
+}
+.briefPill {
+  background: #e7b170 !important;
+  color: #321634 !important;
+}
+.briefTabs {
+  background: #f4eefb !important;
+  border-bottom-color: #e4d9ed !important;
+}
+.briefTabs button {
+  color: #675269 !important;
+}
+.briefTabs button.active {
+  color: #512851 !important;
+  border-bottom-color: #512851 !important;
+  background: #ffffff !important;
+}
+.briefBody,
+.briefFooter {
+  background: #ffffff !important;
+}
+.briefFooter {
+  background: #f8f5fc !important;
+  border-top-color: #e4d9ed !important;
+}
+.briefFeedback button.active {
+  background: #512851 !important;
+  border-color: #512851 !important;
+  color: #ffffff !important;
+}
+
+/* Sign-In Card, Setup Motion Banner, Debate Room & Review Chrome */
+.signin .crest {
+  background:
+    linear-gradient(75deg, rgba(61, 29, 63, 0.94), rgba(81, 40, 81, 0.72)),
+    url(/chamber.webp) center/cover !important;
+  background-blend-mode: normal, luminosity;
+  color: #ffffff !important;
+}
+.signin .crest h2 {
+  color: #ffffff !important;
+}
+.signin .crest p {
+  color: #eae1f2 !important;
+}
+.signin .crest > svg,
+.signin .crest a {
+  color: #e7b170 !important;
+}
+.prepGrid .setupMotion,
+.roomView .banner,
+.reviewHero {
+  background-color: #512851 !important;
+  background-image:
+    linear-gradient(95deg, rgba(61, 29, 63, 0.94), rgba(81, 40, 81, 0.72)),
+    url(/chamber.webp) !important;
+  background-blend-mode: normal, luminosity !important;
+  color: #ffffff !important;
+}
+.prepGrid .setupMotion h2,
+.roomView .banner h2,
+.reviewHero h2 {
+  color: #ffffff !important;
+}
+.roomView .hall {
+  background-color: #3a1a3d !important;
+  background-image:
+    linear-gradient(180deg, rgba(58, 26, 61, 0.45) 30%, rgba(45, 19, 48, 0.78)),
+    url(/hall.webp) !important;
+  background-blend-mode: normal, luminosity !important;
+  box-shadow: inset 0 0 44px #240f26 !important;
+}
+.judgeSeat,
+.benchRoles > div,
+.hall .badge {
+  background: rgba(61, 29, 63, 0.92) !important;
+  border-color: rgba(231, 177, 112, 0.45) !important;
+}
+.judgeSeat {
+  color: #f6d5a7 !important;
+}
+.judgeDeck,
+.rubricBox,
+.ballot,
+.feedback,
+.reaction,
+.marks,
+.poi {
+  background: #f6f1fc !important;
+  border-color: #e4d9ed !important;
+}
+.sessionPhoto {
+  background: #512851 !important;
+}
+.sessionPhoto span {
+  background: rgba(81, 40, 81, 0.92) !important;
+  color: #e7b170 !important;
+}
+.blank > svg {
+  color: #7c4d80 !important;
+}
+.scoreRow b,
+.sessionLink,
+.ballot legend {
+  color: #512851 !important;
+}
+.criterion .yes[aria-pressed="true"] {
+  background: #512851 !important;
+}
+.assignment {
+  background: #f2ecf9 !important;
+}
+.assignment h3 {
+  color: #512851 !important;
+}
+.toast {
+  background: #512851 !important;
+  color: #ffffff !important;
+}
+
+/* Floating Ambient Music Toggle — Muted Coral when Music On, Deep Plum when Muted */
+.bgmToggle {
+  background: #d18279 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  box-shadow: 0 8px 24px rgba(81, 40, 81, 0.28) !important;
+}
+.bgmToggle svg {
+  color: #ffffff !important;
+}
+.bgmToggle:hover {
+  background: #bf6d64 !important;
+  border-color: #e7b170 !important;
+}
+.bgmToggle.isMuted {
+  background: #512851 !important;
+  color: #ffffff !important;
+  border-color: rgba(231, 177, 112, 0.42) !important;
+  opacity: 0.92;
+}
+.bgmToggle.isMuted svg {
+  color: #e7b170 !important;
+}

@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Eye,
   Bell,
+  BellRing,
   CheckCheck,
   Volume2,
   VolumeX,
@@ -803,6 +804,27 @@ function SwipeableNotifItem({
   );
 }
 
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const out = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) out[i] = rawData.charCodeAt(i);
+  return out;
+}
+
+function arrayBufferToBase64Url(buf: ArrayBuffer | null) {
+  if (!buf) return "";
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+  return window
+    .btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
 export function NotificationBell({
   myUid,
   initialUnread = 0,
@@ -818,17 +840,142 @@ export function NotificationBell({
   const [profileUid, setProfileUid] = useState("");
   const [soundOn, setSoundOn] = useState(true);
   const [clearingAll, setClearingAll] = useState(false);
+  const [hoverToast, setHoverToast] = useState<NotifItem | null>(null);
+  const [pushKey, setPushKey] = useState("");
+  const [pushState, setPushState] = useState<
+    "checking" | "unsupported" | "ios_browser" | "prompt" | "granted" | "denied"
+  >("checking");
+  const [pushBusy, setPushBusy] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const knownIdsRef = useRef<Set<string> | null>(null);
+  const hoverTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setSoundOn(isUiSoundEnabled());
   }, []);
 
+  async function syncPushSubscription(vapidKey: string, interactive: boolean) {
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("Notification" in window)
+    ) {
+      setPushState("unsupported");
+      return;
+    }
+    const isIos =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    const isStandalone =
+      window.matchMedia?.("(display-mode: standalone)")?.matches ||
+      (navigator as any).standalone === true;
+    if (isIos && !isStandalone) {
+      setPushState("ios_browser");
+      return;
+    }
+    if (!("PushManager" in window) || !vapidKey) {
+      setPushState("unsupported");
+      return;
+    }
+    if (Notification.permission === "denied") {
+      setPushState("denied");
+      return;
+    }
+    if (Notification.permission !== "granted") {
+      if (!interactive) {
+        setPushState("prompt");
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        setPushState(perm === "denied" ? "denied" : "prompt");
+        return;
+      }
+    }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+      });
+    }
+    const endpoint = sub.endpoint;
+    const p256dh = arrayBufferToBase64Url(sub.getKey("p256dh"));
+    const auth = arrayBufferToBase64Url(sub.getKey("auth"));
+    if (endpoint && p256dh && auth) {
+      await request("club", {
+        action: "pushSubscribe",
+        endpoint,
+        p256dh,
+        auth,
+      });
+      setPushState("granted");
+    }
+  }
+
+  useEffect(() => {
+    let alive = true;
+    request("")
+      .then((cfg) => {
+        if (!alive) return;
+        const key = String(cfg?.pushPublicKey || "");
+        setPushKey(key);
+        void syncPushSubscription(key, false).catch(() => {});
+      })
+      .catch(() => {
+        if (alive) setPushState("unsupported");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [myUid]);
+
+  async function enablePhoneAlerts() {
+    if (!pushKey || pushBusy) return;
+    setPushBusy(true);
+    try {
+      await syncPushSubscription(pushKey, true);
+      if (Notification.permission === "granted") playSuccess();
+    } catch {
+      // ignore permission cancellation
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function disablePhoneAlerts() {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          await request("club", {
+            action: "pushUnsubscribe",
+            endpoint: sub.endpoint,
+          }).catch(() => {});
+          await sub.unsubscribe().catch(() => {});
+        }
+      }
+      setPushState("prompt");
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
   useEffect(() => {
     setUnread(initialUnread);
     if (initialUnread > 0) void refresh(true);
   }, [initialUnread]);
+
+  function showLiveHover(item: NotifItem) {
+    if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
+    setHoverToast(item);
+    hoverTimerRef.current = window.setTimeout(() => {
+      setHoverToast((cur) => (cur?.id === item.id ? null : cur));
+    }, 6500);
+  }
 
   async function refresh(silent = false) {
     if (!silent) setLoading(true);
@@ -848,13 +995,38 @@ export function NotificationBell({
           const gotFollower = freshUnread.some((n) =>
             n.title.toLowerCase().includes("started following you"),
           );
-          const gotOtherAlert = freshUnread.some(
+          const notable = freshUnread.filter(
             (n) => !n.title.toLowerCase().startsWith("you are now following"),
           );
           if (gotFollower) {
             playFollowedBy();
-          } else if (gotOtherAlert) {
+          } else if (notable.length > 0) {
             playNotification();
+          }
+          if (notable.length > 0) {
+            const top = notable[0];
+            showLiveHover(top);
+            if (
+              typeof window !== "undefined" &&
+              "Notification" in window &&
+              Notification.permission === "granted" &&
+              "serviceWorker" in navigator &&
+              document.visibilityState !== "visible"
+            ) {
+              navigator.serviceWorker.ready
+                .then((reg) =>
+                  reg.showNotification(top.title, {
+                    body: top.body || "",
+                    icon: "/icons/icon-192.png",
+                    badge: "/icons/icon-192.png",
+                    tag: "notif-" + top.id,
+                    data: {
+                      url: top.kind === "announcement" ? "/profile" : "/debaters",
+                    },
+                  }),
+                )
+                .catch(() => {});
+            }
           }
         }
       }
@@ -871,20 +1043,27 @@ export function NotificationBell({
   }
 
   useEffect(() => {
-    // Stagger initial fetch with small jitter to avoid thundering-herd bursts when many users load together
     const initTimer = window.setTimeout(
       () => void refresh(true),
-      500 + Math.floor(Math.random() * 1100),
+      400 + Math.floor(Math.random() * 800),
     );
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh(true);
-    }, 60000 + Math.floor(Math.random() * 15000));
+    }, 12000 + Math.floor(Math.random() * 4000));
     const onCustomRefresh = () => void refresh(true);
+    const onFocusOrVis = () => {
+      if (document.visibilityState === "visible") void refresh(true);
+    };
     window.addEventListener("iubdc:notifications", onCustomRefresh);
+    window.addEventListener("focus", onFocusOrVis);
+    document.addEventListener("visibilitychange", onFocusOrVis);
     return () => {
       clearTimeout(initTimer);
       clearInterval(id);
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current);
       window.removeEventListener("iubdc:notifications", onCustomRefresh);
+      window.removeEventListener("focus", onFocusOrVis);
+      document.removeEventListener("visibilitychange", onFocusOrVis);
     };
   }, [myUid]);
 
@@ -1062,6 +1241,51 @@ export function NotificationBell({
             </div>
           </div>
 
+          {pushState === "prompt" && pushKey && (
+            <div className="notifPushBar">
+              <span>
+                <BellRing size={13} /> Phone pop-up alerts
+              </span>
+              <button
+                type="button"
+                className="notifPushBtn"
+                disabled={pushBusy}
+                onClick={enablePhoneAlerts}
+              >
+                {pushBusy ? "Enabling…" : "Enable"}
+              </button>
+            </div>
+          )}
+          {pushState === "granted" && (
+            <div className="notifPushBar">
+              <span>
+                <BellRing size={13} /> Phone alerts active
+              </span>
+              <button
+                type="button"
+                className="notifPushBtn on"
+                disabled={pushBusy}
+                onClick={disablePhoneAlerts}
+              >
+                Turn off
+              </button>
+            </div>
+          )}
+          {pushState === "ios_browser" && (
+            <div className="notifPushBar">
+              <span>
+                <BellRing size={13} /> Add to Home Screen for iPhone lock-screen alerts
+              </span>
+            </div>
+          )}
+          {pushState === "denied" && (
+            <div className="notifPushBar">
+              <span>
+                <BellRing size={13} /> Alerts blocked in browser settings
+              </span>
+            </div>
+          )}
+
           {items.length > 0 && (
             <div className="notifSwipeHint" aria-hidden="true">
               Swipe aside to clear · tap to view
@@ -1187,6 +1411,68 @@ export function NotificationBell({
               </>
             );
           })()}
+        </div>
+      )}
+
+      {hoverToast && (
+        <div
+          className="liveHoverToast"
+          role="status"
+          aria-live="polite"
+        >
+          <button
+            type="button"
+            className="liveHoverToastMain"
+            onClick={() => {
+              const target = hoverToast;
+              setHoverToast(null);
+              if (!target.seen) void markRead(target.id);
+              if (target.kind !== "announcement" && target.actor_uid) {
+                setProfileUid(target.actor_uid);
+              } else {
+                setOpen(true);
+              }
+            }}
+          >
+            {hoverToast.kind === "announcement" ? (
+              <span className="notifAnnounceIcon" aria-hidden="true">
+                <Megaphone size={14} />
+              </span>
+            ) : (
+              <span className="directoryAvatar notifAvatar">
+                <Avatar
+                  person={
+                    hoverToast.actor_uid
+                      ? {
+                          uid: hoverToast.actor_uid,
+                          display: hoverToast.actor_display || hoverToast.title,
+                          has_avatar: hoverToast.actor_has_avatar,
+                          avatar_v: hoverToast.actor_avatar_v,
+                        }
+                      : undefined
+                  }
+                  name={hoverToast.actor_display || hoverToast.title}
+                />
+              </span>
+            )}
+            <span className="liveHoverToastBody">
+              <small className="liveHoverKicker">
+                {hoverToast.kind === "announcement"
+                  ? "Club Announcement"
+                  : "Live Notification"}
+              </small>
+              <strong>{hoverToast.title}</strong>
+              {hoverToast.body && <span>{hoverToast.body}</span>}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="liveHoverToastClose"
+            aria-label="Dismiss notification"
+            onClick={() => setHoverToast(null)}
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
 

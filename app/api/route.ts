@@ -11,6 +11,7 @@ import {
   user,
 } from "./db";
 import { club, avatarImage, saveAvatar } from "./club";
+import { pushPublicKey } from "./push";
 import { listing, record } from "./archive";
 import { roomAction, watchRoom } from "./rooms";
 import { generateBrief, saveBriefFeedback } from "./brief";
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
       googleAuth: !!(
         process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
       ),
+      pushPublicKey: pushPublicKey(),
       ice: process.env.ICE_SERVERS
         ? JSON.parse(process.env.ICE_SERVERS)
         : [{ urls: "stun:stun.l.google.com:19302" }],

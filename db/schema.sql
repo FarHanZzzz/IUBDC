@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS notifications(
  created timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS notifications_uid ON notifications(uid, created DESC);
+CREATE TABLE IF NOT EXISTS push_subs(
+ endpoint text PRIMARY KEY,
+ uid text NOT NULL REFERENCES members ON DELETE CASCADE,
+ p256dh text NOT NULL,
+ auth text NOT NULL,
+ created timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS push_subs_uid ON push_subs(uid);
 CREATE TABLE IF NOT EXISTS tokens(
  digest text PRIMARY KEY, uid text REFERENCES members ON DELETE CASCADE, expires timestamptz NOT NULL, seen timestamptz DEFAULT now()
 );

@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "IUBDC · Debate Club",
     short_name: "IUBDC",
     description:
@@ -9,19 +10,39 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
+    display_override: ["standalone", "minimal-ui"],
     orientation: "portrait",
-    background_color: "#05271f",
-    theme_color: "#05271f",
+    background_color: "#512851",
+    theme_color: "#512851",
+    categories: ["education", "social"],
+    shortcuts: [
+      {
+        name: "Motion library",
+        short_name: "Motions",
+        description: "Browse 46,000+ debate motions and research briefs",
+        url: "/motions",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
+      {
+        name: "Live sessions",
+        short_name: "Sessions",
+        description: "Join or spectate live parliamentary debate rooms",
+        url: "/sessions",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
+    ],
     icons: [
       {
         src: "/icons/icon-192.png",
         sizes: "192x192",
         type: "image/png",
+        purpose: "any",
       },
       {
         src: "/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",
+        purpose: "any",
       },
       {
         src: "/icons/icon-maskable-512.png",
