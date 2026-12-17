@@ -458,6 +458,25 @@ export async function club(db: DB, req: Request, d: any) {
         )[0];
         return reply({ ok: true, unread: Number(left?.c || 0) });
       }
+      case "clearNotifications": {
+        const notifId = str(d.id, 64);
+        if (notifId) {
+          await query(
+            "DELETE FROM notifications WHERE id=$1 AND uid=$2",
+            notifId,
+            uid,
+          );
+        } else {
+          await query("DELETE FROM notifications WHERE uid=$1", uid);
+        }
+        const left = (
+          await rows(
+            "SELECT count(*)::int AS c FROM notifications WHERE uid=$1 AND NOT seen",
+            uid,
+          )
+        )[0];
+        return reply({ ok: true, unread: Number(left?.c || 0) });
+      }
       case "availability": {
         const slots = parseAvailability(d.availability);
         await query(

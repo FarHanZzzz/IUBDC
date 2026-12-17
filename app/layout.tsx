@@ -6,6 +6,7 @@ import "./immersive.css";
 import "./community.css";
 import PwaRegister from "./PwaRegister";
 import AmbientMusic from "./AmbientMusic";
+import UiSoundLayer from "./UiSoundLayer";
 
 export const viewport: Viewport = {
   themeColor: "#062e24",
@@ -43,6 +44,7 @@ export default function RootLayout({
       <body className="antialiased">
         <PwaRegister />
         <AmbientMusic />
+        <UiSoundLayer />
         {children}
       </body>
     </html>

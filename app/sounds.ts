@@ -3,13 +3,19 @@
 /**
  * Whisper-light Web Audio ASMR UI Sound Engine for IUBDC.
  * Zero external audio files, zero network cost, warm low-pass filtered sine &
- * soft harmonic envelopes modeled after glass droplets, wooden pebbles, and harp chimes.
+ * soft harmonic envelopes modeled after glass droplets, wooden pebbles, linen brushes, and harp chimes.
  */
 
 const STORAGE_KEY = "iubdc.uiSounds.muted";
 
 let ctx: AudioContext | null = null;
 let warmBus: BiquadFilterNode | null = null;
+let noiseBuf: AudioBuffer | null = null;
+let lastExplicitAt = 0;
+
+function markExplicit() {
+  lastExplicitAt = performance.now();
+}
 
 export function isUiSoundEnabled(): boolean {
   if (typeof window === "undefined") return false;
@@ -39,8 +45,8 @@ function getBus(): { ac: AudioContext; out: AudioNode } | null {
       ctx = new AudioCtx();
       warmBus = ctx.createBiquadFilter();
       warmBus.type = "lowpass";
-      warmBus.frequency.value = 2150;
-      warmBus.Q.value = 0.65;
+      warmBus.frequency.value = 2100;
+      warmBus.Q.value = 0.6;
       warmBus.connect(ctx.destination);
     }
     if (ctx.state === "suspended") {
@@ -70,7 +76,7 @@ function softTone(
     freq,
     endFreq,
     startAt,
-    attack = 0.016,
+    attack = 0.014,
     decay,
     gain,
     type = "sine",
@@ -114,9 +120,54 @@ function softTone(
 }
 
 /**
+ * Silky filtered air/linen brush whisper for swiping/clearing notifications.
+ */
+function softBrush(
+  ac: AudioContext,
+  out: AudioNode,
+  startAt: number,
+  duration: number,
+  gain: number,
+  startFreq = 1200,
+  endFreq = 460,
+) {
+  if (!noiseBuf || noiseBuf.sampleRate !== ac.sampleRate) {
+    const len = Math.floor(ac.sampleRate * 0.4);
+    noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      // Smooth pink-like velvet filtering
+      last = (last + 0.06 * white) / 1.06;
+      data[i] = last * 3.2;
+    }
+  }
+  const src = ac.createBufferSource();
+  src.buffer = noiseBuf;
+  const bp = ac.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(startFreq, startAt);
+  bp.frequency.exponentialRampToValueAtTime(endFreq, startAt + duration);
+  bp.Q.value = 1.1;
+
+  const amp = ac.createGain();
+  amp.gain.setValueAtTime(0.0001, startAt);
+  amp.gain.linearRampToValueAtTime(gain, startAt + duration * 0.25);
+  amp.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+
+  src.connect(bp);
+  bp.connect(amp);
+  amp.connect(out);
+  src.start(startAt);
+  src.stop(startAt + duration + 0.02);
+}
+
+/**
  * Following someone: soft rising crystal water-droplet double chime (D5 -> A5).
  */
 export function playFollow() {
+  markExplicit();
   const b = getBus();
   if (!b) return;
   const t = b.ac.currentTime + 0.005;
@@ -142,6 +193,7 @@ export function playFollow() {
  * Unfollowing / releasing a seat: gentle muted descending wood-drop (A4 -> E4).
  */
 export function playUnfollow() {
+  markExplicit();
   const b = getBus();
   if (!b) return;
   const t = b.ac.currentTime + 0.005;
@@ -182,7 +234,7 @@ export function playFollowedBy() {
 }
 
 /**
- * Receiving a notification (availability update / alert): soothing kalimba bell (E5 -> B5).
+ * Receiving a notification (announcement / availability alert): soothing kalimba bell (E5 -> B5).
  */
 export function playNotification() {
   const b = getBus();
@@ -207,19 +259,150 @@ export function playNotification() {
 }
 
 /**
- * Whisper-light tactile pebble / wooden tap for tabs, bells, toggles & secondary controls.
+ * Swiping or dismissing a single notification: silky linen glide + soft descending pebble.
  */
-export function playClick() {
+export function playDismiss() {
+  markExplicit();
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.003;
+  softBrush(b.ac, b.out, t, 0.14, 0.035, 1300, 480);
+  softTone(b.ac, b.out, {
+    freq: 510,
+    endFreq: 320,
+    startAt: t + 0.01,
+    attack: 0.01,
+    decay: 0.12,
+    gain: 0.028,
+  });
+}
+
+/**
+ * Clearing all notifications: smooth cascading paper sweep + gentle three-drop fade.
+ */
+export function playClearAll() {
+  markExplicit();
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.004;
+  softBrush(b.ac, b.out, t, 0.24, 0.042, 1450, 380);
+  [659.25, 523.25, 392.0].forEach((freq, i) => {
+    softTone(b.ac, b.out, {
+      freq,
+      startAt: t + i * 0.045,
+      attack: 0.012,
+      decay: 0.18,
+      gain: 0.03 - i * 0.004,
+      shimmer: 0.12,
+    });
+  });
+}
+
+/**
+ * Opening the notification bell: delicate airy crystal tap.
+ */
+export function playBellOpen() {
+  markExplicit();
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.003;
+  softTone(b.ac, b.out, {
+    freq: 740,
+    endFreq: 987.77,
+    startAt: t,
+    attack: 0.008,
+    decay: 0.11,
+    gain: 0.028,
+    shimmer: 0.18,
+  });
+}
+
+/**
+ * Primary CTA / submit / action button: warm soothing marimba amber pluck.
+ */
+export function playPrimaryTap() {
   const b = getBus();
   if (!b) return;
   const t = b.ac.currentTime + 0.002;
   softTone(b.ac, b.out, {
-    freq: 520,
-    endFreq: 310,
+    freq: 440,
+    endFreq: 554.37,
+    startAt: t,
+    attack: 0.007,
+    decay: 0.095,
+    gain: 0.038,
+    type: "triangle",
+    shimmer: 0.14,
+  });
+}
+
+/**
+ * Navigation links, tabs, and filter pills: soft warm wooden page-tap.
+ */
+export function playNavTap() {
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.002;
+  softTone(b.ac, b.out, {
+    freq: 392,
+    endFreq: 285,
+    startAt: t,
+    attack: 0.005,
+    decay: 0.045,
+    gain: 0.028,
+  });
+}
+
+/**
+ * Checkboxes, toggles, accordions (<summary>), selects: crisp gentle water-droplet tick.
+ */
+export function playToggleTick() {
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.002;
+  softTone(b.ac, b.out, {
+    freq: 620,
+    endFreq: 784,
+    startAt: t,
+    attack: 0.005,
+    decay: 0.052,
+    gain: 0.028,
+    shimmer: 0.1,
+  });
+}
+
+/**
+ * Close modal, cancel, sign out, delete/danger button: soft muted velvet descending release.
+ */
+export function playSoftClose() {
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.002;
+  softTone(b.ac, b.out, {
+    freq: 340,
+    endFreq: 220,
+    startAt: t,
+    attack: 0.006,
+    decay: 0.085,
+    gain: 0.032,
+  });
+}
+
+/**
+ * Whisper-light tactile pebble / wooden tap for general buttons & interactive cards.
+ */
+export function playClick() {
+  markExplicit();
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.002;
+  softTone(b.ac, b.out, {
+    freq: 495,
+    endFreq: 315,
     startAt: t,
     attack: 0.005,
     decay: 0.042,
-    gain: 0.032,
+    gain: 0.03,
   });
 }
 
@@ -227,6 +410,7 @@ export function playClick() {
  * Delicate soft pluck for bookmarking / copying a motion or prep sheet.
  */
 export function playBookmark() {
+  markExplicit();
   const b = getBus();
   if (!b) return;
   const t = b.ac.currentTime + 0.004;
@@ -242,9 +426,10 @@ export function playBookmark() {
 }
 
 /**
- * Warm velvet resolution chord for saving schedules, profiles, claiming seats, or brief ready.
+ * Warm velvet resolution chord for saving schedules, profiles, claiming seats, or announcements.
  */
 export function playSuccess() {
+  markExplicit();
   const b = getBus();
   if (!b) return;
   const t = b.ac.currentTime + 0.005;
@@ -258,4 +443,85 @@ export function playSuccess() {
       shimmer: 0.14,
     });
   });
+}
+
+/**
+ * Contextual global click sound dispatcher: picks a soothing ASMR sound
+ * tailored to the button/link role without double-firing on explicit sounds.
+ */
+export function playContextualClick(target: EventTarget | null) {
+  if (!(target instanceof Element) || !isUiSoundEnabled()) return;
+  if (performance.now() - lastExplicitAt < 65) return;
+
+  const el = target.closest<HTMLElement>(
+    'button, a[href], summary, [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"], select',
+  );
+  if (!el) return;
+  if (el.getAttribute("data-sound") === "none") return;
+  if (
+    (el instanceof HTMLButtonElement ||
+      el instanceof HTMLInputElement ||
+      el instanceof HTMLSelectElement) &&
+    el.disabled
+  ) {
+    return;
+  }
+
+  const tag = el.tagName;
+  const cls = typeof el.className === "string" ? el.className : "";
+  const aria = (el.getAttribute("aria-label") || "").toLowerCase();
+  const text = (el.textContent || "").trim().toLowerCase();
+
+  // Notification bell
+  if (cls.includes("notifBtn")) {
+    playBellOpen();
+    return;
+  }
+  // Destructive / close / cancel / sign out / remove
+  if (
+    cls.includes("danger") ||
+    aria.includes("close") ||
+    aria.includes("delete") ||
+    aria.includes("remove") ||
+    text === "cancel" ||
+    text === "sign out" ||
+    text === "close" ||
+    text === "×"
+  ) {
+    playSoftClose();
+    return;
+  }
+  // Checkboxes, radios, accordions, selects
+  if (
+    tag === "SUMMARY" ||
+    tag === "SELECT" ||
+    (el instanceof HTMLInputElement &&
+      (el.type === "checkbox" || el.type === "radio"))
+  ) {
+    playToggleTick();
+    return;
+  }
+  // Filter pills, tabs, header/footer navigation links
+  if (
+    el.closest("header nav, footer, .toggle, .briefTabs") ||
+    el.getAttribute("role") === "tab"
+  ) {
+    playNavTap();
+    return;
+  }
+  // Primary CTA / submit / highlight actions
+  if (
+    cls.includes("greenBtn") ||
+    cls.includes("primary") ||
+    cls.includes("gold") ||
+    cls.includes("navroom") ||
+    cls.includes("heroPrimary") ||
+    cls.includes("dirAnalyticsBtn") ||
+    (el instanceof HTMLButtonElement && el.type === "submit")
+  ) {
+    playPrimaryTap();
+    return;
+  }
+  // General secondary buttons, cards, links
+  playClick();
 }

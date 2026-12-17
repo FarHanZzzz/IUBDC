@@ -32,6 +32,9 @@ import {
   playNotification,
   playClick,
   playSuccess,
+  playDismiss,
+  playClearAll,
+  playBellOpen,
   isUiSoundEnabled,
   setUiSoundEnabled,
 } from "./sounds";
@@ -602,6 +605,204 @@ function shortAgo(iso: string) {
   return new Date(iso).toLocaleDateString();
 }
 
+function SwipeableNotifItem({
+  item,
+  index,
+  clearingAll,
+  onOpen,
+  onClear,
+}: {
+  item: NotifItem;
+  index: number;
+  clearingAll: boolean;
+  onOpen: () => void;
+  onClear: (id: string) => void;
+}) {
+  const [dx, setDx] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [dismissDir, setDismissDir] = useState<-1 | 0 | 1>(0);
+  const touchRef = useRef<{
+    x: number;
+    y: number;
+    locked: "h" | "v" | null;
+    moved: boolean;
+  } | null>(null);
+
+  const triggerDismiss = (dir: -1 | 1) => {
+    if (dismissDir !== 0) return;
+    playDismiss();
+    setDragging(false);
+    setDismissDir(dir);
+    window.setTimeout(() => onClear(item.id), 250);
+  };
+
+  const isAnnounce = item.kind === "announcement";
+  const exiting = dismissDir !== 0 || clearingAll;
+  const swipeTransform =
+    dismissDir !== 0
+      ? `translateX(${dismissDir * 115}%)`
+      : clearingAll
+        ? "translateX(108%)"
+        : dx !== 0
+          ? `translateX(${dx}px)`
+          : "translateX(0)";
+
+  return (
+    <div
+      className={
+        "notifSwipeWrap" +
+        (exiting ? " clearing" : "") +
+        (dragging ? " dragging" : "")
+      }
+      style={
+        clearingAll
+          ? { transitionDelay: `${Math.min(index * 28, 160)}ms` }
+          : undefined
+      }
+    >
+      <div
+        className={"notifSwipeBg" + (dx < -8 ? " right" : " left")}
+        aria-hidden="true"
+      >
+        <span>Clear</span>
+      </div>
+      <div
+        className={
+          "notifCardSurface" +
+          (isAnnounce ? " announcement" : "") +
+          (item.seen ? "" : " unread")
+        }
+        style={{
+          transform: swipeTransform,
+          opacity: exiting
+            ? 0
+            : dragging
+              ? Math.max(0.35, 1 - Math.abs(dx) / 210)
+              : 1,
+          transition: dragging
+            ? "none"
+            : `transform 0.25s cubic-bezier(0.22, 1, 0.36, 1) ${
+                clearingAll ? Math.min(index * 26, 150) : 0
+              }ms, opacity 0.22s ease ${
+                clearingAll ? Math.min(index * 26, 150) : 0
+              }ms`,
+        }}
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1 || exiting) return;
+          const t = e.touches[0];
+          touchRef.current = { x: t.clientX, y: t.clientY, locked: null, moved: false };
+        }}
+        onTouchMove={(e) => {
+          const st = touchRef.current;
+          if (!st || e.touches.length !== 1 || exiting) return;
+          const t = e.touches[0];
+          const deltaX = t.clientX - st.x;
+          const deltaY = t.clientY - st.y;
+          if (!st.locked) {
+            if (Math.abs(deltaX) > 8 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+              st.locked = "h";
+              setDragging(true);
+            } else if (Math.abs(deltaY) > 8) {
+              st.locked = "v";
+            }
+          }
+          if (st.locked === "h") {
+            st.moved = true;
+            setDx(deltaX);
+          }
+        }}
+        onTouchEnd={() => {
+          const st = touchRef.current;
+          touchRef.current = null;
+          if (!st || st.locked !== "h") {
+            setDragging(false);
+            setDx(0);
+            return;
+          }
+          if (Math.abs(dx) >= 64) {
+            triggerDismiss(dx < 0 ? -1 : 1);
+          } else {
+            setDragging(false);
+            setDx(0);
+          }
+        }}
+        onTouchCancel={() => {
+          touchRef.current = null;
+          setDragging(false);
+          setDx(0);
+        }}
+      >
+        <button
+          type="button"
+          className="notifItemMain"
+          onClick={() => {
+            if (Math.abs(dx) > 6) return;
+            onOpen();
+          }}
+        >
+          {isAnnounce ? (
+            <span className="notifAnnounceIcon" aria-hidden="true">
+              <Megaphone size={13} />
+            </span>
+          ) : (
+            <span className="directoryAvatar notifAvatar">
+              <Avatar
+                person={
+                  item.actor_uid
+                    ? {
+                        uid: item.actor_uid,
+                        display: item.actor_display || item.title,
+                        has_avatar: item.actor_has_avatar,
+                        avatar_v: item.actor_avatar_v,
+                      }
+                    : undefined
+                }
+                name={item.actor_display || item.title}
+              />
+            </span>
+          )}
+          <span className="notifBodyCol">
+            <span className="row" style={{ gap: 5, flexWrap: "wrap" }}>
+              <strong>{item.title}</strong>
+              {isAnnounce && (
+                <span className={"notifRoleTag " + (item.actor_role || "admin")}>
+                  {item.actor_role === "super" ? "Super admin" : "Admin"}
+                </span>
+              )}
+            </span>
+            {item.body && (
+              <small
+                className={
+                  isAnnounce ? "notifMsg notifAnnounceBody" : "notifMsg"
+                }
+              >
+                {item.body}
+              </small>
+            )}
+            <small className="notifTime">
+              {isAnnounce ? `${item.actor_display || "IUBDC"} · ` : ""}
+              {shortAgo(item.created)}
+            </small>
+          </span>
+          {!item.seen && <span className="notifUnreadDot" />}
+        </button>
+        <button
+          type="button"
+          className="notifDismissBtn"
+          aria-label={"Clear notification " + item.title}
+          title="Clear notification"
+          onClick={(e) => {
+            e.stopPropagation();
+            triggerDismiss(1);
+          }}
+        >
+          <X size={13} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function NotificationBell({
   myUid,
   initialUnread = 0,
@@ -616,6 +817,7 @@ export function NotificationBell({
   const [schedules, setSchedules] = useState<FollowedSchedule[]>([]);
   const [profileUid, setProfileUid] = useState("");
   const [soundOn, setSoundOn] = useState(true);
+  const [clearingAll, setClearingAll] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const knownIdsRef = useRef<Set<string> | null>(null);
 
@@ -739,6 +941,36 @@ export function NotificationBell({
     }
   }
 
+  async function clearOne(id: string) {
+    setItems((prev) => {
+      const target = prev.find((n) => n.id === id);
+      if (target && !target.seen) setUnread((u) => Math.max(0, u - 1));
+      return prev.filter((n) => n.id !== id);
+    });
+    try {
+      const res = await request("club", { action: "clearNotifications", id });
+      setUnread(Number(res.unread || 0));
+    } catch {
+      void refresh(true);
+    }
+  }
+
+  function clearAll() {
+    if (!items.length || clearingAll) return;
+    playClearAll();
+    setClearingAll(true);
+    window.setTimeout(async () => {
+      setItems([]);
+      setUnread(0);
+      setClearingAll(false);
+      try {
+        await request("club", { action: "clearNotifications" });
+      } catch {
+        void refresh(true);
+      }
+    }, 280);
+  }
+
   return (
     <div className="notifWrap" ref={wrapRef}>
       <button
@@ -751,7 +983,7 @@ export function NotificationBell({
         }
         aria-expanded={open}
         onClick={() => {
-          playClick();
+          playBellOpen();
           setOpen((v) => !v);
         }}
       >
@@ -770,26 +1002,44 @@ export function NotificationBell({
         <div
           className="notifPopover"
           role="dialog"
-          aria-label="Availability notifications"
+          aria-label="Notifications"
         >
-          <div className="row spread notifHeader">
-            <strong>Notifications</strong>
-            <div className="row" style={{ gap: 6 }}>
+          <div className="notifHeader">
+            <div className="notifHeaderTitle">
+              <strong>Notifications</strong>
+              {items.length > 0 && (
+                <span className="notifCountTag">{items.length}</span>
+              )}
+            </div>
+            <div className="notifHeaderControls">
               {unread > 0 && (
                 <button
                   type="button"
-                  className="plain notifMarkAll"
+                  className="icon notifMiniIcon"
+                  aria-label="Mark all read"
+                  title="Mark all as read"
                   onClick={() => {
                     playClick();
                     void markRead();
                   }}
                 >
-                  <CheckCheck size={14} /> Mark all read
+                  <CheckCheck size={14} />
+                </button>
+              )}
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  className="plain notifHeaderAct clear"
+                  title="Clear all notifications"
+                  disabled={clearingAll}
+                  onClick={clearAll}
+                >
+                  Clear
                 </button>
               )}
               <button
                 type="button"
-                className="icon"
+                className="icon notifMiniIcon"
                 aria-label={soundOn ? "Mute ASMR UI sounds" : "Enable ASMR UI sounds"}
                 title={soundOn ? "ASMR UI sounds: On (click to mute)" : "ASMR UI sounds: Off (click to enable)"}
                 onClick={() => {
@@ -799,23 +1049,29 @@ export function NotificationBell({
                   if (next) playClick();
                 }}
               >
-                {soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
               </button>
               <button
                 type="button"
-                className="icon"
+                className="icon notifMiniIcon"
                 aria-label="Close notifications"
                 onClick={() => setOpen(false)}
               >
-                <X size={16} />
+                <X size={14} />
               </button>
             </div>
           </div>
 
+          {items.length > 0 && (
+            <div className="notifSwipeHint" aria-hidden="true">
+              Swipe aside to clear · tap to view
+            </div>
+          )}
+
           {todayAlerts.length > 0 && (
             <div className="notifSection">
               <small className="notifSectionLabel">
-                <Clock3 size={12} /> Followed debaters free today
+                <Clock3 size={11} /> Free today
               </small>
               {todayAlerts.map((f) => (
                 <button
@@ -831,7 +1087,7 @@ export function NotificationBell({
                     <Avatar person={f} name={f.display} />
                   </span>
                   <span className="notifBodyCol">
-                    <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    <span className="row" style={{ gap: 5, flexWrap: "wrap" }}>
                       <strong>{f.display}</strong>
                       <span
                         className={
@@ -863,51 +1119,20 @@ export function NotificationBell({
                 {announcements.length > 0 && (
                   <div className="notifSection notifAnnounceSection">
                     <small className="notifSectionLabel announce">
-                      <Megaphone size={12} /> Club Announcements
+                      <Megaphone size={11} /> Club Announcements
                     </small>
                     <div className="notifList">
-                      {announcements.map((n) => (
-                        <button
+                      {announcements.map((n, idx) => (
+                        <SwipeableNotifItem
                           key={n.id}
-                          type="button"
-                          className={
-                            "notifItem announcement" + (n.seen ? "" : " unread")
-                          }
-                          onClick={() => {
-                            playClick();
+                          item={n}
+                          index={idx}
+                          clearingAll={clearingAll}
+                          onOpen={() => {
                             if (!n.seen) void markRead(n.id);
                           }}
-                        >
-                          <span className="notifAnnounceIcon" aria-hidden="true">
-                            <Megaphone size={15} />
-                          </span>
-                          <span className="notifBodyCol">
-                            <span
-                              className="row"
-                              style={{ gap: 6, flexWrap: "wrap" }}
-                            >
-                              <strong>{n.title}</strong>
-                              <span
-                                className={
-                                  "notifRoleTag " + (n.actor_role || "admin")
-                                }
-                              >
-                                {n.actor_role === "super"
-                                  ? "Super admin"
-                                  : "Admin"}
-                              </span>
-                            </span>
-                            {n.body && (
-                              <small className="notifMsg notifAnnounceBody">
-                                {n.body}
-                              </small>
-                            )}
-                            <small className="notifTime">
-                              {n.actor_display || "IUBDC"} · {shortAgo(n.created)}
-                            </small>
-                          </span>
-                          {!n.seen && <span className="notifUnreadDot" />}
-                        </button>
+                          onClear={clearOne}
+                        />
                       ))}
                     </div>
                   </div>
@@ -915,20 +1140,20 @@ export function NotificationBell({
 
                 <div className="notifSection">
                   <small className="notifSectionLabel">
-                    <Users size={12} /> Follow &amp; availability alerts
+                    <Users size={11} /> Alerts
                   </small>
                   {loading && items.length === 0 ? (
-                    <p className="notifEmpty">Loading notifications…</p>
+                    <p className="notifEmpty">Loading…</p>
                   ) : alerts.length === 0 ? (
                     <div className="notifEmpty">
                       <p>
                         {announcements.length > 0
-                          ? "No follow or availability alerts yet."
-                          : "No notifications yet."}
+                          ? "All caught up on alerts."
+                          : "No notifications."}
                       </p>
                       <small>
-                        Follow fellow debaters to get notified when someone
-                        follows you or posts available debate times.
+                        Follow debaters to receive alerts when they share free
+                        times or follow you.
                       </small>
                       <a
                         href="/debaters"
@@ -940,45 +1165,21 @@ export function NotificationBell({
                     </div>
                   ) : (
                     <div className="notifList">
-                      {alerts.map((n) => (
-                        <button
+                      {alerts.map((n, idx) => (
+                        <SwipeableNotifItem
                           key={n.id}
-                          type="button"
-                          className={"notifItem" + (n.seen ? "" : " unread")}
-                          onClick={() => {
+                          item={n}
+                          index={announcements.length + idx}
+                          clearingAll={clearingAll}
+                          onOpen={() => {
                             if (!n.seen) void markRead(n.id);
                             if (n.actor_uid) {
                               setOpen(false);
                               setProfileUid(n.actor_uid);
                             }
                           }}
-                        >
-                          <span className="directoryAvatar notifAvatar">
-                            <Avatar
-                              person={
-                                n.actor_uid
-                                  ? {
-                                      uid: n.actor_uid,
-                                      display: n.actor_display || n.title,
-                                      has_avatar: n.actor_has_avatar,
-                                      avatar_v: n.actor_avatar_v,
-                                    }
-                                  : undefined
-                              }
-                              name={n.actor_display || n.title}
-                            />
-                          </span>
-                          <span className="notifBodyCol">
-                            <strong>{n.title}</strong>
-                            {n.body && (
-                              <small className="notifMsg">{n.body}</small>
-                            )}
-                            <small className="notifTime">
-                              {shortAgo(n.created)}
-                            </small>
-                          </span>
-                          {!n.seen && <span className="notifUnreadDot" />}
-                        </button>
+                          onClear={clearOne}
+                        />
                       ))}
                     </div>
                   )}
