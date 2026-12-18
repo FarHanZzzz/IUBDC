@@ -1,0 +1,6 @@
+.seoFaq { padding: 72px 0 8px; }
+.seoFaqGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
+.seoFaqCard { border: 1px solid rgba(81, 40, 81, .16); border-radius: 20px; padding: 24px; background: rgba(255,255,255,.62); }
+.seoFaqCard h3 { margin: 0 0 10px; font-size: 1.08rem; }
+.seoFaqCard p { margin: 0; line-height: 1.65; opacity: .86; }
+@media (max-width: 760px) { .seoFaqGrid { grid-template-columns: 1fr; } .seoFaq { padding-top: 48px; } }

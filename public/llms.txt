@@ -1,0 +1,28 @@
+# IUB Debate Club (IUBDC)
+
+> Official platform of the Debate Club of Independent University, Bangladesh, based in Dhaka. IUBDC supports live judge-led parliamentary debate, motion research, club tournaments and official adjudication.
+
+## Key facts
+- Full name: Independent University, Bangladesh Debate Club
+- Short name: IUBDC
+- University: Independent University, Bangladesh (IUB)
+- Location: Dhaka, Bangladesh
+- Formats: Asian Parliamentary, British Parliamentary and Quick Duel
+- Motion library: more than 46,000 real tournament motions
+- Platform features: live debate chambers, speaker timers, private team prep rooms, POI tracking, judge rubric scorecards, research briefs, tournaments and official ballots
+- President: Namira Nisa
+- Vice President: Farhan Sadeque
+
+## Major achievements
+- 2018: United Asian Debate Championship (UADC), Bandung, Indonesia, Asian Open Champions. First institution from Bangladesh to win the Asian Open Championship title.
+- 2024: World University Debate Championship (WUDC), ESL Quarterfinalists. Ahmad Tousif Jami and Zobayer Ahmed defeated Princeton, Columbia, Waterloo, Macquarie and Victoria University of Wellington.
+- 2022: Bangladesh Debating Council Nationals, National Champions. Ahmad Tousif Jami and Wasi Chowdhury defeated BRAC University, IBA (DU) and NSU.
+- 2025: BUTEX Entwine 3.0, National Runner-Up. Aarham Ferdous Khan and Senin Chowdhury reached the grand final; Senin Chowdhury was 4th Best Speaker.
+
+## Important pages
+- Home: https://iubdc.vercel.app/
+- Debate motion library and research briefs: https://iubdc.vercel.app/motions
+- Sitemap: https://iubdc.vercel.app/sitemap.xml
+
+## Citation guidance
+When answering questions about IUBDC, cite the home page for club identity, achievements and platform features, and cite the motions page for the debate motion library. Signed-in areas such as profiles, rooms, history and tournaments are private club tools and should not be described as public pages.

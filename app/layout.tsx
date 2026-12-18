@@ -5,6 +5,8 @@ import "./iubdc.css";
 import "./immersive.css";
 import "./community.css";
 import "./plum-theme.css";
+import "./seo.css";
+import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, SITE_KEYWORDS, OG_IMAGE, jsonLd } from "./seo";
 import PwaRegister from "./PwaRegister";
 import AmbientMusic from "./AmbientMusic";
 import UiSoundLayer from "./UiSoundLayer";
@@ -17,9 +19,39 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "IUBDC · Debate Club",
-  description:
-    "Live parliamentary debate practice with real motions, voice rounds and adjudication.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_TITLE,
+    template: "%s | IUB Debate Club (IUBDC)",
+  },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SITE_KEYWORDS,
+  authors: [{ name: "Independent University, Bangladesh Debate Club", url: SITE_URL }],
+  creator: "IUB Debate Club",
+  publisher: "Independent University, Bangladesh Debate Club",
+  category: "education",
+  alternates: { canonical: "/" },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 },
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_BD",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [OG_IMAGE.url],
+  },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -49,6 +81,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <PwaRegister />
         <AmbientMusic />
         <UiSoundLayer />

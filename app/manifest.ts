@@ -3,10 +3,10 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "IUBDC · Debate Club",
+    name: "IUB Debate Club (IUBDC)",
     short_name: "IUBDC",
     description:
-      "Live parliamentary debate studio with human-vs-human chambers, open sessions, motion research briefs, and club tournaments.",
+      "Official Independent University, Bangladesh Debate Club platform for live parliamentary debate, 46,000+ motions, research briefs and club tournaments.",
     start_url: "/",
     scope: "/",
     display: "standalone",
