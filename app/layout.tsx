@@ -52,6 +52,7 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [OG_IMAGE.url],
   },
+  verification: { google: "1W_33kkF6yVlz_WPIvi1Z5yGDJgQPaGOo9LBToW9TB0" },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
