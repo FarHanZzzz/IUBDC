@@ -1767,7 +1767,7 @@ export default function Portal({ view }: { view: string }) {
                 </div>
               )}
 
-              {/* Close room (Judge, Admin, Super Admin only) */}
+              {/* Close room (Room creator, Judge, Admin, Super Admin) */}
               {s.canClose && (
                 <div className="controlSection">
                   <button
@@ -1802,9 +1802,12 @@ export default function Portal({ view }: { view: string }) {
                 <span>
                   <strong>Are you sure you want to leave the debate room?</strong>{" "}
                   If you leave, you will immediately be disconnected from the
-                  live chamber. You can rejoin this same room later, but you
-                  cannot join a different debate session while this session is
-                  still open.
+                  live chamber.{" "}
+                  {!["admin", "super"].includes(club?.me?.role || "") &&
+                  s.ownerUid &&
+                  s.ownerUid === s.myUid
+                    ? "Because you created this room, you must close it before creating or joining a different debate session."
+                    : "You can rejoin this room later or join another debate session anytime."}
                 </span>
               </p>
               <div className="row">

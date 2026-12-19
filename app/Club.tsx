@@ -3202,24 +3202,27 @@ export function Setup({
           ? x.f
           : club.me.preferred,
     }));
-    // Check if the current user already owns or is seated in an active room (applies to everyone!)
+    // Only regular debaters who already CREATED an open room must close it before creating another.
+    // Admins and Super Admins can create multiple rooms freely without closing existing ones.
+    if (isAdmin) {
+      setActiveRoom(null);
+      return;
+    }
     request("archive&id=&q=&page=0")
       .then((res) => {
-        const mine = (res.rooms || []).find(
-          (r: any) => r.is_mine || r.is_seated || r.is_judge,
-        );
+        const mine = (res.rooms || []).find((r: any) => r.is_mine);
         if (mine) {
           setActiveRoom({
             id: mine.id,
             motion: mine.motion,
-            canClose: !!mine.can_close,
+            canClose: true,
           });
         } else {
           setActiveRoom(null);
         }
       })
       .catch(() => {});
-  }, [club]);
+  }, [club, isAdmin]);
   async function shuffle() {
     setBusy(true);
     try {
@@ -3323,13 +3326,13 @@ export function Setup({
         </p>
       </Intro>
       <main className="wrap prepGrid">
-        {activeRoom && (
+        {!isAdmin && activeRoom && (
           <section className="panel activeSessionBanner row spread" style={{ gridColumn: "1 / -1" }}>
             <div>
-              <strong>You already have an active debate room</strong>
+              <strong>You already created an active debate room</strong>
               <p>
-                “{activeRoom.motion}” is still open. Close or finish your
-                current room before creating a new one.
+                “{activeRoom.motion}” is still open. Close your room before
+                creating a new one or joining another session.
               </p>
             </div>
             <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>

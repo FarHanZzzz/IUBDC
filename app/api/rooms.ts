@@ -114,10 +114,14 @@ function canControlRoom(
 }
 
 function canCloseRoom(
-  room: { judge_uid: string | null },
+  room: { owner?: string | null; judge_uid: string | null },
   me: { uid: string; role: string },
 ) {
-  return isAdminRole(me.role) || room.judge_uid === me.uid;
+  return (
+    isAdminRole(me.role) ||
+    room.judge_uid === me.uid ||
+    room.owner === me.uid
+  );
 }
 
 function isFloorSpeaker(
@@ -236,29 +240,21 @@ function advanceExpiredTimers(state: any, now: number): boolean {
   return changed;
 }
 
-async function findActiveLockedRoom(
+async function findOwnedActiveRoom(
   db: DB,
   uid: string,
   excludeRoomId?: string,
-  includeOwner = false,
 ): Promise<{ id: string; motion: string } | null> {
   const row = (
     await db.query(
       `SELECT id, motion FROM rooms
        WHERE ((stage='Lobby' AND updated > now() - interval '6 hours')
           OR (stage='Live' AND updated > now() - interval '4 hours'))
+         AND owner = $1
          AND ($2::uuid IS NULL OR id <> $2::uuid)
-         AND NOT (kicked ? $1)
-         AND (
-           ($3::boolean AND owner = $1)
-           OR judge_uid = $1
-           OR joined_uids ? $1
-           OR EXISTS (SELECT 1 FROM jsonb_each(roster) e WHERE e.value->>'uid' = $1)
-           OR EXISTS (SELECT 1 FROM room_peers p WHERE p.room_id = rooms.id AND p.uid = $1 AND p.seen > $4)
-         )
        ORDER BY updated DESC
        LIMIT 1`,
-      [uid, excludeRoomId || null, includeOwner, Date.now() - 12000],
+      [uid, excludeRoomId || null],
     )
   ).rows[0];
   return row ? { id: row.id, motion: row.motion } : null;
@@ -290,7 +286,7 @@ export async function activeRooms(
   ).rows;
 
   const lockedRoom =
-    me && !isAdminRole(me.role) ? await findActiveLockedRoom(db, me.uid) : null;
+    me && !isAdminRole(me.role) ? await findOwnedActiveRoom(db, me.uid) : null;
 
   return rows.map((r: any) => {
     const roster = parseRoster(r.roster, r.format);
@@ -406,31 +402,46 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     const format = Number(d?.format);
     check([0, 1, 2].includes(format), "Invalid format.");
 
-    // Single active room creation lock applies to EVERYONE (Debaters, Admins, AND Super Admins)!
-    // Nobody can create a new room until they close or complete the active room they are currently in/own.
-    const locked = await findActiveLockedRoom(db, me.uid, id, true);
-    check(
-      !locked,
-      locked
-        ? `You already have an active debate room (“${locked.motion}”). Close or finish your current room before creating another.`
-        : "",
-      409,
-    );
+    // Only a regular debater who ALREADY CREATED an active room must close it before creating another.
+    // Admins and Super Admins can freely create multiple rooms without closing existing ones.
+    if (!isAdminRole(me.role)) {
+      const locked = await findOwnedActiveRoom(db, me.uid, id);
+      check(
+        !locked,
+        locked
+          ? `You already created an active debate room (“${locked.motion}”). Close your room before creating another.`
+          : "",
+        409,
+      );
+    }
 
-    // Prevent duplicate rooms (same motion & format already active in Lobby or Live)
-    const duplicate = (
-      await db.query(
-        `SELECT id, owner, stage FROM rooms
-         WHERE lower(trim(motion)) = lower(trim($1))
-           AND format = $2
-           AND ((stage='Lobby' AND updated > now() - interval '6 hours')
-             OR (stage='Live' AND updated > now() - interval '4 hours'))
-           AND id <> $3
-         ORDER BY updated DESC
-         LIMIT 1`,
-        [motion, format, id],
-      )
-    ).rows[0];
+    // Prevent accidental duplicate rooms (Admins/Super Admins may open parallel rooms for the same motion, guarded only against rapid double-click)
+    const duplicate = isAdminRole(me.role)
+      ? (
+          await db.query(
+            `SELECT id FROM rooms
+             WHERE lower(trim(motion)) = lower(trim($1))
+               AND format = $2
+               AND owner = $4
+               AND created > now() - interval '8 seconds'
+               AND id <> $3
+             LIMIT 1`,
+            [motion, format, id, me.uid],
+          )
+        ).rows[0]
+      : (
+          await db.query(
+            `SELECT id, owner, stage FROM rooms
+             WHERE lower(trim(motion)) = lower(trim($1))
+               AND format = $2
+               AND ((stage='Lobby' AND updated > now() - interval '6 hours')
+                 OR (stage='Live' AND updated > now() - interval '4 hours'))
+               AND id <> $3
+             ORDER BY updated DESC
+             LIMIT 1`,
+            [motion, format, id],
+          )
+        ).rows[0];
     check(
       !duplicate,
       "An active debate room for this exact motion and format already exists on Debate Sessions. Join the existing room or choose a different motion.",
@@ -566,14 +577,15 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     const id = d?.id;
     check(uuid(id), "Invalid room.");
     const r = (
-      await db.query("SELECT id,judge_uid FROM rooms WHERE id=$1 FOR UPDATE", [
-        id,
-      ])
+      await db.query(
+        "SELECT id,owner,judge_uid FROM rooms WHERE id=$1 FOR UPDATE",
+        [id],
+      )
     ).rows[0];
     if (!r) return reply({ ok: true });
     check(
       canCloseRoom(r, me),
-      "Only the Judge, an Admin, or Super Admin can close a room.",
+      "Only the room creator, Judge, Admin, or Super Admin can close this room.",
       403,
     );
     await db.query("DELETE FROM rooms WHERE id=$1", [id]);
@@ -604,13 +616,14 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       return reply({ roomUrl: `/room?room=${id}&watch=1` });
     }
 
-    // Single active session lock for regular debaters (cannot join a DIFFERENT session while still in an active one)
+    // Only a regular debater who CREATED an open room must close it before joining a different room.
+    // Other debaters, Admins, and Super Admins can freely join any room without closing another room.
     if (!isAdminRole(me.role)) {
-      const locked = await findActiveLockedRoom(db, me.uid, id);
+      const locked = await findOwnedActiveRoom(db, me.uid, id);
       check(
         !locked,
         locked
-          ? `You already joined an active session (“${locked.motion}”) that hasn't ended yet. Rejoin that session first.`
+          ? `You created an active debate room (“${locked.motion}”). Close your room first before joining another session.`
           : "",
         409,
       );
@@ -802,11 +815,11 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       }
     } else {
       if (!isAdminRole(me.role)) {
-        const locked = await findActiveLockedRoom(db, me.uid, id);
+        const locked = await findOwnedActiveRoom(db, me.uid, id);
         check(
           !locked,
           locked
-            ? `You are still in another active session (“${locked.motion}”).`
+            ? `You created an active debate room (“${locked.motion}”). Close your room first before joining another session.`
             : "",
           409,
         );
@@ -907,11 +920,11 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
 
     if (cmd === "claimJudge") {
       if (!isAdmin) {
-        const locked = await findActiveLockedRoom(db, me.uid, id);
+        const locked = await findOwnedActiveRoom(db, me.uid, id);
         check(
           !locked,
           locked
-            ? `You are still in another active session (“${locked.motion}”).`
+            ? `You created an active debate room (“${locked.motion}”). Close your room first before joining another session.`
             : "",
           409,
         );

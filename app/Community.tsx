@@ -3072,19 +3072,33 @@ export function Sessions({ club }: { club?: Club }) {
             return (
               <div className="panel activeSessionBanner row spread">
                 <div>
-                  <strong>Active session in progress</strong>
+                  <strong>You have an open debate room you created</strong>
                   <p>
-                    You left “{lockInfo.locked_room_motion}” before it ended.
-                    Rejoin that room or wait for it to close before joining
-                    another session.
+                    Close “{lockInfo.locked_room_motion}” first before joining
+                    another room or creating a new one.
                   </p>
                 </div>
-                <a
-                  className="greenBtn"
-                  href={"/room?room=" + lockInfo.locked_room_id}
-                >
-                  Rejoin your room
-                </a>
+                <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+                  <a
+                    className="greenBtn"
+                    href={"/room?room=" + lockInfo.locked_room_id}
+                  >
+                    Open my room
+                  </a>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={async () => {
+                      if (!confirm("Close the debate room you created?")) return;
+                      await request("roomClose", {
+                        id: lockInfo.locked_room_id,
+                      }).catch(() => {});
+                      reload((v) => v + 1);
+                    }}
+                  >
+                    Close my room
+                  </button>
+                </div>
               </div>
             );
           })()}
@@ -3173,8 +3187,8 @@ export function Sessions({ club }: { club?: Club }) {
                     ) : r.locked_room_id ? (
                       <div className="row roomActions">
                         <small>
-                          Finish or rejoin your active session before joining
-                          another room.
+                          Close your created room first before joining another
+                          session.
                         </small>
                         <a
                           className="gold"
