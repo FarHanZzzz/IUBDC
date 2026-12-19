@@ -142,21 +142,33 @@ function isFloorSpeaker(
   seconds: number,
   turnIndex: number,
   roster: Roster,
+  replySpeakers?: { gov?: number; opp?: number },
 ): boolean {
   const turns = order(format, seconds);
   const turn = turns[turnIndex];
   if (!turn) return false;
   if (turn.role.includes("reply")) {
-    // Reply speech belongs to any seated speaker on that side
-    return Object.entries(roster).some(
-      ([k, v]) => Number(k) % 2 === turn.side && v.uid === uid,
-    );
+    // AP Reply must be delivered by the assigned 1st or 2nd speaker (never Whip!)
+    const assignedSlot =
+      turn.side === 0
+        ? replySpeakers?.gov === 2
+          ? 2
+          : 0
+        : replySpeakers?.opp === 3
+          ? 3
+          : 1;
+    const assigned = roster[String(assignedSlot)];
+    if (assigned) return assigned.uid === uid;
+    // Fallback if assigned slot is empty: allow 1st or 2nd speaker (slots 0/2 for Gov, 1/3 for Opp)
+    const fallbackSlots = turn.side === 0 ? ["0", "2"] : ["1", "3"];
+    return fallbackSlots.some((k) => roster[k]?.uid === uid);
   }
   const exact = roster[String(turnIndex)];
   if (exact) return exact.uid === uid;
-  // If the current slot wasn't claimed by a specific speaker, allow a seated speaker on that side
+  // If the current slot wasn't claimed by a specific speaker, allow a seated speaker on that exact team
+  const turnTeam = slotTeamIndex(format, turnIndex);
   return Object.entries(roster).some(
-    ([k, v]) => Number(k) % 2 === turn.side && v.uid === uid,
+    ([k, v]) => slotTeamIndex(format, Number(k)) === turnTeam && v.uid === uid,
   );
 }
 
@@ -199,8 +211,30 @@ function ensureLiveState(r: any, roster: Roster) {
     Array.isArray(base.points) && base.points.length === 2
       ? base.points
       : [0, 0];
+  const expectedTeams = r.format === 2 ? 4 : 2;
+  base.teamPoints =
+    Array.isArray(base.teamPoints) && base.teamPoints.length === expectedTeams
+      ? base.teamPoints.map((n: any) => Number(n || 0))
+      : Array(expectedTeams).fill(0);
   base.poi = typeof base.poi === "string" ? base.poi : "";
   base.until = Number(base.until || 0);
+  base.poiOffers = Array.isArray(base.poiOffers) ? base.poiOffers : [];
+  base.activePoi =
+    base.activePoi && typeof base.activePoi === "object" ? base.activePoi : null;
+  base.poiStats =
+    base.poiStats && typeof base.poiStats === "object"
+      ? {
+          offered: Number(base.poiStats.offered || 0),
+          accepted: Number(base.poiStats.accepted || 0),
+          declined: Number(base.poiStats.declined || 0),
+        }
+      : { offered: 0, accepted: 0, declined: 0 };
+  base.replySpeakers = {
+    gov: base.replySpeakers?.gov === 2 ? 2 : 0,
+    opp: base.replySpeakers?.opp === 3 ? 3 : 1,
+  };
+  base.veto =
+    base.veto && typeof base.veto === "object" ? base.veto : undefined;
   base.reaction = typeof base.reaction === "string" ? base.reaction : "";
   base.highlights = Array.isArray(base.highlights) ? base.highlights : [];
   base.verdict = typeof base.verdict === "string" ? base.verdict : "";
@@ -264,8 +298,16 @@ function advanceExpiredTimers(state: any, now: number): boolean {
     changed = true;
   }
   // Do NOT auto-stop Speaking at 00:00 — allow Judge to grant overtime and stop when ready.
-  if (state.poi === "accepted" && state.until > 0 && now >= state.until) {
-    state.poi = "";
+  if (
+    (state.poi === "accepted" || state.activePoi) &&
+    state.until > 0 &&
+    now >= state.until
+  ) {
+    state.activePoi = null;
+    state.poi =
+      Array.isArray(state.poiOffers) && state.poiOffers.length > 0
+        ? "offered"
+        : "";
     state.until = 0;
     changed = true;
   }
@@ -609,7 +651,29 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       ballot: undefined,
       poi: "",
       until: 0,
+      poiOffers: [],
+      activePoi: null,
+      poiStats: { offered: 0, accepted: 0, declined: 0 },
       points: [0, 0],
+      teamPoints: format === 2 ? [0, 0, 0, 0] : [0, 0],
+      replySpeakers: { gov: 0, opp: 1 },
+      veto:
+        format === 1 &&
+        Array.isArray(d?.vetoMotions) &&
+        d.vetoMotions.length === 3
+          ? {
+              active: true,
+              motions: d.vetoMotions.slice(0, 3).map((vm: any) => ({
+                title: str(vm?.title, 260) || "Club motion",
+                info: str(vm?.info, 800) || "",
+                event: str(vm?.event, 80) || "IUBDC Veto Draw",
+                topic: str(vm?.topic, 48) || "Parliamentary",
+              })),
+              govVeto: null,
+              oppVeto: null,
+              chosenIndex: null,
+            }
+          : undefined,
       reaction: "",
       highlights: [],
       roster,
@@ -1127,6 +1191,106 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       return reply({ ok: true });
     }
 
+    if (cmd === "setReplySpeaker") {
+      check(
+        r.format === 1,
+        "Reply speakers apply to Asian Parliamentary rounds only.",
+      );
+      const side = Number(d?.side);
+      const slot = Number(d?.slot);
+      check(side === 0 || side === 1, "Invalid side.");
+      if (side === 0) {
+        check(
+          slot === 0 || slot === 2,
+          "In AP, Government Reply must be delivered by Prime Minister (1st) or Deputy Prime Minister (2nd) — Government Whip cannot give the reply speech.",
+        );
+      } else {
+        check(
+          slot === 1 || slot === 3,
+          "In AP, Opposition Reply must be delivered by Leader of Opposition (1st) or Deputy Leader of Opposition (2nd) — Opposition Whip cannot give the reply speech.",
+        );
+      }
+      const mySideEntry = Object.entries(roster).find(([, v]) => v.uid === me.uid);
+      const mySide = mySideEntry ? Number(mySideEntry[0]) % 2 : -1;
+      check(
+        ctrl || mySide === side,
+        "Only a seated speaker on that team or the Judge can choose the reply speaker.",
+        403,
+      );
+      if (side === 0) state.replySpeakers.gov = slot as 0 | 2;
+      else state.replySpeakers.opp = slot as 1 | 3;
+      await db.query(
+        "UPDATE rooms SET live_state=$2::jsonb,updated=now() WHERE id=$1",
+        [id, JSON.stringify(state)],
+      );
+      return reply({ ok: true, replySpeakers: state.replySpeakers });
+    }
+
+    if (cmd === "vetoMotion") {
+      check(state.phase === "Lobby", "Motion veto is only available in Lobby.");
+      check(
+        state.veto && state.veto.active && Array.isArray(state.veto.motions),
+        "No active 3-motion veto draw in this room.",
+      );
+      const idx = Number(d?.index);
+      check([0, 1, 2].includes(idx), "Choose one of the 3 motions to veto.");
+      const mySideEntry = Object.entries(roster).find(([, v]) => v.uid === me.uid);
+      const mySide = mySideEntry ? Number(mySideEntry[0]) % 2 : -1;
+      const targetSide =
+        ctrl && (d?.side === 0 || d?.side === 1) ? Number(d.side) : mySide;
+      check(
+        targetSide === 0 || targetSide === 1,
+        "Only seated Government or Opposition debaters (or the Judge) can cast a veto.",
+        403,
+      );
+      if (targetSide === 0) {
+        check(
+          state.veto.oppVeto !== idx,
+          "Opposition already vetoed that motion — choose another.",
+          409,
+        );
+        state.veto.govVeto = idx;
+      } else {
+        check(
+          state.veto.govVeto !== idx,
+          "Government already vetoed that motion — choose another.",
+          409,
+        );
+        state.veto.oppVeto = idx;
+      }
+      let nextMotion = r.motion;
+      if (state.veto.govVeto !== null && state.veto.oppVeto !== null) {
+        const remainingIdx = [0, 1, 2].find(
+          (n) => n !== state.veto.govVeto && n !== state.veto.oppVeto,
+        );
+        if (remainingIdx !== undefined) {
+          state.veto.chosenIndex = remainingIdx;
+          state.veto.active = false;
+          const win = state.veto.motions[remainingIdx];
+          if (win?.title) {
+            nextMotion = win.title;
+            state.c.selected = {
+              id: "veto-" + remainingIdx,
+              title: win.title,
+              event: win.event || "AP Veto Draw",
+              topic: win.topic || "Parliamentary",
+              round: "Veto Draw",
+              info: win.info || "",
+              url: "",
+              year: String(new Date().getFullYear()),
+              style: "AP",
+              tags: [],
+            };
+          }
+        }
+      }
+      await db.query(
+        "UPDATE rooms SET motion=$2,live_state=$3::jsonb,updated=now() WHERE id=$1",
+        [id, nextMotion, JSON.stringify(state)],
+      );
+      return reply({ ok: true, veto: state.veto, motion: nextMotion });
+    }
+
     if (cmd === "poi") {
       check(
         state.phase === "Speaking",
@@ -1134,33 +1298,123 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       );
       const turns = order(r.format, Number(state.c?.seconds || 120));
       const turn = turns[state.i];
-      check(turn && turn.poi, "POIs are not open for this speech.");
-      const remaining = Math.max(0, Math.ceil((state.end - now) / 1000));
-      check(
-        remaining > 60 && remaining <= 360,
-        "Protected time — POIs are closed.",
-      );
+      check(turn && turn.poi, "POIs are not permitted during this speech.");
       const poiAction = str(d?.poiAction, 16);
+      const remaining = Math.max(0, Math.ceil((state.end - now) / 1000));
+      const openEnd = Math.max(60, turn.duration - 60);
+      if (!["withdraw", "endPoi"].includes(poiAction)) {
+        check(
+          remaining > 60 && remaining <= openEnd,
+          "Protected time — POIs are closed during the first and final minute.",
+        );
+      }
       const mySideEntry = Object.entries(roster).find(
         ([, v]) => v.uid === me.uid,
       );
-      const mySide = mySideEntry ? Number(mySideEntry[0]) % 2 : -1;
+      const mySlotIdx = mySideEntry ? Number(mySideEntry[0]) : -1;
+      const mySide = mySlotIdx >= 0 ? mySlotIdx % 2 : -1;
+      const myTeam = mySlotIdx >= 0 ? slotTeamIndex(r.format, mySlotIdx) : -1;
+      const myTeamInfo = myTeam >= 0 ? teamInfoFor(r.format, myTeam) : undefined;
+      const isCurrentFloor = isFloorSpeaker(
+        me.uid,
+        r.format,
+        Number(state.c?.seconds || 120),
+        state.i,
+        roster,
+        state.replySpeakers,
+      );
+
       if (poiAction === "offer") {
+        check(mySide !== -1, "Only seated debaters can offer a POI.");
         check(
-          mySide !== -1 && mySide !== turn.side,
-          "Only the opposing bench can offer a POI.",
-        );
-        if (!state.poi) state.poi = "offered";
-      } else if (poiAction === "accept" || poiAction === "decline") {
-        check(
-          ctrl || mySide === turn.side,
-          "Only the speaking bench or judge can respond to a POI.",
+          mySide !== turn.side,
+          r.format === 2
+            ? "In BP, teams on the same bench cannot offer POIs to one another — only opposite-bench teams may offer."
+            : "Only the opposing bench can offer a POI.",
           403,
         );
-        if (state.poi === "offered") {
-          state.poi = poiAction === "accept" ? "accepted" : "";
-          state.until = poiAction === "accept" ? now + 15000 : 0;
+        check(
+          !state.activePoi,
+          "A POI is already in progress. Wait until it finishes.",
+          409,
+        );
+        if (!state.poiOffers.some((o: any) => o.uid === me.uid)) {
+          state.poiOffers.push({
+            uid: me.uid,
+            name: mySideEntry?.[1]?.name || me.display,
+            team: myTeam,
+            teamCode: myTeamInfo?.code || (mySide ? "OPP" : "GOV"),
+            teamName: myTeamInfo?.name || (mySide ? "Opposition" : "Government"),
+            at: now,
+          });
+          state.poiStats.offered += 1;
         }
+        state.poi = "offered";
+      } else if (poiAction === "withdraw") {
+        state.poiOffers = state.poiOffers.filter((o: any) => o.uid !== me.uid);
+        if (!state.activePoi) {
+          state.poi = state.poiOffers.length > 0 ? "offered" : "";
+        }
+      } else if (poiAction === "accept") {
+        check(
+          ctrl || isCurrentFloor,
+          "Only the active floor speaker or Judge can accept a POI.",
+          403,
+        );
+        const targetUid = str(d?.targetUid, 64);
+        const target =
+          (targetUid
+            ? state.poiOffers.find((o: any) => o.uid === targetUid)
+            : state.poiOffers[0]) || null;
+        check(target, "No pending POI offer to accept.");
+        state.activePoi = {
+          uid: target.uid,
+          name: target.name,
+          team: target.team,
+          teamCode: target.teamCode,
+          teamName: target.teamName,
+          startedAt: now,
+          until: now + 15000,
+        };
+        state.poiOffers = [];
+        state.poi = "accepted";
+        state.until = now + 15000;
+        state.poiStats.accepted += 1;
+      } else if (poiAction === "decline") {
+        check(
+          ctrl || isCurrentFloor,
+          "Only the active floor speaker or Judge can decline a POI.",
+          403,
+        );
+        const targetUid = str(d?.targetUid, 64);
+        const before = state.poiOffers.length;
+        state.poiOffers = targetUid
+          ? state.poiOffers.filter((o: any) => o.uid !== targetUid)
+          : state.poiOffers.slice(1);
+        if (state.poiOffers.length < before) {
+          state.poiStats.declined += 1;
+        }
+        if (!state.activePoi) {
+          state.poi = state.poiOffers.length > 0 ? "offered" : "";
+        }
+      } else if (poiAction === "declineAll") {
+        check(
+          ctrl || isCurrentFloor,
+          "Only the active floor speaker or Judge can decline POIs.",
+          403,
+        );
+        state.poiStats.declined += state.poiOffers.length;
+        state.poiOffers = [];
+        if (!state.activePoi) state.poi = "";
+      } else if (poiAction === "endPoi") {
+        check(
+          ctrl || isCurrentFloor || state.activePoi?.uid === me.uid,
+          "Only the floor speaker, POI speaker, or Judge can end this POI.",
+          403,
+        );
+        state.activePoi = null;
+        state.until = 0;
+        state.poi = state.poiOffers.length > 0 ? "offered" : "";
       }
       await db.query(
         "UPDATE rooms SET live_state=$2::jsonb,updated=now() WHERE id=$1",
@@ -1170,9 +1424,16 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     }
 
     if (cmd === "endSpeech") {
-      const currentSpeakerUid = roster[String(state.i)]?.uid;
+      const isCurrentFloor = isFloorSpeaker(
+        me.uid,
+        r.format,
+        Number(state.c?.seconds || 120),
+        state.i,
+        roster,
+        state.replySpeakers,
+      );
       check(
-        ctrl || currentSpeakerUid === me.uid,
+        ctrl || isCurrentFloor,
         "Only the Judge, Admin, or current speaker can stop this speech.",
         403,
       );
@@ -1182,13 +1443,20 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const elapsed = state.started
         ? Math.max(1, Math.ceil((now - state.started) / 1000))
         : 1;
-      const speakerName =
-        state.c?.names?.[String(state.i)] ||
-        (turn.role.includes("reply")
-          ? state.c?.names?.[String(turn.side)] ||
-            state.c?.names?.[String(turn.side + 2)] ||
-            ""
-          : "");
+      const replySlotIdx =
+        turn.side === 0
+          ? state.replySpeakers?.gov === 2
+            ? 2
+            : 0
+          : state.replySpeakers?.opp === 3
+            ? 3
+            : 1;
+      const speakerName = turn.role.includes("reply")
+        ? roster[String(replySlotIdx)]?.name ||
+          state.c?.names?.[String(replySlotIdx)] ||
+          state.c?.names?.[String(turn.side)] ||
+          ""
+        : state.c?.names?.[String(state.i)] || "";
       state.log = [
         ...state.log,
         {
@@ -1199,10 +1467,18 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
           text: "",
           speaker: speakerName || turn.team,
           highlights: state.highlights || [],
+          pois: {
+            offered: Number(state.poiStats?.offered || 0),
+            accepted: Number(state.poiStats?.accepted || 0),
+            declined: Number(state.poiStats?.declined || 0),
+          },
         },
       ];
       state.poi = "";
       state.until = 0;
+      state.poiOffers = [];
+      state.activePoi = null;
+      state.poiStats = { offered: 0, accepted: 0, declined: 0 };
       state.highlights = [];
       state.started = 0;
       state.end = 0;
@@ -1263,11 +1539,15 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       state.i = 0;
       state.log = [];
       state.points = [0, 0];
+      state.teamPoints = r.format === 2 ? [0, 0, 0, 0] : [0, 0];
       state.reaction = "";
       state.verdict = "";
       state.ballot = undefined;
       state.poi = "";
       state.until = 0;
+      state.poiOffers = [];
+      state.activePoi = null;
+      state.poiStats = { offered: 0, accepted: 0, declined: 0 };
       state.highlights = [];
       state.prepPausedRemaining = 0;
       if (usePrep) {
@@ -1305,6 +1585,9 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       state.prepPausedRemaining = 0;
       state.poi = "";
       state.until = 0;
+      state.poiOffers = [];
+      state.activePoi = null;
+      state.poiStats = { offered: 0, accepted: 0, declined: 0 };
       state.highlights = [];
       await db.query(
         "UPDATE rooms SET stage='Live',live_state=$2::jsonb,updated=now() WHERE id=$1",
@@ -1783,6 +2066,8 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const turn = turns[state.i];
       if (turn && state.highlights.length < 40) {
         state.points[turn.side] = Number(state.points[turn.side] || 0) + 1;
+        const tIdx = slotTeamIndex(r.format, state.i);
+        state.teamPoints[tIdx] = Number(state.teamPoints[tIdx] || 0) + 1;
         state.reaction = mark;
         state.highlights.push({
           at: state.started
@@ -1872,6 +2157,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       Number(state.c?.seconds || 120),
       state.i,
       roster,
+      state.replySpeakers,
     );
     const canShowCam =
       canSendMedia &&

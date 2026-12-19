@@ -525,3 +525,119 @@ export function playContextualClick(target: EventTarget | null) {
   // General secondary buttons, cards, links
   playClick();
 }
+
+const BELLS_STORAGE_KEY = "iubdc.debateBells.muted";
+
+export function isBellsEnabled(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return localStorage.getItem(BELLS_STORAGE_KEY) !== "1";
+  } catch {
+    return true;
+  }
+}
+
+export function setBellsEnabled(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(BELLS_STORAGE_KEY, enabled ? "0" : "1");
+  } catch {}
+}
+
+/**
+ * Authentic parliamentary debate timekeeping bell:
+ * 1 strike = 1:00 (POIs open) / 6:00 (protected time)
+ * 2 strikes = 7:00 (or 4:00 AP reply) speech time complete
+ * 3 strikes = +0:15 grace period ended
+ */
+export function playTimeBell(strikes: 1 | 2 | 3) {
+  if (typeof window === "undefined" || !isBellsEnabled()) return;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return;
+  try {
+    if (!ctx) {
+      ctx = new AudioCtx();
+      warmBus = ctx.createBiquadFilter();
+      warmBus.type = "lowpass";
+      warmBus.frequency.value = 2800;
+      warmBus.Q.value = 0.6;
+      warmBus.connect(ctx.destination);
+    }
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    const ac = ctx;
+    const out = ac.destination;
+    const base = ac.currentTime + 0.01;
+    for (let k = 0; k < strikes; k++) {
+      const startAt = base + k * 0.24;
+      // Resonant brass bell fundamental + 2.756x bell partial
+      softTone(ac, out, {
+        freq: 880,
+        startAt,
+        attack: 0.004,
+        decay: 0.72,
+        gain: 0.14,
+        type: "sine",
+        shimmer: 0.35,
+      });
+      softTone(ac, out, {
+        freq: 2425,
+        startAt,
+        attack: 0.003,
+        decay: 0.34,
+        gain: 0.045,
+        type: "sine",
+      });
+    }
+  } catch {}
+}
+
+/** Crisp raised-hand chime when an opposing speaker offers a POI. */
+export function playPoiOffer() {
+  markExplicit();
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.006;
+  softTone(b.ac, b.out, {
+    freq: 740,
+    startAt: t,
+    attack: 0.01,
+    decay: 0.22,
+    gain: 0.06,
+    shimmer: 0.25,
+  });
+  softTone(b.ac, b.out, {
+    freq: 987.77,
+    startAt: t + 0.075,
+    attack: 0.01,
+    decay: 0.28,
+    gain: 0.065,
+    shimmer: 0.25,
+  });
+}
+
+/** Gentle confirmation chord when the floor speaker accepts a POI. */
+export function playPoiAccept() {
+  markExplicit();
+  const b = getBus();
+  if (!b) return;
+  const t = b.ac.currentTime + 0.006;
+  softTone(b.ac, b.out, {
+    freq: 523.25,
+    startAt: t,
+    attack: 0.01,
+    decay: 0.25,
+    gain: 0.055,
+    shimmer: 0.2,
+  });
+  softTone(b.ac, b.out, {
+    freq: 659.25,
+    startAt: t + 0.055,
+    attack: 0.01,
+    decay: 0.32,
+    gain: 0.058,
+    shimmer: 0.2,
+  });
+}

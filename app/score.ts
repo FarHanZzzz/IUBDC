@@ -11,6 +11,11 @@ export const STANDARD_CHECKLIST = [
 ] as const;
 
 export const metrics = {
+  ap: {
+    title: "AP Standard (Matter / Manner / Method)",
+    labels: ["Matter (40%)", "Manner (40%)", "Method (20%)"],
+    caps: [40, 40, 20],
+  },
   checklist: {
     title: "Standardized capability checklist",
     labels: STANDARD_CHECKLIST.map((c) => c.label),
@@ -28,11 +33,18 @@ export const metrics = {
   },
   manual: { title: "Manual points", labels: ["Total"], caps: [100] },
   decision: { title: "Win / loss", labels: ["Win"], caps: [1] },
-  bp: { title: "BP placement", labels: ["Rank"], caps: [4] },
+  bp: { title: "BP placement (1st–4th)", labels: ["Rank"], caps: [4] },
 };
 
 export type Metric = keyof typeof metrics;
 export type CustomCriterion = { label: string; cap: number };
+export type SpeakerScoreEntry = {
+  slot: number;
+  role: string;
+  name: string;
+  team: string;
+  score: number;
+};
 
 export type Ballot = {
   metric: Metric;
@@ -40,6 +52,7 @@ export type Ballot = {
   checked?: string[][];
   customCriteria?: CustomCriterion[];
   teamFeedback?: string[];
+  speakerScores?: SpeakerScoreEntry[];
   reason: string;
   winner: string;
   totals: number[];
@@ -76,6 +89,41 @@ export function calculate(f: number, value: any): Ballot {
           : "",
       )
     : undefined;
+
+  const speakerScores: SpeakerScoreEntry[] | undefined = Array.isArray(
+    value?.speakerScores,
+  )
+    ? (value.speakerScores as any[])
+        .map((s) => {
+          const slot = Number(s?.slot);
+          const score = Number(s?.score);
+          const role = String(s?.role || "").trim().slice(0, 48);
+          const name = String(s?.name || "").trim().slice(0, 48);
+          const team = String(s?.team || "").trim().slice(0, 40);
+          const isReply = f === 1 && slot >= 6;
+          const min = isReply ? 25 : 50;
+          const max = isReply ? 50 : 100;
+          if (
+            !Number.isInteger(slot) ||
+            !Number.isFinite(score) ||
+            score < min ||
+            score > max ||
+            !role
+          ) {
+            return null;
+          }
+          return {
+            slot,
+            role,
+            name: name || role,
+            team,
+            score: Math.round(score * 10) / 10,
+          };
+        })
+        .filter((x): x is SpeakerScoreEntry => !!x)
+    : undefined;
+  const cleanSpeakerScores =
+    speakerScores && speakerScores.length > 0 ? speakerScores : undefined;
 
   if (metric === "checklist") {
     const rawChecked = value?.checked as string[][];
@@ -116,6 +164,7 @@ export function calculate(f: number, value: any): Ballot {
       marks,
       checked,
       teamFeedback,
+      ...(cleanSpeakerScores ? { speakerScores: cleanSpeakerScores } : {}),
       reason,
       totals,
       winner: teams[totals.indexOf(Math.max(...totals))],
@@ -164,6 +213,7 @@ export function calculate(f: number, value: any): Ballot {
       marks,
       customCriteria,
       teamFeedback,
+      ...(cleanSpeakerScores ? { speakerScores: cleanSpeakerScores } : {}),
       reason,
       totals,
       winner: teams[totals.indexOf(Math.max(...totals))],
@@ -203,6 +253,7 @@ export function calculate(f: number, value: any): Ballot {
     metric,
     marks,
     teamFeedback,
+    ...(cleanSpeakerScores ? { speakerScores: cleanSpeakerScores } : {}),
     reason,
     totals,
     winner: teams[totals.indexOf(Math.max(...totals))],

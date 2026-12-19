@@ -5,13 +5,17 @@ import {
   slotTeamIndex,
   speakerSlots,
   teamInfoFor,
+  type ActivePoi,
+  type PoiOffer,
   type Settings,
   type Speech,
   type Round,
   type TeamKey,
+  type VetoState,
 } from "./debate";
 import { api, silence, storage } from "./media";
 import { RoomMesh, type MeshPeer } from "./mesh";
+import { playPoiAccept, playPoiOffer, playTimeBell } from "./sounds";
 import { VoiceMonitor } from "./vad";
 
 export type LocalRecMeta = {
@@ -63,7 +67,13 @@ export class Studio {
   ballot?: Ballot;
   poi = "";
   until = 0;
+  poiOffers: PoiOffer[] = [];
+  activePoi: ActivePoi | null = null;
+  poiStats = { offered: 0, accepted: 0, declined: 0 };
   points = [0, 0];
+  teamPoints: number[] = [0, 0];
+  replySpeakers: { gov: 0 | 2; opp: 1 | 3 } = { gov: 0, opp: 1 };
+  veto?: VetoState;
   reaction = "";
   highlights: NonNullable<Speech["highlights"]> = [];
   spoken = "";
@@ -125,6 +135,9 @@ export class Studio {
   private lastMuteSeq = -1;
   private lastPersonalMuteSeq = -1;
   private lastPrepFilterKey = "";
+  private bellMarks = new Set<string>();
+  private lastPoiOfferKey = "";
+  private lastActivePoiKey = "";
   private pulseTimer?: number;
   private pulseInFlight = false;
   private pulseFailures = 0;
@@ -260,13 +273,43 @@ export class Studio {
   get prepPaused() {
     return this.phase === "Prep" && this.prepPausedRemaining > 0;
   }
+  get elapsed() {
+    if (!this.active || !this.started) return 0;
+    return Math.max(0, Math.floor((Date.now() - this.started) / 1000));
+  }
   get window() {
     return (
       this.active &&
       this.current.poi &&
       this.remaining > 60 &&
-      this.remaining <= 360
+      this.remaining <= Math.max(60, this.current.duration - 60)
     );
+  }
+  replySlotForSide(side: 0 | 1): number {
+    return side === 0
+      ? this.replySpeakers.gov === 2
+        ? 2
+        : 0
+      : this.replySpeakers.opp === 3
+        ? 3
+        : 1;
+  }
+  replyOwnerForSide(side: 0 | 1) {
+    return this.roster[String(this.replySlotForSide(side))];
+  }
+  get isMyFloorTurn(): boolean {
+    if (!this.myUid) return false;
+    const t = this.current;
+    if (!t) return false;
+    if (t.role.includes("reply")) {
+      const assigned = this.replyOwnerForSide(t.side as 0 | 1);
+      if (assigned) return assigned.uid === this.myUid;
+      const fallback = t.side === 0 ? ["0", "2"] : ["1", "3"];
+      return fallback.some((k) => this.roster[k]?.uid === this.myUid);
+    }
+    const exact = this.roster[String(this.i)];
+    if (exact) return exact.uid === this.myUid;
+    return this.myTeam !== -1 && this.myTeam === slotTeamIndex(this.c.f, this.i);
   }
   get isJudge() {
     return !!this.myUid && this.judgeUid === this.myUid;
@@ -402,8 +445,10 @@ export class Studio {
     const turn = this.rounds[index];
     if (!turn) return "";
     if (turn.role.includes("reply")) {
+      const rSlot = this.replySlotForSide(turn.side as 0 | 1);
       return (
-        this.c.names?.[index] ||
+        this.roster[String(rSlot)]?.name ||
+        this.c.names?.[rSlot] ||
         this.c.names?.[turn.side] ||
         this.c.names?.[turn.side + 2] ||
         ""
@@ -719,7 +764,57 @@ export class Studio {
         this.verdict = st.verdict || "";
         this.ballot = st.ballot;
         this.poi = st.poi || "";
+        const nextOffers: PoiOffer[] = Array.isArray(st.poiOffers)
+          ? st.poiOffers
+          : [];
+        const nextActivePoi: ActivePoi | null =
+          st.activePoi && typeof st.activePoi === "object"
+            ? {
+                ...st.activePoi,
+                until: st.activePoi.until ? st.activePoi.until + offset : 0,
+              }
+            : null;
+        const offerKey = nextOffers.map((o) => `${o.uid}:${o.at}`).join(",");
+        if (
+          this.lastPoiOfferKey !== "" &&
+          nextOffers.length > this.poiOffers.length &&
+          offerKey !== this.lastPoiOfferKey
+        ) {
+          playPoiOffer();
+        }
+        this.lastPoiOfferKey = offerKey || "none";
+        const activeKey = nextActivePoi
+          ? `${nextActivePoi.uid}:${nextActivePoi.startedAt}`
+          : "none";
+        if (
+          this.lastActivePoiKey !== "" &&
+          nextActivePoi &&
+          activeKey !== this.lastActivePoiKey
+        ) {
+          playPoiAccept();
+        }
+        this.lastActivePoiKey = activeKey;
+        this.poiOffers = nextOffers;
+        this.activePoi = nextActivePoi;
+        this.poiStats =
+          st.poiStats && typeof st.poiStats === "object"
+            ? {
+                offered: Number(st.poiStats.offered || 0),
+                accepted: Number(st.poiStats.accepted || 0),
+                declined: Number(st.poiStats.declined || 0),
+              }
+            : { offered: 0, accepted: 0, declined: 0 };
         this.points = Array.isArray(st.points) ? st.points : [0, 0];
+        this.teamPoints = Array.isArray(st.teamPoints)
+          ? st.teamPoints
+          : this.c.f === 2
+            ? [0, 0, 0, 0]
+            : [0, 0];
+        this.replySpeakers = {
+          gov: st.replySpeakers?.gov === 2 ? 2 : 0,
+          opp: st.replySpeakers?.opp === 3 ? 3 : 1,
+        };
+        this.veto = st.veto && typeof st.veto === "object" ? st.veto : undefined;
         this.reaction = st.reaction || "";
         this.highlights = Array.isArray(st.highlights) ? st.highlights : [];
         this.id = r.round_id || st.id || "";
@@ -748,6 +843,27 @@ export class Studio {
   }
 
   tick() {
+    if (this.active && this.started > 0) {
+      const turn = this.current;
+      const elapsed = this.elapsed;
+      const ot = this.overtime;
+      const prefix = `${this.i}:${Math.round(this.started / 5000)}`;
+      const fire = (mark: string, strikes: 1 | 2 | 3) => {
+        const k = `${prefix}:${mark}`;
+        if (!this.bellMarks.has(k)) {
+          this.bellMarks.add(k);
+          playTimeBell(strikes);
+        }
+      };
+      if (turn?.poi && turn.duration >= 180) {
+        if (elapsed >= 60 && elapsed <= 64) fire("poiOpen", 1);
+        if (elapsed >= turn.duration - 60 && elapsed <= turn.duration - 56) {
+          fire("poiClose", 1);
+        }
+      }
+      if (this.remaining === 0 && ot >= 0 && ot <= 3) fire("timeUp", 2);
+      if (ot >= 15 && ot <= 18) fire("graceEnd", 3);
+    }
     if (this.active || this.phase === "Prep") {
       this.draw();
     }
@@ -899,8 +1015,31 @@ export class Studio {
     await this.control("judgeMark", { mark });
   }
 
-  async point(poiAction: "offer" | "accept" | "decline") {
-    await this.control("poi", { poiAction });
+  async point(
+    poiAction:
+      | "offer"
+      | "withdraw"
+      | "accept"
+      | "decline"
+      | "declineAll"
+      | "endPoi",
+    targetUid?: string,
+  ) {
+    await this.control("poi", {
+      poiAction,
+      ...(targetUid ? { targetUid } : {}),
+    });
+  }
+
+  async setReplySpeaker(side: 0 | 1, slot: number) {
+    await this.control("setReplySpeaker", { side, slot });
+  }
+
+  async vetoMotion(index: number, side?: 0 | 1) {
+    await this.control("vetoMotion", {
+      index,
+      ...(side !== undefined ? { side } : {}),
+    });
   }
 
   async closeRoom() {

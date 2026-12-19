@@ -57,6 +57,7 @@ import stats from "./stats.json";
 import {
   formats,
   chosen,
+  classifyMotion,
   type CatalogueMotion as Motion,
   type Round,
   clock,
@@ -3167,6 +3168,12 @@ export function Setup({
     canClose: boolean;
   } | null>(null);
   const [motion, select] = useState<Motion>();
+  const [useVeto, setUseVeto] = useState(false);
+  const [vetoList, setVetoList] = useState<string[]>([
+    "This House would ban smartphones in schools.",
+    "This House believes that the AI race does more harm than good.",
+    "This House regrets the rise of short-form algorithmic video.",
+  ]);
   const [randomizing, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [problem, tell] = useState("");
@@ -3250,6 +3257,26 @@ export function Setup({
       setBusy(false);
     }
   }
+  async function shuffleVeto() {
+    setBusy(true);
+    try {
+      const rows = await loadLibrary();
+      const picks: string[] = [];
+      const used = new Set<number>();
+      while (picks.length < 3 && used.size < rows.length) {
+        const idx = Math.floor(Math.random() * rows.length);
+        if (!used.has(idx) && rows[idx]?.title) {
+          used.add(idx);
+          picks.push(rows[idx].title);
+        }
+      }
+      if (picks.length === 3) setVetoList(picks);
+    } catch {
+      tell("Could not reach the motion library.");
+    } finally {
+      setBusy(false);
+    }
+  }
   function browse() {
     sessionStorage.setItem("draft", JSON.stringify({ ...field, fixture: "" }));
     location.assign("/motions");
@@ -3307,12 +3334,17 @@ export function Setup({
       const motionTitle =
         motion?.title ||
         "This House believes that the AI race does more harm than good.";
+      const vetoPayload =
+        field.f === 1 && useVeto && vetoList.every((v) => v.trim().length > 4)
+          ? vetoList.map((title) => ({ title: title.trim() }))
+          : undefined;
       const res = await api("roomCreate", {
-        motion: motionTitle,
+        motion: vetoPayload ? vetoPayload[0].title : motionTitle,
         format: field.f,
         seconds: field.seconds,
         prep: field.prep,
-        selected: motion,
+        selected: vetoPayload ? undefined : motion,
+        vetoMotions: vetoPayload,
         fixture: field.fixture || undefined,
         joinMode: effectiveMode,
         side: activeTeam % 2,
@@ -3592,16 +3624,63 @@ export function Setup({
             ))}
           </select>
           {field.f ? (
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={field.prep}
-                onChange={(e) => update({ prep: e.target.checked })}
-              />
-              {field.f === 2
-                ? "Include 15 min private prep (4 isolated rooms: OG, OO, CG, CO)"
-                : "Include 30 min private prep (2 isolated lobbies: Gov & Opp)"}
-            </label>
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={field.prep}
+                  onChange={(e) => update({ prep: e.target.checked })}
+                />
+                {field.f === 2
+                  ? "Include 15 min private prep (4 isolated rooms: OG, OO, CG, CO)"
+                  : "Include 30 min private prep (2 isolated lobbies: Gov & Opp)"}
+              </label>
+              {field.f === 1 && !fixture && (
+                <>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={useVeto}
+                      onChange={(e) => setUseVeto(e.target.checked)}
+                    />
+                    Optional: Use AP 3-motion veto draw (Gov &amp; Opp each veto
+                    1)
+                  </label>
+                  {useVeto && (
+                    <div className="vetoSetupBox">
+                      <div className="row spread">
+                        <small>
+                          <strong>3 Candidate Motions</strong>
+                        </small>
+                        <button
+                          type="button"
+                          className="plain"
+                          disabled={randomizing}
+                          onClick={shuffleVeto}
+                        >
+                          <Shuffle size={13} />
+                          Load 3 random
+                        </button>
+                      </div>
+                      {vetoList.map((txt, idx) => (
+                        <input
+                          key={idx}
+                          type="text"
+                          maxLength={240}
+                          placeholder={`Motion ${idx + 1}…`}
+                          value={txt}
+                          onChange={(e) =>
+                            setVetoList((prev) =>
+                              prev.map((v, k) => (k === idx ? e.target.value : v)),
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </>
           ) : (
             <label>
               Time per speech
@@ -3623,6 +3702,17 @@ export function Setup({
             <div className="eyebrow">
               <BookOpen />
               Round motion
+              {(() => {
+                const mf = classifyMotion(
+                  motion?.title ||
+                    "This House believes that the AI race does more harm than good.",
+                );
+                return mf ? (
+                  <span className="motionTypePill" title={mf.burden}>
+                    {mf.code} · {mf.label}
+                  </span>
+                ) : null;
+              })()}
             </div>
             <h2>
               {motion?.title ||

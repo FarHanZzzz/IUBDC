@@ -13,6 +13,7 @@ import { Sessions, BallotForm, Scores, Account } from "./Community";
 import { api, silence, say, storage } from "./media";
 import {
   chosen,
+  classifyMotion,
   formats,
   clock,
   order,
@@ -21,6 +22,12 @@ import {
   slotTeamIndex,
   teamList,
   teamInfoFor,
+  roleGuideFor,
+  ALL_ROLE_GUIDES,
+  AP_BP_COMPARISON,
+  DEBATE_GLOSSARY,
+  COMMON_MISTAKES,
+  PRE_ROUND_CHECKLIST,
   type Round,
   type Speech,
   type TeamKey,
@@ -71,10 +78,18 @@ import {
   AlertTriangle,
   CircleDot,
   Square,
+  Bell,
+  BellOff,
 } from "lucide-react";
 import { Studio } from "./studio";
 import { RoundAnalysis } from "./RoundAnalysis";
-import { playBookmark, playClick, playSuccess } from "./sounds";
+import {
+  isBellsEnabled,
+  playBookmark,
+  playClick,
+  playSuccess,
+  setBellsEnabled,
+} from "./sounds";
 
 function Film({
   stream,
@@ -262,8 +277,17 @@ export default function Portal({ view }: { view: string }) {
   const [swapB, setSwapB] = useState(1);
   const [startWithPrep, setStartWithPrep] = useState(false);
   const [prepDraft, setPrepDraft] = useState("");
+  const [bellsOn, setBellsOn] = useState(true);
+  const [guideTab, setGuideTab] = useState<
+    "formats" | "roles" | "glossary" | "checklist"
+  >("formats");
+  const [checkedReady, setCheckedReady] = useState<number[]>([]);
   const prepSaveTimer = useRef<number | undefined>(undefined);
   const prepEditing = useRef(false);
+
+  useEffect(() => {
+    setBellsOn(isBellsEnabled());
+  }, []);
 
   // Sync incoming team prep notes when user isn't actively typing
   useEffect(() => {
@@ -462,7 +486,7 @@ export default function Portal({ view }: { view: string }) {
     const activeTurnOwner =
       t.side === side
         ? t.role.includes("reply")
-          ? sideSlotEntries[0]?.[1]
+          ? s.replyOwnerForSide(side as 0 | 1) || sideSlotEntries[0]?.[1]
           : s.slotOwner(s.i)
         : undefined;
     const onlineSidePeers = sideSlotEntries
@@ -700,9 +724,27 @@ export default function Portal({ view }: { view: string }) {
   });
   const peerById = new Map(s.peers.map((p) => [p.peer_id, p]));
   const remoteAudioStreams = s.mesh.allRemoteStreams(s.peerId);
-  const currentFloorUid = s.slotOwner(s.i)?.uid;
-  const isMyFloorTurn = !!s.myUid && currentFloorUid === s.myUid;
+  const isMyFloorTurn = s.isMyFloorTurn;
   const myClubAdmin = ["admin", "super"].includes(club?.me?.role || "");
+  const motionFrame = classifyMotion(m.title);
+  const myRoleGuide =
+    s.mySlots.length > 0 ? roleGuideFor(c.f, s.mySlots[0]) : null;
+  const currentFloorGuide = live ? roleGuideFor(c.f, s.i) : null;
+  const myPoiOffered =
+    !!s.myUid && s.poiOffers.some((o) => o.uid === s.myUid);
+  const canOfferPoi =
+    active &&
+    t.poi &&
+    s.window &&
+    !s.isJudge &&
+    !s.isAudience &&
+    !s.activePoi &&
+    s.mySide !== -1 &&
+    s.mySide !== t.side;
+  const canRespondPoi = active && t.poi && (isMyFloorTurn || s.canControl);
+  const activePoiLeft = s.activePoi
+    ? Math.max(0, Math.ceil((s.activePoi.until - (now || Date.now())) / 1000))
+    : 0;
   const myStatusLabel = s.isJudge
     ? "Judge"
     : s.isAdminInRoom
@@ -825,8 +867,19 @@ export default function Portal({ view }: { view: string }) {
             <div className="eyebrow">
               <ScrollText />
               Round motion
+              {motionFrame && (
+                <span
+                  className="motionTypePill"
+                  title={motionFrame.burden}
+                >
+                  {motionFrame.code} · {motionFrame.label}
+                </span>
+              )}
             </div>
             <h2>{m.title}</h2>
+            {motionFrame && (
+              <small className="motionBurdenHint">{motionFrame.burden}</small>
+            )}
             <div className="row source">
               <a href={m.url} target="_blank" rel="noreferrer">
                 {m.event}
@@ -900,17 +953,379 @@ export default function Portal({ view }: { view: string }) {
                         : `${t.role}${s.ownerOf(s.i) ? " · " + s.ownerOf(s.i) : ""}`}
                     </strong>
                   </div>
-                  <div className="liveClockDigits" aria-live="off">
-                    <Timer size={18} />
-                    <span>
-                      {s.overtime > 0
-                        ? "+" + clock(s.overtime)
-                        : active || phase === "Prep"
-                          ? clock(s.remaining)
-                          : clock(t.duration)}
+                  <div className="liveClockRight">
+                    <button
+                      type="button"
+                      className={"bellToggleBtn" + (bellsOn ? " on" : "")}
+                      title={
+                        bellsOn
+                          ? "Parliamentary bells ON (1:00, 6:00, time up, +0:15 grace) — click to mute"
+                          : "Parliamentary bells muted — click to enable"
+                      }
+                      onClick={() => {
+                        const next = !bellsOn;
+                        setBellsOn(next);
+                        setBellsEnabled(next);
+                      }}
+                    >
+                      {bellsOn ? <Bell size={15} /> : <BellOff size={15} />}
+                      <span>{bellsOn ? "Bells on" : "Bells off"}</span>
+                    </button>
+                    <div className="liveClockDigits" aria-live="off">
+                      <Timer size={18} />
+                      <span>
+                        {s.overtime > 0
+                          ? "+" + clock(s.overtime)
+                          : active || phase === "Prep"
+                            ? clock(s.remaining)
+                            : clock(t.duration)}
+                      </span>
+                    </div>
+                  </div>
+                  {active && t.duration > 0 && (
+                    <div className="speechProgressWrap" aria-hidden="true">
+                      <div className="speechProgressTrack">
+                        {t.poi && t.duration >= 180 ? (
+                          <>
+                            <span
+                              className="zoneProtected"
+                              style={{ width: `${(60 / t.duration) * 100}%` }}
+                            />
+                            <span
+                              className="zonePoiOpen"
+                              style={{
+                                width: `${((t.duration - 120) / t.duration) * 100}%`,
+                              }}
+                            />
+                            <span
+                              className="zoneProtected"
+                              style={{ width: `${(60 / t.duration) * 100}%` }}
+                            />
+                          </>
+                        ) : (
+                          <span
+                            className="zoneProtected"
+                            style={{ width: "100%" }}
+                          />
+                        )}
+                        <i
+                          className="speechPlayhead"
+                          style={{
+                            left: `${Math.min(
+                              100,
+                              (s.elapsed / t.duration) * 100,
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                      <div className="speechZoneLabels">
+                        {t.poi && t.duration >= 180 ? (
+                          <>
+                            <span>0:00 Protected</span>
+                            <span>1:00–6:00 POIs Open</span>
+                            <span>{clock(t.duration)} End</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>0:00</span>
+                            <span>
+                              {t.role.includes("reply")
+                                ? "Reply speech · No POIs permitted"
+                                : "Standard floor speech"}
+                            </span>
+                            <span>{clock(t.duration)} End</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Prominent Live Floor POI Bar (Always visible above the chamber during live speeches!) */}
+              {active && c.f > 0 && (
+                <section
+                  className={
+                    "panel poiFloorBar" +
+                    (s.activePoi
+                      ? " poiActive"
+                      : s.poiOffers.length > 0
+                        ? " poiOffered"
+                        : s.window
+                          ? " poiOpen"
+                          : " poiProtected")
+                  }
+                >
+                  <div className="row spread" style={{ flexWrap: "wrap", gap: 10 }}>
+                    <div className="poiStatusMeta">
+                      {!t.poi ? (
+                        <>
+                          <Lock size={15} />
+                          <strong>Reply speech — POIs are not permitted</strong>
+                        </>
+                      ) : s.activePoi ? (
+                        <>
+                          <Hand size={16} />
+                          <strong>
+                            POI Accepted: {s.activePoi.name} (
+                            {s.activePoi.teamCode}) · {activePoiLeft}s left
+                          </strong>
+                          <small>
+                            Main speech clock continues ·{" "}
+                            {s.activePoi.uid === s.myUid
+                              ? "Unmute your mic now to deliver your brief question!"
+                              : "Brief 15-second question/comment"}
+                          </small>
+                        </>
+                      ) : !s.window ? (
+                        <>
+                          <Lock size={15} />
+                          <strong>
+                            Protected time (
+                            {s.elapsed < 60
+                              ? "First minute · 0:00–1:00"
+                              : "Final minute · 6:00–7:00"}
+                            )
+                          </strong>
+                          <small>POIs are closed right now.</small>
+                        </>
+                      ) : (
+                        <>
+                          <Hand size={16} />
+                          <strong>POIs Open (1:00–6:00)</strong>
+                          <small>
+                            {c.f === 2
+                              ? "Opposite-bench teams may offer a POI (same-bench POIs barred)."
+                              : "Opposing team may offer a brief 15s POI."}
+                          </small>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+                      {s.activePoi &&
+                        (canRespondPoi || s.activePoi.uid === s.myUid) && (
+                          <button
+                            type="button"
+                            className="danger"
+                            disabled={busy}
+                            onClick={() => run(() => s.point("endPoi"))}
+                          >
+                            End POI
+                          </button>
+                        )}
+                      {canOfferPoi &&
+                        (myPoiOffered ? (
+                          <button
+                            type="button"
+                            className="plain"
+                            disabled={busy}
+                            onClick={() => run(() => s.point("withdraw"))}
+                          >
+                            <Hand size={15} />
+                            Lower hand (Withdraw POI)
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="primary poiOfferBtn"
+                            disabled={busy}
+                            onClick={() => run(() => s.point("offer"))}
+                          >
+                            <Hand size={15} />
+                            Offer POI
+                          </button>
+                        ))}
+                      {active &&
+                        t.poi &&
+                        s.window &&
+                        !s.isJudge &&
+                        !s.isAudience &&
+                        s.mySide === t.side &&
+                        !isMyFloorTurn &&
+                        c.f === 2 && (
+                          <small className="poiSameBenchNote">
+                            Same bench as speaker — cannot offer POI
+                          </small>
+                        )}
+                    </div>
+                  </div>
+
+                  {/* Multi-offer POI queue (essential for BP when OO & CO raise hands simultaneously!) */}
+                  {t.poi && s.poiOffers.length > 0 && !s.activePoi && (
+                    <div className="poiQueueList">
+                      <div className="row spread">
+                        <small>
+                          <strong>
+                            {s.poiOffers.length} POI
+                            {s.poiOffers.length > 1 ? "s" : ""} offered
+                          </strong>
+                        </small>
+                        {canRespondPoi && s.poiOffers.length > 1 && (
+                          <button
+                            type="button"
+                            className="plain"
+                            disabled={busy}
+                            onClick={() => run(() => s.point("declineAll"))}
+                          >
+                            Decline all
+                          </button>
+                        )}
+                      </div>
+                      <div className="poiOfferChips">
+                        {s.poiOffers.map((offer) => (
+                          <div key={offer.uid} className="poiOfferChip">
+                            <span>
+                              <Hand size={13} />{" "}
+                              <strong>{offer.name}</strong>{" "}
+                              <em>({offer.teamCode})</em>
+                            </span>
+                            {canRespondPoi && (
+                              <div className="row" style={{ gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="greenBtn"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    run(() => s.point("accept", offer.uid))
+                                  }
+                                >
+                                  Accept
+                                </button>
+                                <button
+                                  type="button"
+                                  className="plain"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    run(() => s.point("decline", offer.uid))
+                                  }
+                                >
+                                  Decline
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {t.poi &&
+                    (s.poiStats.offered > 0 || s.poiStats.accepted > 0) && (
+                      <div className="poiStatsFoot">
+                        <small>
+                          This speech: {s.poiStats.offered} offered ·{" "}
+                          {s.poiStats.accepted} accepted ·{" "}
+                          {s.poiStats.declined} declined
+                        </small>
+                      </div>
+                    )}
+                </section>
+              )}
+
+              {/* Optional AP 3-Motion Veto Draw Panel (in Lobby before prep starts) */}
+              {lobby && c.f === 1 && s.veto?.active && (
+                <section className="panel vetoPanel">
+                  <div className="row spread">
+                    <h3>
+                      <ScrollText size={16} />
+                      AP 3-Motion Veto Draw
+                    </h3>
+                    <span className="roomBadge live">
+                      {s.veto.govVeto === null && s.veto.oppVeto === null
+                        ? "Both teams veto 1 motion"
+                        : s.veto.govVeto === null
+                          ? "Waiting for Government veto"
+                          : "Waiting for Opposition veto"}
                     </span>
                   </div>
-                </div>
+                  <p>
+                    Government vetoes 1 motion and Opposition vetoes 1 motion.
+                    The remaining motion automatically becomes the round motion.
+                  </p>
+                  <div className="vetoList">
+                    {s.veto.motions.map((vm, idx) => {
+                      const vetoedByGov = s.veto!.govVeto === idx;
+                      const vetoedByOpp = s.veto!.oppVeto === idx;
+                      const isVetoed = vetoedByGov || vetoedByOpp;
+                      return (
+                        <div
+                          key={idx}
+                          className={"vetoCard" + (isVetoed ? " vetoed" : "")}
+                        >
+                          <div>
+                            <strong>
+                              Motion {idx + 1}: {vm.title}
+                            </strong>
+                            {vm.info && <small>{vm.info}</small>}
+                          </div>
+                          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                            {vetoedByGov && (
+                              <span className="rolePill">Vetoed by Gov</span>
+                            )}
+                            {vetoedByOpp && (
+                              <span className="rolePill">Vetoed by Opp</span>
+                            )}
+                            {!isVetoed &&
+                              s.mySide === 0 &&
+                              s.veto!.govVeto === null && (
+                                <button
+                                  type="button"
+                                  className="danger"
+                                  disabled={busy}
+                                  onClick={() => run(() => s.vetoMotion(idx, 0))}
+                                >
+                                  Veto (Gov)
+                                </button>
+                              )}
+                            {!isVetoed &&
+                              s.mySide === 1 &&
+                              s.veto!.oppVeto === null && (
+                                <button
+                                  type="button"
+                                  className="danger"
+                                  disabled={busy}
+                                  onClick={() => run(() => s.vetoMotion(idx, 1))}
+                                >
+                                  Veto (Opp)
+                                </button>
+                              )}
+                            {!isVetoed &&
+                              s.canControl &&
+                              s.mySide === -1 && (
+                                <>
+                                  {s.veto!.govVeto === null && (
+                                    <button
+                                      type="button"
+                                      className="plain"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        run(() => s.vetoMotion(idx, 0))
+                                      }
+                                    >
+                                      Veto for Gov
+                                    </button>
+                                  )}
+                                  {s.veto!.oppVeto === null && (
+                                    <button
+                                      type="button"
+                                      className="plain"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        run(() => s.vetoMotion(idx, 1))
+                                      }
+                                    >
+                                      Veto for Opp
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
               )}
               <Chamber s={s} card={card} judge={judgeView} />
 
@@ -1212,11 +1627,13 @@ export default function Portal({ view }: { view: string }) {
                                   )
                                   .join(", ")
                               : "Lobby";
+                      const isPoiSpeakerNow =
+                        active && s.activePoi?.uid === p.uid;
                       const isFloorNow =
                         (active || phase === "Ready") &&
-                        (p.slots.includes(s.i) ||
-                          (t.role.includes("reply") &&
-                            p.slots.some((idx) => idx % 2 === t.side)));
+                        (t.role.includes("reply")
+                          ? s.replyOwnerForSide(t.side as 0 | 1)?.uid === p.uid
+                          : p.slots.includes(s.i));
                       const isTalkingNow = s.isTalking(p.uid);
                       return (
                         <div
@@ -1226,6 +1643,7 @@ export default function Portal({ view }: { view: string }) {
                             (p.cam ? " hasCam" : "") +
                             (p.mic ? " micLive" : "") +
                             (isFloorNow ? " onFloor" : "") +
+                            (isPoiSpeakerNow ? " poiSpotlight" : "") +
                             (isTalkingNow ? " discordSpeaking" : "")
                           }
                         >
@@ -1244,7 +1662,12 @@ export default function Portal({ view }: { view: string }) {
                               </span>
                             </div>
                           )}
-                          {isTalkingNow && (
+                          {isPoiSpeakerNow && (
+                            <div className="poiSpotlightBadge">
+                              <Hand size={12} /> Delivering POI · {activePoiLeft}s
+                            </div>
+                          )}
+                          {!isPoiSpeakerNow && isTalkingNow && (
                             <div className="speakingPill small">
                               <i /> Speaking
                             </div>
@@ -1286,49 +1709,51 @@ export default function Portal({ view }: { view: string }) {
                 <div className="row spread marks">
                   Judge highlights{" "}
                   <strong>
-                    {s.points[0]} Gov · {s.points[1]} Opp
+                    {c.f === 2
+                      ? `OG ${s.teamPoints[0] || 0} · OO ${s.teamPoints[1] || 0} · CG ${s.teamPoints[2] || 0} · CO ${s.teamPoints[3] || 0}`
+                      : `${s.points[0]} Gov · ${s.points[1]} Opp`}
                   </strong>
                 </div>
               )}
 
-              {active && t.poi && (
-                <div className="poi row">
-                  {s.poi === "accepted" ? (
-                    "Point of information · " +
-                    Math.max(0, Math.ceil((s.until - now) / 1000)) +
-                    "s"
-                  ) : !s.window ? (
-                    "Protected time"
-                  ) : s.poi === "offered" ? (
-                    <>
-                      {"POI offered"}
-                      {(s.mySide === t.side || s.canControl) && (
-                        <>
-                          <button
-                            onClick={() => run(() => s.point("accept"))}
-                          >
-                            Accept
-                          </button>
-                          <button
-                            onClick={() => run(() => s.point("decline"))}
-                          >
-                            Decline
-                          </button>
-                        </>
-                      )}
-                    </>
-                  ) : !s.isJudge &&
-                    !s.isAudience &&
-                    s.mySide !== -1 &&
-                    s.mySide !== t.side ? (
-                    <button onClick={() => run(() => s.point("offer"))}>
-                      <Hand />
-                      Offer POI
-                    </button>
-                  ) : (
-                    "Open to points of information"
-                  )}
-                </div>
+              {/* Collapsible Role Coach Card for your seat / current floor speaker */}
+              {(myRoleGuide || currentFloorGuide) && !done && (
+                <details className="panel roleCoachCard">
+                  <summary>
+                    <BookOpen size={15} />
+                    <span>
+                      Role guide:{" "}
+                      <strong>
+                        {(live && currentFloorGuide
+                          ? currentFloorGuide
+                          : myRoleGuide)!.role}
+                      </strong>{" "}
+                      (
+                      {(live && currentFloorGuide
+                        ? currentFloorGuide
+                        : myRoleGuide)!.team}
+                      )
+                    </span>
+                  </summary>
+                  {(() => {
+                    const g = (live && currentFloorGuide
+                      ? currentFloorGuide
+                      : myRoleGuide)!;
+                    return (
+                      <div className="roleCoachBody">
+                        <p>{g.summary}</p>
+                        <ul>
+                          {g.duties.map((d, idx) => (
+                            <li key={idx}>{d}</li>
+                          ))}
+                        </ul>
+                        <small className="roleCoachAvoid">
+                          Watch out: {g.avoid}
+                        </small>
+                      </div>
+                    );
+                  })()}
+                </details>
               )}
 
               <section className="panel sequence">
@@ -1694,11 +2119,74 @@ export default function Portal({ view }: { view: string }) {
                   </>
                 )}
 
+                {/* AP Reply Speaker Selector (1st or 2nd speaker ONLY — Whip cannot deliver Reply) */}
+                {c.f === 1 && !done && (lobby || phase === "Prep" || phase === "Ready" || phase === "Speaking") && (s.canControl || s.mySide === 0 || s.mySide === 1) && (
+                  <div className="replyAssignBox">
+                    <small className="replyAssignTitle">
+                      AP Reply speakers (1st or 2nd speaker only — Whip barred)
+                    </small>
+                    {(s.canControl || s.mySide === 0) && (
+                      <label className="replyAssignRow">
+                        <span>Gov Reply</span>
+                        <select
+                          aria-label="Government Reply speaker"
+                          disabled={busy || s.i >= 7}
+                          value={s.replySpeakers.gov}
+                          onChange={(e) =>
+                            void run(() =>
+                              s.setReplySpeaker(0, Number(e.target.value)),
+                            )
+                          }
+                        >
+                          <option value={0}>
+                            PM (1st)
+                            {s.slotOwner(0) ? ` · ${s.slotOwner(0)!.name}` : ""}
+                          </option>
+                          <option value={2}>
+                            DPM (2nd)
+                            {s.slotOwner(2) ? ` · ${s.slotOwner(2)!.name}` : ""}
+                          </option>
+                        </select>
+                      </label>
+                    )}
+                    {(s.canControl || s.mySide === 1) && (
+                      <label className="replyAssignRow">
+                        <span>Opp Reply</span>
+                        <select
+                          aria-label="Opposition Reply speaker"
+                          disabled={busy || s.i >= 6}
+                          value={s.replySpeakers.opp}
+                          onChange={(e) =>
+                            void run(() =>
+                              s.setReplySpeaker(1, Number(e.target.value)),
+                            )
+                          }
+                        >
+                          <option value={1}>
+                            LO (1st)
+                            {s.slotOwner(1) ? ` · ${s.slotOwner(1)!.name}` : ""}
+                          </option>
+                          <option value={3}>
+                            DLO (2nd)
+                            {s.slotOwner(3) ? ` · ${s.slotOwner(3)!.name}` : ""}
+                          </option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
+
                 {phase === "Review" && (
                   <>
                     {s.canControl ? (
                       <BallotForm
                         format={c.f}
+                        speakers={s.rounds.map((turn, idx) => ({
+                          slot: idx,
+                          role: turn.role,
+                          team: turn.team,
+                          name: s.ownerOf(idx) || turn.role,
+                        }))}
                         onSave={(b) => run(() => s.decide(b))}
                       />
                     ) : (
@@ -2045,54 +2533,183 @@ export default function Portal({ view }: { view: string }) {
             />
           )}
           {modal === "Format guide" && (
-            <>
-              <Select
-                label="Rules for"
-                icon={<BookOpen />}
-                value={formats[rules]}
-                options={formats}
-                on={(v) => setRules(formats.indexOf(v))}
-              />
-              <p>{tips[rules]}</p>
-              {order(rules, c.seconds).map((o, i) => (
-                <div className="row spread line" key={i}>
-                  {i + 1}. {o.role}
-                  <small>{clock(o.duration)}</small>
-                </div>
-              ))}
-              {rules ? (
-                <>
-                  <p>
-                    {rules === 2
-                      ? "British Parliamentary features 4 competing teams of 2 speakers each (Opening Government, Opening Opposition, Closing Government, Closing Opposition — 8 speakers total, 7 minutes per speech). During the 15-minute prep, all 4 teams enter separate private rooms so no team can overhear another, while the Judge and Admin Moderator can monitor all rooms."
-                      : "Asian Parliamentary features Government and Opposition (3 speakers per side, 7-minute speeches + 4-minute replies). During the 30-minute prep, both sides enter separate private lobbies where nobody can overhear, while the Judge and Admin Moderator can monitor both lobbies."}
-                  </p>
-                  <p>
-                    Offer a point of information after minute one and before
-                    minute six. The speaker may decline or allow up to 15
-                    seconds. The clock continues. No POIs during replies.
-                  </p>
-                  <a
-                    href={
-                      rules === 1
-                        ? "https://cimsa.fk.ugm.ac.id/medebate/asian-parliamentary-debate/"
-                        : "https://www.worlddebating.org/wudc-manual"
-                    }
-                    target="_blank"
-                    rel="noreferrer"
+            <div className="handbookModal">
+              <div className="toggle handbookTabs" role="tablist">
+                {(
+                  [
+                    ["formats", "Formats & Timing"],
+                    ["roles", "Speaker Roles"],
+                    ["glossary", "Glossary & Cases"],
+                    ["checklist", "Checklist & Pitfalls"],
+                  ] as const
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={guideTab === k}
+                    className={guideTab === k ? "on" : ""}
+                    onClick={() => setGuideTab(k)}
                   >
-                    Read{" "}
-                    {rules === 1 ? "CIMSA UGM’s AP guide" : "the WUDC manual"}{" "}
-                    <ExternalLink />
-                  </a>
-                </>
-              ) : (
-                <p>
-                  IUBDC’s two-person exercise uses equal speech times, no points
-                  of information and no preparation clock.
-                </p>
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              {guideTab === "formats" && (
+                <div className="fields">
+                  <Select
+                    label="Rules for"
+                    icon={<BookOpen />}
+                    value={formats[rules]}
+                    options={formats}
+                    on={(v) => setRules(formats.indexOf(v))}
+                  />
+                  <p>{tips[rules]}</p>
+                  {order(rules, c.seconds).map((o, i) => (
+                    <div className="row spread line" key={i}>
+                      <span>
+                        {i + 1}. <strong>{o.role}</strong>{" "}
+                        <small>({o.team})</small>
+                      </span>
+                      <small>{clock(o.duration)}</small>
+                    </div>
+                  ))}
+                  {rules ? (
+                    <p>
+                      {rules === 2
+                        ? "BP has 4 separate competing teams (OG, OO, CG, CO · 2 speakers each, 8×7 min speeches, no replies). During 15-min prep, all 4 teams enter isolated private rooms. POIs open 1:00–6:00 between opposite benches only (never same bench). Judges rank all 4 teams 1st–4th independently."
+                        : "AP has 2 teams (Gov & Opp · 3 speakers each, 6×7 min + 2×4 min replies). During 30-min prep, both teams enter isolated private lobbies. Reply must be given by 1st or 2nd speaker (never Whip) with zero POIs. POIs open 1:00–6:00 during substantive speeches."}
+                    </p>
+                  ) : (
+                    <p>
+                      IUBDC’s two-person exercise uses equal speech times, no
+                      points of information, and no preparation clock.
+                    </p>
+                  )}
+                  <h3 style={{ marginTop: 8 }}>AP vs. BP Side-by-Side</h3>
+                  <div className="handbookTable">
+                    {AP_BP_COMPARISON.map(([feat, apVal, bpVal]) => (
+                      <div key={feat} className="handbookRow">
+                        <strong>{feat}</strong>
+                        <span>
+                          <em>AP:</em> {apVal}
+                        </span>
+                        <span>
+                          <em>BP:</em> {bpVal}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
-            </>
+
+              {guideTab === "roles" && (
+                <div className="fields">
+                  <div className="toggle">
+                    <button
+                      type="button"
+                      className={rules !== 2 ? "on" : ""}
+                      onClick={() => setRules(1)}
+                    >
+                      Asian Parliamentary (8 speeches)
+                    </button>
+                    <button
+                      type="button"
+                      className={rules === 2 ? "on" : ""}
+                      onClick={() => setRules(2)}
+                    >
+                      British Parliamentary (8 speeches)
+                    </button>
+                  </div>
+                  {(rules === 2 ? ALL_ROLE_GUIDES.bp : ALL_ROLE_GUIDES.ap).map(
+                    (rg, idx) => (
+                      <details
+                        key={rg.role}
+                        className="handbookRoleItem"
+                        open={idx === 0 || (rules === 2 && idx === 4)}
+                      >
+                        <summary>
+                          <strong>
+                            {idx + 1}. {rg.role}
+                          </strong>{" "}
+                          <small>· {rg.team}</small>
+                        </summary>
+                        <p>{rg.summary}</p>
+                        <ul>
+                          {rg.duties.map((d, j) => (
+                            <li key={j}>{d}</li>
+                          ))}
+                        </ul>
+                        <small className="roleCoachAvoid">
+                          Avoid: {rg.avoid}
+                        </small>
+                      </details>
+                    ),
+                  )}
+                </div>
+              )}
+
+              {guideTab === "glossary" && (
+                <div className="fields">
+                  <div className="handbookBox">
+                    <strong>Building an Effective Argument</strong>
+                    <p>
+                      <strong>Claim</strong> →{" "}
+                      <strong>Reasoning / Mechanism</strong> →{" "}
+                      <strong>Illustration / Evidence</strong> →{" "}
+                      <strong>Impact</strong>
+                    </p>
+                    <small>
+                      Common motions: <strong>THW</strong> (Policy / Model),{" "}
+                      <strong>THBT</strong> (Principle / Value),{" "}
+                      <strong>THR</strong> (Retrospective counterfactual).
+                    </small>
+                  </div>
+                  <div className="handbookGlossary">
+                    {DEBATE_GLOSSARY.map(([term, def]) => (
+                      <div key={term} className="handbookGlossaryRow">
+                        <strong>{term}</strong>
+                        <span>{def}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {guideTab === "checklist" && (
+                <div className="fields">
+                  <strong>Pre-Round Readiness Checklist</strong>
+                  <div className="handbookChecklist">
+                    {PRE_ROUND_CHECKLIST.map((item, idx) => (
+                      <label key={idx} className="checkItem">
+                        <input
+                          type="checkbox"
+                          checked={checkedReady.includes(idx)}
+                          onChange={() =>
+                            setCheckedReady((prev) =>
+                              prev.includes(idx)
+                                ? prev.filter((x) => x !== idx)
+                                : [...prev, idx],
+                            )
+                          }
+                        />
+                        <span>{item}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <strong>Common Mistakes to Avoid ({rules === 2 ? "BP" : "AP"})</strong>
+                  <ul className="handbookMistakes">
+                    {(rules === 2
+                      ? COMMON_MISTAKES.bp
+                      : COMMON_MISTAKES.ap
+                    ).map((mText, i) => (
+                      <li key={i}>{mText}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           )}
           {s.notice && (
             <p className="feedback" role="status">

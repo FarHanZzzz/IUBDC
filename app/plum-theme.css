@@ -1437,3 +1437,423 @@ footer a:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== POI Floor Bar, Protected-Time Progress, Bells, AP Reply, Veto & Handbook ===== */
+.motionTypePill {
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(231, 177, 112, 0.24);
+  border: 1px solid rgba(231, 177, 112, 0.55);
+  color: #f6e0b8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.motionBurdenHint {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.82);
+  line-height: 1.4;
+}
+
+.liveClockStrip {
+  flex-wrap: wrap;
+}
+.liveClockRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.bellToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bellToggleBtn.on {
+  background: rgba(231, 177, 112, 0.24) !important;
+  border-color: rgba(231, 177, 112, 0.65);
+  color: #fff3da !important;
+}
+.speechProgressWrap {
+  flex: 1 0 100%;
+  margin-top: 6px;
+}
+.speechProgressTrack {
+  position: relative;
+  display: flex;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.14);
+}
+.zoneProtected {
+  background: rgba(209, 130, 121, 0.72);
+  height: 100%;
+}
+.zonePoiOpen {
+  background: rgba(231, 177, 112, 0.78);
+  height: 100%;
+}
+.speechPlayhead {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+  transform: translateX(-50%);
+  transition: left 0.25s linear;
+}
+.speechZoneLabels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Prominent Floor POI Bar */
+.poiFloorBar {
+  display: grid;
+  gap: 10px;
+  padding: 13px 16px !important;
+  border-left: 4px solid #512851 !important;
+  background: #ffffff !important;
+}
+.poiFloorBar.poiOpen {
+  border-left-color: #d18279 !important;
+  background: #fffdfb !important;
+}
+.poiFloorBar.poiOffered {
+  border-left-color: #e7b170 !important;
+  background: #fffaf2 !important;
+}
+.poiFloorBar.poiActive {
+  border-left-color: #16a34a !important;
+  background: #f3fdf6 !important;
+}
+.poiStatusMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #512851;
+}
+.poiStatusMeta strong {
+  font-size: 0.92rem;
+}
+.poiStatusMeta small {
+  color: #675269;
+  font-size: 0.8rem;
+}
+.poiOfferBtn {
+  font-weight: 700;
+  padding: 8px 16px !important;
+}
+.poiSameBenchNote {
+  font-size: 0.78rem;
+  color: #7d4580;
+  font-style: italic;
+}
+.poiQueueList {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eadff2;
+}
+.poiOfferChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.poiOfferChip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #f8f5fc;
+  border: 1px solid #dfd3ea;
+  color: #512851;
+  font-size: 0.84rem;
+}
+.poiOfferChip em {
+  font-style: normal;
+  font-weight: 700;
+  color: #7d4580;
+}
+.poiStatsFoot {
+  border-top: 1px dashed #e4d9ed;
+  padding-top: 6px;
+  color: #675269;
+}
+
+.liveTile.poiSpotlight {
+  outline: 2px solid #e7b170;
+  box-shadow: 0 0 0 3px rgba(231, 177, 112, 0.35);
+}
+.poiSpotlightBadge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e7b170;
+  color: #321634;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Role Coach Card */
+.roleCoachCard {
+  padding: 11px 14px !important;
+}
+.roleCoachCard summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: #512851;
+  font-size: 0.88rem;
+  list-style: none;
+}
+.roleCoachBody {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+  color: #3c2742;
+  font-size: 0.84rem;
+}
+.roleCoachBody ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.roleCoachAvoid {
+  color: #9e312a;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* AP Reply Speaker Selector */
+.replyAssignBox {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+  display: grid;
+  gap: 8px;
+}
+.replyAssignTitle {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #512851;
+}
+.replyAssignRow {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #512851;
+  font-weight: 600;
+}
+
+/* AP 3-Motion Veto Panel & Setup */
+.vetoPanel {
+  display: grid;
+  gap: 10px;
+}
+.vetoList {
+  display: grid;
+  gap: 8px;
+}
+.vetoCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+}
+.vetoCard.vetoed {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.vetoCard strong {
+  display: block;
+  color: #512851;
+  font-size: 0.88rem;
+}
+.vetoCard small {
+  display: block;
+  color: #675269;
+  font-size: 0.78rem;
+}
+.vetoSetupBox {
+  display: grid;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+  margin-top: 6px;
+}
+
+/* Individual Speaker Scores */
+.speakerScoresBox {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+}
+.speakerScoresBox summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: #512851;
+}
+.speakerScoresGrid {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+}
+.speakerScoreField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 8px;
+}
+.speakerScoreField span strong {
+  display: block;
+  font-size: 0.8rem;
+  color: #512851;
+}
+.speakerScoreField span small {
+  font-size: 0.74rem;
+  color: #675269;
+}
+.speakerScoresSummary {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+  display: grid;
+  gap: 6px;
+}
+.speakerScoresSummary > small {
+  font-weight: 700;
+  color: #512851;
+}
+
+/* Tabbed IUBDC Debate Handbook Modal */
+.handbookModal {
+  display: grid;
+  gap: 12px;
+}
+.handbookTabs {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.handbookTable {
+  display: grid;
+  gap: 8px;
+}
+.handbookRow {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+  display: grid;
+  gap: 3px;
+  font-size: 0.82rem;
+}
+.handbookRow strong {
+  color: #512851;
+}
+.handbookRow em {
+  font-style: normal;
+  font-weight: 700;
+  color: #7d4580;
+}
+.handbookRoleItem {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+  font-size: 0.83rem;
+}
+.handbookRoleItem summary {
+  cursor: pointer;
+  color: #512851;
+}
+.handbookRoleItem ul {
+  margin: 6px 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 3px;
+}
+.handbookBox {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #f2ecf9;
+  border: 1px solid #d6c4e8;
+  color: #512851;
+  display: grid;
+  gap: 4px;
+}
+.handbookGlossary {
+  display: grid;
+  gap: 6px;
+}
+.handbookGlossaryRow {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e4d9ed;
+  font-size: 0.82rem;
+  display: grid;
+  gap: 2px;
+}
+.handbookGlossaryRow strong {
+  color: #512851;
+}
+.handbookChecklist {
+  display: grid;
+  gap: 7px;
+}
+.handbookMistakes {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  font-size: 0.83rem;
+  color: #3c2742;
+}
+@media (max-width: 600px) {
+  .vetoCard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
