@@ -2,10 +2,13 @@ import { calculate, type Ballot } from "./score";
 import {
   defaults,
   order,
+  slotTeamIndex,
   speakerSlots,
+  teamInfoFor,
   type Settings,
   type Speech,
   type Round,
+  type TeamKey,
 } from "./debate";
 import { api, silence, storage } from "./media";
 import { RoomMesh, type MeshPeer } from "./mesh";
@@ -85,6 +88,7 @@ export class Studio {
   judgeName = "";
   myRoomRole: "judge" | "speaker" | "admin" | "audience" | "lobby" = "lobby";
   myLockedSide = -1;
+  myLockedTeam = -1;
   forcedSpectator = false;
   canControl = false;
   canClose = false;
@@ -99,7 +103,8 @@ export class Studio {
   avatars: Record<string, { has_avatar: boolean; avatar_v: number }> = {};
   prep = false;
   myPrepNote = "";
-  judgePrepChannel: "both" | "gov" | "opp" = "both";
+  allPrepNotes: Record<string, string> = {};
+  judgePrepChannel: "all" | TeamKey = "all";
 
   // Media, mesh, voice activity & free local recording
   local?: MediaStream;
@@ -283,6 +288,18 @@ export class Studio {
     const first = this.mySlots[0];
     return first !== undefined ? first % 2 : this.myLockedSide;
   }
+  get myTeam(): number {
+    const first = this.mySlots[0];
+    return first !== undefined
+      ? slotTeamIndex(this.c.f, first)
+      : this.myLockedTeam;
+  }
+  get myTeamInfo() {
+    return this.myTeam >= 0 ? teamInfoFor(this.c.f, this.myTeam) : undefined;
+  }
+  get myTeamKey(): TeamKey | "" {
+    return this.myTeamInfo?.key || "";
+  }
   get canSendMedia() {
     return !this.isAudience && !this.roomClosed && !this.kicked;
   }
@@ -311,30 +328,46 @@ export class Studio {
     return found ? Number(found[0]) % 2 : -1;
   }
 
+  teamOfUid(uid: string): number {
+    const found = Object.entries(this.roster).find(([, v]) => v.uid === uid);
+    return found ? slotTeamIndex(this.c.f, Number(found[0])) : -1;
+  }
+
+  teamKeyOfUid(uid: string): TeamKey | "" {
+    const t = this.teamOfUid(uid);
+    return t >= 0 ? teamInfoFor(this.c.f, t)?.key || "" : "";
+  }
+
   shouldHearPeer(peer: MeshPeer): boolean {
     if (this.phase !== "Prep") return true;
-    // During Prep, isolate Government and Opposition breakout audio cleanly
+    // During Prep:
+    // - BP: 4 strictly isolated breakout rooms (OG, OO, CG, CO) — one team can NEVER overhear another.
+    // - AP: 2 strictly isolated breakout lobbies (Government, Opposition) — nobody can overhear.
+    // - Judge, Moderator, Admin, Super Admin (canControl) can listen to ALL rooms or focus any single room!
     if (this.isAudience) return false;
-    const peerSide = this.sideOfUid(peer.uid);
+    const peerTeam = this.teamOfUid(peer.uid);
+    const peerTeamKey = this.teamKeyOfUid(peer.uid);
     const peerIsController =
       peer.uid === this.judgeUid || ["admin", "super"].includes(peer.club_role);
     if (this.canControl) {
       if (peerIsController) return true;
-      if (this.judgePrepChannel === "gov") return peerSide === 0;
-      if (this.judgePrepChannel === "opp") return peerSide === 1;
-      return true;
+      if (this.judgePrepChannel === "all") return true;
+      return peerTeamKey === this.judgePrepChannel;
     }
     if (peerIsController) return true;
-    if (this.mySide !== -1) return peerSide === this.mySide;
+    if (this.myTeam !== -1) return peerTeam === this.myTeam;
     return false;
   }
 
   private refreshPrepMeshFilter() {
     const key = [
       this.phase,
-      this.mySide,
+      this.c.f,
+      this.myTeam,
       this.canControl ? this.judgePrepChannel : "u",
-      this.peers.map((p) => `${p.peer_id}:${p.uid}:${this.sideOfUid(p.uid)}`).join(","),
+      this.peers
+        .map((p) => `${p.peer_id}:${p.uid}:${this.teamOfUid(p.uid)}`)
+        .join(","),
     ].join("|");
     if (key === this.lastPrepFilterKey) return;
     this.lastPrepFilterKey = key;
@@ -344,22 +377,22 @@ export class Studio {
       if (this.phase !== "Prep") return true;
       const remote = peerMap.get(remotePeerId);
       if (!remote || remote.room_role === "audience") return false;
-      const remoteSide = this.sideOfUid(remote.uid);
+      const remoteTeam = this.teamOfUid(remote.uid);
+      const remoteTeamKey = this.teamKeyOfUid(remote.uid);
       const remoteIsController =
         remote.uid === this.judgeUid ||
         ["admin", "super"].includes(remote.club_role);
       if (this.canControl) {
         if (remoteIsController) return true;
-        if (this.judgePrepChannel === "gov") return remoteSide === 0;
-        if (this.judgePrepChannel === "opp") return remoteSide === 1;
-        return true;
+        if (this.judgePrepChannel === "all") return true;
+        return remoteTeamKey === this.judgePrepChannel;
       }
       if (remoteIsController) return true;
-      return this.mySide !== -1 && remoteSide === this.mySide;
+      return this.myTeam !== -1 && remoteTeam === this.myTeam;
     });
   }
 
-  setJudgePrepChannel(ch: "both" | "gov" | "opp") {
+  setJudgePrepChannel(ch: "all" | TeamKey) {
     this.judgePrepChannel = ch;
     this.refreshPrepMeshFilter();
     this.draw();
@@ -391,7 +424,9 @@ export class Studio {
     if (this.canControl) return true;
     if (this.isJudge) return false;
     if (occ) return occ.uid === this.myUid;
-    if (this.mySide !== -1 && t.side !== this.mySide) return false;
+    if (this.myTeam !== -1 && slotTeamIndex(this.c.f, index) !== this.myTeam) {
+      return false;
+    }
     return true;
   }
 
@@ -601,6 +636,8 @@ export class Studio {
         this.myRoomRole = res.myRole || "lobby";
         this.myLockedSide =
           typeof res.myLockedSide === "number" ? res.myLockedSide : -1;
+        this.myLockedTeam =
+          typeof res.myLockedTeam === "number" ? res.myLockedTeam : -1;
         this.forcedSpectator = !!res.forcedSpectator;
         this.canControl = !!res.canControl;
         this.canClose = !!res.canClose;
@@ -608,6 +645,10 @@ export class Studio {
         this.muteLocked = !!r.mute_locked;
         if (res.avatars) this.avatars = res.avatars;
         if (typeof res.myPrepNote === "string") this.myPrepNote = res.myPrepNote;
+        this.allPrepNotes =
+          res.allPrepNotes && typeof res.allPrepNotes === "object"
+            ? res.allPrepNotes
+            : {};
 
         // Enforce camera-on-turn: pause local camera when it is no longer your turn
         if (prevCanShowCam && !this.canShowCam && this.cam) {

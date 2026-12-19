@@ -31,11 +31,13 @@ type Results = {
     room?: any;
     myRole?: "judge" | "speaker" | "admin" | "audience" | "lobby";
     myLockedSide?: number;
+    myLockedTeam?: number;
     forcedSpectator?: boolean;
     canControl?: boolean;
     canClose?: boolean;
     canShowCam?: boolean;
     myPrepNote?: string;
+    allPrepNotes?: Record<string, string>;
     avatars?: Record<string, { has_avatar: boolean; avatar_v: number }>;
     peers?: Array<{
       peer_id: string;

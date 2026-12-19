@@ -63,6 +63,9 @@ import {
   sides,
   order,
   speakerSlots,
+  slotTeamIndex,
+  teamList,
+  teamInfoFor,
 } from "./debate";
 import { api, say, silence, storage } from "./media";
 import {
@@ -3152,6 +3155,7 @@ export function Setup({
     joinMode: "speaker" as "speaker" | "judge" | "observer",
     pickedSlots: [] as number[],
     side: 0,
+    team: 0,
     f: 1,
     seconds: 120,
     prep: false,
@@ -3172,12 +3176,21 @@ export function Setup({
     const fixture = JSON.parse(sessionStorage.getItem("fixture") || "null");
     const draft = JSON.parse(sessionStorage.getItem("draft") || "null");
     if (draft) {
+      const df = [0, 1, 2].includes(Number(draft.f)) ? Number(draft.f) : 1;
+      const dSide = draft.side === 1 ? 1 : 0;
+      const dTeam =
+        typeof draft.team === "number" &&
+        draft.team >= 0 &&
+        draft.team <= (df === 2 ? 3 : 1)
+          ? draft.team
+          : dSide;
       update({
         name: draft.name || "",
         joinMode: draft.joinMode || "speaker",
         pickedSlots: Array.isArray(draft.pickedSlots) ? draft.pickedSlots : [],
-        side: draft.side === 1 ? 1 : 0,
-        f: [0, 1, 2].includes(Number(draft.f)) ? Number(draft.f) : 1,
+        side: dTeam % 2,
+        team: dTeam,
+        f: df,
         seconds: Number(draft.seconds || 120),
         prep: !!draft.prep,
       });
@@ -3188,6 +3201,7 @@ export function Setup({
         pickedSlots: [],
         fixture: fixture.fixture,
         side: 0,
+        team: 0,
         f: fixture.format,
       });
     }
@@ -3240,7 +3254,18 @@ export function Setup({
     sessionStorage.setItem("draft", JSON.stringify({ ...field, fixture: "" }));
     location.assign("/motions");
   }
-  const sideSlots = speakerSlots(field.f).filter((sl) => sl.side === field.side);
+  const activeTeam =
+    field.f === 2
+      ? field.team >= 0 && field.team <= 3
+        ? field.team
+        : field.side
+      : field.side === 1
+        ? 1
+        : 0;
+  const activeTeamInfo = teamInfoFor(field.f, activeTeam);
+  const sideSlots = speakerSlots(field.f).filter(
+    (sl) => sl.team === activeTeam,
+  );
   const validSideIndices = new Set(sideSlots.map((sl) => sl.index));
   const selectedSlots = field.pickedSlots.filter((idx) =>
     validSideIndices.has(idx),
@@ -3290,7 +3315,8 @@ export function Setup({
         selected: motion,
         fixture: field.fixture || undefined,
         joinMode: effectiveMode,
-        side: field.side,
+        side: activeTeam % 2,
+        team: activeTeam,
         slots: effectiveMode === "speaker" ? effectiveSlots : undefined,
         displayName: field.name.trim(),
       });
@@ -3411,25 +3437,104 @@ export function Setup({
           </div>
           {field.joinMode === "speaker" && (
             <>
-              <div className="field">
-                Your side
-                <div className="toggle">
-                  {sides.map((v, i) => (
-                    <button
-                      type="button"
-                      disabled={fixture}
-                      key={v}
-                      className={field.side === i ? "on" : ""}
-                      onClick={() => update({ side: i, pickedSlots: [] })}
-                    >
-                      {i ? <Scale /> : <Landmark />}
-                      {v}
-                    </button>
-                  ))}
+              {field.f === 2 ? (
+                <div className="field">
+                  Choose your BP competing team (4 teams · 2 speakers each)
+                  <div className="bpBenchStack">
+                    <div className="bpBenchBox gov">
+                      <span className="bpBenchTitle">
+                        <Landmark size={14} /> Government Bench
+                      </span>
+                      <div className="bpBenchPair">
+                        {teamList(2)
+                          .filter((ti) => ti.bench === 0)
+                          .map((ti) => (
+                            <button
+                              key={ti.key}
+                              type="button"
+                              disabled={fixture}
+                              className={
+                                "bpTeamBtn" +
+                                (activeTeam === ti.id ? " on" : "")
+                              }
+                              onClick={() =>
+                                update({
+                                  team: ti.id,
+                                  side: ti.bench,
+                                  pickedSlots: [],
+                                })
+                              }
+                            >
+                              <strong>{ti.name}</strong>
+                              <small>{ti.code} · 2 speakers</small>
+                            </button>
+                          ))}
+                      </div>
+                      <small className="bpBenchNote">
+                        Both teams support the motion, but they compete
+                        separately.
+                      </small>
+                    </div>
+                    <div className="bpBenchBox opp">
+                      <span className="bpBenchTitle">
+                        <Scale size={14} /> Opposition Bench
+                      </span>
+                      <div className="bpBenchPair">
+                        {teamList(2)
+                          .filter((ti) => ti.bench === 1)
+                          .map((ti) => (
+                            <button
+                              key={ti.key}
+                              type="button"
+                              disabled={fixture}
+                              className={
+                                "bpTeamBtn" +
+                                (activeTeam === ti.id ? " on" : "")
+                              }
+                              onClick={() =>
+                                update({
+                                  team: ti.id,
+                                  side: ti.bench,
+                                  pickedSlots: [],
+                                })
+                              }
+                            >
+                              <strong>{ti.name}</strong>
+                              <small>{ti.code} · 2 speakers</small>
+                            </button>
+                          ))}
+                      </div>
+                      <small className="bpBenchNote">
+                        Both teams oppose the motion, but they compete
+                        separately.
+                      </small>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="field">
+                  Your side
+                  <div className="toggle">
+                    {sides.map((v, i) => (
+                      <button
+                        type="button"
+                        disabled={fixture}
+                        key={v}
+                        className={activeTeam === i ? "on" : ""}
+                        onClick={() =>
+                          update({ side: i, team: i, pickedSlots: [] })
+                        }
+                      >
+                        {i ? <Scale /> : <Landmark />}
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="field">
-                Choose your speaking seat(s) — pick one or multiple (e.g. 1st &amp; 3rd)
+                Choose your speaking seat(s) in{" "}
+                <strong>{activeTeamInfo?.name || sides[field.side]}</strong>
                 <div className="checklistGrid" style={{ marginTop: 6 }}>
                   {sideSlots.map((sl) => (
                     <label key={sl.index} className="checkItem">
@@ -3443,8 +3548,8 @@ export function Setup({
                   ))}
                 </div>
                 <small>
-                  You can release any seat or take additional open seats anytime
-                  inside the lobby.
+                  You can release any seat or swap roles within{" "}
+                  {activeTeamInfo?.name || "your team"} inside the lobby.
                 </small>
               </div>
             </>
@@ -3471,9 +3576,11 @@ export function Setup({
             value={field.f}
             disabled={fixture}
             onChange={(e) => {
+              const nextF = +e.target.value;
               update({
-                f: +e.target.value,
+                f: nextF,
                 prep: false,
+                team: nextF === 2 ? field.team : field.side,
                 pickedSlots: [],
               });
             }}
@@ -3491,7 +3598,9 @@ export function Setup({
                 checked={field.prep}
                 onChange={(e) => update({ prep: e.target.checked })}
               />
-              Include {field.f === 1 ? 30 : 15} min of prep
+              {field.f === 2
+                ? "Include 15 min private prep (4 isolated rooms: OG, OO, CG, CO)"
+                : "Include 30 min private prep (2 isolated lobbies: Gov & Opp)"}
             </label>
           ) : (
             <label>
@@ -3572,12 +3681,14 @@ export function Setup({
               Live room overview
             </h3>
             <p>
-              {order(field.f, field.seconds).length} speeches ·{" "}
-              {order(field.f, field.seconds).reduce(
-                (n, x) => n + x.duration,
-                0,
-              ) / 60}{" "}
-              min speaking time · Human vs Human · Human Judge
+              {field.f === 2
+                ? "4 competing teams (OG · OO · CG · CO) · 8 speakers · 7 min/speech · Human Judge"
+                : `${order(field.f, field.seconds).length} speeches · ${
+                    order(field.f, field.seconds).reduce(
+                      (n, x) => n + x.duration,
+                      0,
+                    ) / 60
+                  } min speaking time · Human vs Human · Human Judge`}
             </p>
             <small>
               No invite link required — debaters and a Human Judge can join
@@ -3679,7 +3790,14 @@ export function Chamber({
         >
           <div className="inner fields">
             <div className="row spread">
-              <h2>{scheduled[slot]?.role}</h2>
+              <h2>
+                {scheduled[slot]?.role}
+                {s.c.f === 2 && (
+                  <small style={{ display: "block", fontSize: 13, fontWeight: 500, opacity: 0.78 }}>
+                    {scheduled[slot]?.team}
+                  </small>
+                )}
+              </h2>
               <button
                 type="button"
                 aria-label="Close"
@@ -3705,7 +3823,8 @@ export function Chamber({
               {!occ &&
                 !s.isJudge &&
                 !s.isAudience &&
-                (s.mySide === -1 || s.mySide === scheduled[slot]?.side) &&
+                (s.myTeam === -1 ||
+                  s.myTeam === slotTeamIndex(s.c.f, slot)) &&
                 (s.mySlots.length > 0 ? (
                   <>
                     <button
@@ -3807,58 +3926,88 @@ export function Chamber({
           {s.judgeUid ? `Judge · ${s.judgeName}` : "Judge seat open"}
         </div>
       )}
-      {[1, 0].map((side) => (
-        <div key={side} className={"bench seat" + side}>
-          {card(side)}
-          <div className="benchRoles">
-            {scheduled.map(
-              (turn, i) =>
-                turn.side === side &&
-                !turn.role.includes("reply") && (
-                  <button
-                    key={i}
-                    disabled={!s.canClaimSlot(i)}
-                    title={
-                      s.slotOwner(i) &&
-                      (!s.myUid || s.slotOwner(i)!.uid !== s.myUid)
-                        ? s.canControl
-                          ? "Manage or swap " + s.slotOwner(i)!.name
-                          : "Taken by " + s.slotOwner(i)!.name
-                        : s.slotOwner(i)?.uid === s.myUid
-                          ? "Click to leave seat"
-                          : s.canClaimSlot(i)
-                            ? s.mySlots.length > 0
-                              ? "Switch to or hold " + turn.role
-                              : "Claim " + turn.role
-                            : s.mySide !== -1 && turn.side !== s.mySide
-                              ? `Locked to ${sides[s.mySide]} — only the Judge can swap sides`
-                              : ""
-                    }
-                    onClick={() => {
-                      setErr("");
-                      setSwapTarget(-1);
-                      setSlot(i);
-                    }}
-                    className={
-                      (active && i === s.i ? "atFloor" : "") +
-                      (s.log[i] ? " delivered" : "")
-                    }
-                  >
-                    <span>{s.log[i] ? <Check /> : <UserRound />}</span>
-                    <small>
-                      {turn.role
-                        .replace("Government ", "Gov. ")
-                        .replace("Opposition ", "Opp. ")}
-                    </small>
-                    <b>
-                      {s.ownerOf(i) || (s.canClaimSlot(i) ? "+" : "Open")}
-                    </b>
-                  </button>
-                ),
+      {[1, 0].map((side) => {
+        const renderSeatBtn = (turn: (typeof scheduled)[number], i: number) => (
+          <button
+            key={i}
+            disabled={!s.canClaimSlot(i)}
+            title={
+              s.slotOwner(i) &&
+              (!s.myUid || s.slotOwner(i)!.uid !== s.myUid)
+                ? s.canControl
+                  ? "Manage or swap " + s.slotOwner(i)!.name
+                  : "Taken by " + s.slotOwner(i)!.name
+                : s.slotOwner(i)?.uid === s.myUid
+                  ? "Click to leave seat"
+                  : s.canClaimSlot(i)
+                    ? s.mySlots.length > 0
+                      ? "Switch to or hold " + turn.role
+                      : "Claim " + turn.role
+                    : s.myTeam !== -1 &&
+                        slotTeamIndex(s.c.f, i) !== s.myTeam
+                      ? `Locked to ${s.myTeamInfo?.name || sides[s.mySide]} — only the Judge can swap teams`
+                      : ""
+            }
+            onClick={() => {
+              setErr("");
+              setSwapTarget(-1);
+              setSlot(i);
+            }}
+            className={
+              (active && i === s.i ? "atFloor" : "") +
+              (s.log[i] ? " delivered" : "")
+            }
+          >
+            <span>{s.log[i] ? <Check /> : <UserRound />}</span>
+            <small>
+              {turn.role
+                .replace("Government ", "Gov. ")
+                .replace("Opposition ", "Opp. ")}
+            </small>
+            <b>{s.ownerOf(i) || (s.canClaimSlot(i) ? "+" : "Open")}</b>
+          </button>
+        );
+        return (
+          <div key={side} className={"bench seat" + side}>
+            {card(side)}
+            {s.c.f === 2 ? (
+              <div className="bpChamberBench">
+                {teamList(2)
+                  .filter((ti) => ti.bench === side)
+                  .map((ti) => (
+                    <div key={ti.key} className="bpChamberTeamGroup">
+                      <div className="bpChamberTeamHead">
+                        <strong>{ti.name}</strong>
+                        <span>{ti.code} · 2 speakers</span>
+                      </div>
+                      <div className="benchRoles">
+                        {scheduled.map(
+                          (turn, i) =>
+                            slotTeamIndex(2, i) === ti.id &&
+                            renderSeatBtn(turn, i),
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                <small className="bpChamberNote">
+                  {side === 0
+                    ? "Both teams support the motion, but they compete separately."
+                    : "Both teams oppose the motion, but they compete separately."}
+                </small>
+              </div>
+            ) : (
+              <div className="benchRoles">
+                {scheduled.map(
+                  (turn, i) =>
+                    turn.side === side &&
+                    !turn.role.includes("reply") &&
+                    renderSeatBtn(turn, i),
+                )}
+              </div>
             )}
           </div>
-        </div>
-      ))}
+        );
+      })}
       <div className={"floorClock" + (s.overtime > 0 ? " overtime" : "")}>
         <small>
           {s.phase === "Prep"
@@ -3886,7 +4035,9 @@ export function Chamber({
           {s.phase === "Complete"
             ? "Review available"
             : s.phase === "Prep"
-              ? "Private Gov & Opp breakouts"
+              ? s.c.f === 2
+                ? "4 private prep rooms (OG · OO · CG · CO)"
+                : "2 private prep lobbies (Gov & Opp)"
               : role.role}
         </span>
       </div>

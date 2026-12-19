@@ -18,8 +18,12 @@ import {
   order,
   tips,
   sides,
+  slotTeamIndex,
+  teamList,
+  teamInfoFor,
   type Round,
   type Speech,
+  type TeamKey,
 } from "./debate";
 import { getSaved, toggleSaved } from "./library";
 import {
@@ -479,12 +483,26 @@ export default function Portal({ view }: { view: string }) {
       : primaryUid
         ? s.mesh.getStreamForUid(primaryUid, s.peers)
         : undefined;
+    // During Prep, NEVER leak another team's live camera/mic/speaking indicator into a debater's card!
+    const primaryTeam = primaryUid ? s.teamOfUid(primaryUid) : -1;
+    const hiddenInPrep =
+      phase === "Prep" &&
+      !s.canControl &&
+      (s.isAudience || s.myTeam === -1 || primaryTeam !== s.myTeam);
     // Camera-on-turn: during Speaking/Ready, only show live video on the side whose turn it is
     const sideAllowedCam =
-      phase === "Lobby" || phase === "Prep" || phase === "Review" || t.side === side;
+      !hiddenInPrep &&
+      (phase === "Lobby" ||
+        phase === "Prep" ||
+        phase === "Review" ||
+        t.side === side);
     const camOn =
       sideAllowedCam && (isMe ? s.cam && s.canShowCam : !!peerInfo?.cam);
-    const micOn = isMe ? s.mic && s.canUnmute : !!peerInfo?.mic;
+    const micOn = hiddenInPrep
+      ? false
+      : isMe
+        ? s.mic && s.canUnmute
+        : !!peerInfo?.mic;
     const avatarSrc = s.avatarUrl(primaryUid);
     const displayName =
       (activeTurnOwner?.name &&
@@ -498,7 +516,13 @@ export default function Portal({ view }: { view: string }) {
             peerInfo?.display)) ||
       "Open bench";
     const speaking = active && (t.side === side || s.poi === "accepted");
-    const voiceActive = !!primaryUid && s.isTalking(primaryUid);
+    const voiceActive = !hiddenInPrep && !!primaryUid && s.isTalking(primaryUid);
+    const badgeLabel =
+      c.f === 2
+        ? (primaryTeam >= 0 ? teamInfoFor(2, primaryTeam)?.name : undefined) ||
+          (t.side === side ? t.team : undefined) ||
+          (side === 0 ? "Government Bench" : "Opposition Bench")
+        : sides[side];
     return (
       <article
         key={side}
@@ -524,7 +548,7 @@ export default function Portal({ view }: { view: string }) {
         <div className="shade" />
         <div className="badge">
           {side ? <Flag /> : <Landmark />}
-          {sides[side]}
+          {badgeLabel}
         </div>
         {voiceActive && (
           <div className="speakingPill" aria-label="Currently speaking">
@@ -661,9 +685,19 @@ export default function Portal({ view }: { view: string }) {
     return Array.from(map.values());
   })();
 
-  const activeMediaTiles = uniqueParticipants.filter(
-    (p) => p.online && p.room_role !== "audience",
-  );
+  const activeMediaTiles = uniqueParticipants.filter((p) => {
+    if (!p.online || p.room_role === "audience") return false;
+    if (phase !== "Prep") return true;
+    const pIsCtrl =
+      p.uid === s.judgeUid || ["admin", "super"].includes(p.club_role);
+    if (s.canControl) {
+      if (pIsCtrl || s.judgePrepChannel === "all") return true;
+      return s.teamKeyOfUid(p.uid) === s.judgePrepChannel;
+    }
+    if (s.isAudience || s.myTeam === -1) return false;
+    if (pIsCtrl) return true;
+    return s.teamOfUid(p.uid) === s.myTeam;
+  });
   const peerById = new Map(s.peers.map((p) => [p.peer_id, p]));
   const remoteAudioStreams = s.mesh.allRemoteStreams(s.peerId);
   const currentFloorUid = s.slotOwner(s.i)?.uid;
@@ -675,11 +709,11 @@ export default function Portal({ view }: { view: string }) {
       ? "Moderator"
       : s.isAudience
         ? "Audience"
-        : s.mySide === 0
-          ? "Government"
-          : s.mySide === 1
-            ? "Opposition"
-            : "Lobby";
+        : s.myTeamInfo
+          ? c.f === 2
+            ? `${s.myTeamInfo.name} (${s.myTeamInfo.code})`
+            : s.myTeamInfo.name
+          : "Lobby";
 
   return (
     <>
@@ -948,15 +982,15 @@ export default function Portal({ view }: { view: string }) {
                 </div>
               </div>
 
-              {/* 30-min (AP) / 15-min (BP) Private Team Prep Breakout Room */}
+              {/* 30-min (AP · 2 private lobbies) / 15-min (BP · 4 private rooms) Prep Breakout */}
               {phase === "Prep" && (
                 <section className="panel prepBreakout">
                   <div className="row spread">
                     <h3>
-                      <Timer size={16} />
+                      <Lock size={16} />
                       {c.f === 1
-                        ? "30-minute Asian Parliamentary Prep"
-                        : "15-minute British Parliamentary Prep"}
+                        ? "30-minute AP Private Prep Lobbies"
+                        : "15-minute BP Private Prep Rooms (OG · OO · CG · CO)"}
                     </h3>
                     <span className="roomBadge live">
                       {s.prepPaused ? "Paused · " : ""}
@@ -965,23 +999,36 @@ export default function Portal({ view }: { view: string }) {
                   </div>
                   {s.isAudience ? (
                     <p>
-                      Government and Opposition benches are preparing in private
-                      voice breakout channels. Full chamber audio opens as soon
-                      as prep ends.
+                      {c.f === 2
+                        ? "All four competing teams (Opening Gov, Opening Opp, Closing Gov, Closing Opp) are in separate private prep rooms. Full chamber audio opens as soon as prep ends."
+                        : "Government and Opposition teams are preparing in separate private breakout lobbies where nobody can overhear. Full chamber audio opens as soon as prep ends."}
                     </p>
-                  ) : s.canControl && s.mySide === -1 ? (
+                  ) : s.canControl && s.myTeam === -1 ? (
                     <div className="fields">
                       <p>
-                        Gov and Opp audio is isolated into private team
-                        breakouts. Choose which channel your mic broadcasts to:
+                        <strong>
+                          Judge &amp; Moderator Oversight (Ultimate Access):
+                        </strong>{" "}
+                        {c.f === 2
+                          ? "OG, OO, CG, and CO are isolated into 4 private prep rooms — no team can overhear another. You can listen to all 4 rooms or tune into any specific room:"
+                          : "Government and Opposition are isolated into 2 private prep lobbies — neither side can overhear the other. You can listen to both lobbies or tune into either bench:"}
                       </p>
-                      <div className="toggle">
+                      <div className="toggle prepChannelBar">
                         {(
                           [
-                            ["both", "Announce to both"],
-                            ["gov", "Government breakout"],
-                            ["opp", "Opposition breakout"],
-                          ] as const
+                            [
+                              "all",
+                              c.f === 2
+                                ? "All 4 rooms (Listen to all)"
+                                : "Both lobbies (Listen to all)",
+                            ],
+                            ...teamList(c.f).map((ti) => [
+                              ti.key,
+                              c.f === 2
+                                ? `${ti.code} · ${ti.name}`
+                                : `${ti.name} Lobby`,
+                            ]),
+                          ] as Array<["all" | TeamKey, string]>
                         ).map(([k, lbl]) => (
                           <button
                             key={k}
@@ -993,19 +1040,93 @@ export default function Portal({ view }: { view: string }) {
                           </button>
                         ))}
                       </div>
+                      <div className="prepRoomsOverview">
+                        {teamList(c.f).map((ti) => {
+                          const membersInRoom = uniqueParticipants.filter(
+                            (p) =>
+                              p.slots.length > 0 &&
+                              slotTeamIndex(c.f, p.slots[0]) === ti.id,
+                          );
+                          const teamNote = s.allPrepNotes[ti.key] || "";
+                          const activeCh =
+                            s.judgePrepChannel === "all" ||
+                            s.judgePrepChannel === ti.key;
+                          return (
+                            <div
+                              key={ti.key}
+                              className={
+                                "prepRoomMiniCard" +
+                                (activeCh ? " listening" : "")
+                              }
+                            >
+                              <div className="row spread">
+                                <strong>
+                                  {c.f === 2 ? `${ti.code} · ` : ""}
+                                  {ti.name}
+                                </strong>
+                                <button
+                                  type="button"
+                                  className="plain"
+                                  onClick={() => s.setJudgePrepChannel(ti.key)}
+                                >
+                                  <Headphones size={13} />
+                                  {s.judgePrepChannel === ti.key
+                                    ? "Focused"
+                                    : "Listen"}
+                                </button>
+                              </div>
+                              <div className="prepMiniPeers">
+                                {membersInRoom.length > 0 ? (
+                                  membersInRoom.map((p) => (
+                                    <span
+                                      key={p.uid}
+                                      className={
+                                        "prepPeerPill" +
+                                        (s.isTalking(p.uid) ? " talking" : "")
+                                      }
+                                    >
+                                      {s.isTalking(p.uid) && (
+                                        <span className="speakDot" />
+                                      )}
+                                      {p.display}
+                                      {p.online ? (p.mic ? " · mic" : "") : " · away"}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <small>No speakers seated yet</small>
+                                )}
+                              </div>
+                              {teamNote && (
+                                <details className="prepNotePreview">
+                                  <summary>View {ti.code} prep notes</summary>
+                                  <pre>{teamNote}</pre>
+                                </details>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  ) : s.mySide !== -1 ? (
+                  ) : s.myTeamInfo ? (
                     <div className="fields">
-                      <p>
-                        <strong>
-                          Private {sides[s.mySide]} Breakout Room:
-                        </strong>{" "}
-                        Only your {sides[s.mySide]} teammates (and Judge
-                        announcements) can hear you and read these bench notes.
-                      </p>
+                      <div className="privateLobbyBanner">
+                        <Lock size={16} />
+                        <div>
+                          <strong>
+                            Private {s.myTeamInfo.name}
+                            {c.f === 2 ? ` (${s.myTeamInfo.code})` : ""} Prep
+                            Lobby
+                          </strong>
+                          <small>
+                            {c.f === 2
+                              ? "You are isolated in your team’s private online room. The other 3 competing teams cannot hear your audio, see your camera, or read these notes. Only your partner (and the Judge/Moderator) can listen in."
+                              : `You are isolated in the private ${s.myTeamInfo.name} prep lobby. The opposing bench and audience cannot hear your audio, see your camera, or read these notes. Only your teammates (and the Judge/Moderator) can listen in.`}
+                          </small>
+                        </div>
+                      </div>
                       <label>
-                        Shared {sides[s.mySide]} prep notes (synced privately to
-                        your bench)
+                        Shared {s.myTeamInfo.name} prep notes (strictly private
+                        to your team)
                         <textarea
                           rows={5}
                           maxLength={4000}
@@ -1032,30 +1153,48 @@ export default function Portal({ view }: { view: string }) {
                     </div>
                   ) : (
                     <p>
-                      Teams are preparing in private breakouts. Waiting for the
-                      chamber to be called to order.
+                      Teams are preparing in private isolated breakout rooms.
+                      Waiting for the chamber to be called to order.
                     </p>
                   )}
                 </section>
               )}
 
-              {/* Multi-participant Live Chamber Strip (Profile photos + active camera!) */}
+              {/* Multi-participant Live Chamber Strip (Profile photos + active camera; strictly isolated during Prep!) */}
               {activeMediaTiles.length > 0 && (
                 <section className="panel liveTilesPanel">
                   <div className="row spread">
                     <h3>
-                      <Users size={16} />
-                      In the chamber ({activeMediaTiles.length} online)
+                      {phase === "Prep" ? (
+                        <Lock size={16} />
+                      ) : (
+                        <Users size={16} />
+                      )}
+                      {phase === "Prep"
+                        ? s.canControl
+                          ? s.judgePrepChannel === "all"
+                            ? `All Prep Rooms (${activeMediaTiles.length} online)`
+                            : `Listening: ${teamList(c.f).find((x) => x.key === s.judgePrepChannel)?.name || "Prep Room"} (${activeMediaTiles.length} online)`
+                          : `Private ${s.myTeamInfo?.name || "Team"} Prep Room (${activeMediaTiles.length} online)`
+                        : `In the chamber (${activeMediaTiles.length} online)`}
                     </h3>
                     <small>
-                      {s.peers.length} total · everyone can unmute · camera
-                      opens on your turn
+                      {phase === "Prep"
+                        ? s.canControl
+                          ? "Judge / Moderator live audio monitor"
+                          : "Only your team & Judge/Moderator can hear you here"
+                        : `${s.peers.length} total · everyone can unmute · camera opens on your turn`}
                     </small>
                   </div>
                   <div className="liveTilesGrid">
                     {activeMediaTiles.map((p) => {
                       const isMe = p.uid === s.myUid;
                       const avatarSrc = s.avatarUrl(p.uid);
+                      const pTeamCode =
+                        p.slots.length > 0
+                          ? teamInfoFor(c.f, slotTeamIndex(c.f, p.slots[0]))
+                              ?.code || (p.slots[0] % 2 === 0 ? "Gov" : "Opp")
+                          : "";
                       const roleTag =
                         p.uid === s.judgeUid
                           ? "Judge"
@@ -1063,7 +1202,7 @@ export default function Portal({ view }: { view: string }) {
                               p.slots.length === 0
                             ? "Moderator"
                             : p.slots.length > 0
-                              ? (p.slots[0] % 2 === 0 ? "Gov" : "Opp") +
+                              ? pTeamCode +
                                 " · " +
                                 p.slots
                                   .map((idx) =>
@@ -1270,16 +1409,20 @@ export default function Portal({ view }: { view: string }) {
 
                   {!s.isJudge && (
                     <small className="lobbyHint">
-                      {s.mySide !== -1
-                        ? `You are on ${sides[s.mySide]}. Click any open (+) seat on ${sides[s.mySide]} to swap roles within your team or hold multiple seats — only the Judge can switch sides.`
-                        : "Click any open (+) speaker seat in the chamber to join Government or Opposition."}
+                      {s.myTeamInfo
+                        ? `You are on ${s.myTeamInfo.name}${c.f === 2 ? ` (${s.myTeamInfo.code})` : ""}. Click any open (+) seat inside ${s.myTeamInfo.name} to swap roles within your team — only the Judge can move you across competing teams.`
+                        : c.f === 2
+                          ? "Click any open (+) speaker seat in Opening Gov (OG), Closing Gov (CG), Opening Opp (OO), or Closing Opp (CO) to join a team."
+                          : "Click any open (+) speaker seat in the chamber to join Government or Opposition."}
                     </small>
                   )}
 
                   {!s.judgeUid &&
                     !s.forcedSpectator &&
                     (myClubAdmin ||
-                      (s.mySlots.length === 0 && s.myLockedSide === -1)) && (
+                      (s.mySlots.length === 0 &&
+                        s.myLockedTeam === -1 &&
+                        s.myLockedSide === -1)) && (
                       <button
                         type="button"
                         className="greenBtn"
@@ -1347,7 +1490,9 @@ export default function Portal({ view }: { view: string }) {
                           checked={startWithPrep}
                           onChange={(e) => setStartWithPrep(e.target.checked)}
                         />
-                        Start with {c.f === 1 ? 30 : 15} min team prep breakout
+                        Start with {c.f === 1 ? 30 : 15} min private{" "}
+                        {c.f === 2 ? "4-room (OG/OO/CG/CO)" : "2-lobby (Gov/Opp)"}{" "}
+                        prep
                       </label>
                     )}
                     <button
@@ -1686,9 +1831,10 @@ export default function Portal({ view }: { view: string }) {
                           : targetIsAdmin && p.slots.length === 0
                             ? "Moderator"
                             : p.slots.length > 0
-                              ? p.slots[0] % 2 === 0
-                                ? "Gov"
-                                : "Opp"
+                              ? teamInfoFor(
+                                  c.f,
+                                  slotTeamIndex(c.f, p.slots[0]),
+                                )?.code || (p.slots[0] % 2 === 0 ? "Gov" : "Opp")
                               : p.room_role === "audience" || isForcedSpec
                                 ? "Spectator"
                                 : "Lobby";
@@ -1916,6 +2062,11 @@ export default function Portal({ view }: { view: string }) {
               ))}
               {rules ? (
                 <>
+                  <p>
+                    {rules === 2
+                      ? "British Parliamentary features 4 competing teams of 2 speakers each (Opening Government, Opening Opposition, Closing Government, Closing Opposition — 8 speakers total, 7 minutes per speech). During the 15-minute prep, all 4 teams enter separate private rooms so no team can overhear another, while the Judge and Admin Moderator can monitor all rooms."
+                      : "Asian Parliamentary features Government and Opposition (3 speakers per side, 7-minute speeches + 4-minute replies). During the 30-minute prep, both sides enter separate private lobbies where nobody can overhear, while the Judge and Admin Moderator can monitor both lobbies."}
+                  </p>
                   <p>
                     Offer a point of information after minute one and before
                     minute six. The speaker may decline or allow up to 15

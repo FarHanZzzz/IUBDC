@@ -1192,3 +1192,248 @@ footer a:hover {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* ===== British Parliamentary (4-Team OG / OO / CG / CO) & Private Prep Breakout UI ===== */
+.bpBenchStack,
+.bpSessionBenches {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.bpBenchBox {
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  border: 1px solid #dfd3ea;
+}
+.bpBenchBox.gov {
+  background: #f0ebf8;
+  border-color: #d6c4e8;
+}
+.bpBenchBox.opp {
+  background: #faf0ee;
+  border-color: #ecc9c4;
+}
+.bpBenchTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #512851;
+  letter-spacing: 0.01em;
+}
+.bpBenchPair,
+.bpSessionPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bpTeamBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 1px solid #dfd3ea;
+  background: #ffffff !important;
+  color: #512851 !important;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.bpTeamBtn:hover {
+  background: #f8f5fc !important;
+  border-color: #512851;
+}
+.bpTeamBtn.on {
+  background: #512851 !important;
+  border-color: #512851 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(81, 40, 81, 0.22);
+}
+.bpTeamBtn strong {
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+.bpTeamBtn small {
+  font-size: 0.76rem;
+  opacity: 0.78;
+  color: inherit !important;
+}
+.bpBenchNote {
+  font-size: 0.76rem;
+  color: #675269;
+  line-height: 1.35;
+}
+.bpSessionTeamCard {
+  background: #ffffff;
+  border: 1px solid #e4d9ed;
+  border-radius: 10px;
+  padding: 9px 11px;
+  display: grid;
+  gap: 3px;
+}
+.bpSessionTeamCard strong {
+  font-size: 0.84rem;
+  color: #512851;
+}
+.bpSessionTeamCard small {
+  font-size: 0.72rem;
+  color: #7d4580;
+  font-weight: 600;
+}
+.bpSessionJudgeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+  font-size: 0.84rem;
+}
+.bpSessionJudgeRow strong {
+  color: #512851;
+}
+
+/* Chamber BP 2-team bench grouping */
+.bpChamberBench {
+  display: grid;
+  gap: 10px;
+}
+.bpChamberTeamGroup {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+.bpChamberTeamHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+.bpChamberTeamHead strong {
+  color: #ffffff;
+}
+.bpChamberTeamHead span {
+  color: #e7b170;
+  font-weight: 600;
+}
+.bpChamberNote {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.76);
+  text-align: center;
+  line-height: 1.35;
+}
+
+/* Private Prep Breakout Lobby & Judge Oversight */
+.privateLobbyBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f2ecf9;
+  border: 1px solid #d6c4e8;
+  color: #512851;
+}
+.privateLobbyBanner svg {
+  flex: none;
+  margin-top: 2px;
+  color: #512851;
+}
+.privateLobbyBanner strong {
+  display: block;
+  font-size: 0.92rem;
+  margin-bottom: 2px;
+}
+.privateLobbyBanner small {
+  display: block;
+  color: #5b4460;
+  line-height: 1.45;
+}
+.prepChannelBar {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prepChannelBar button {
+  flex: 1 1 auto;
+  min-width: 112px;
+}
+.prepRoomsOverview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.prepRoomMiniCard {
+  background: #ffffff;
+  border: 1px solid #e4d9ed;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.prepRoomMiniCard.listening {
+  border-color: #512851;
+  box-shadow: 0 0 0 1px rgba(81, 40, 81, 0.14);
+}
+.prepRoomMiniCard strong {
+  font-size: 0.86rem;
+  color: #512851;
+}
+.prepMiniPeers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prepPeerPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #f2ecf9;
+  border: 1px solid #e4d9ed;
+  font-size: 0.76rem;
+  color: #512851;
+}
+.prepPeerPill.talking {
+  border-color: #22c55e;
+  background: #ecfdf5;
+  color: #166534;
+}
+.prepNotePreview {
+  font-size: 0.78rem;
+  color: #512851;
+}
+.prepNotePreview summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.prepNotePreview pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f8f5fc;
+  border: 1px solid #e4d9ed;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 0.78rem;
+  color: #3a2340;
+}
+@media (max-width: 640px) {
+  .bpBenchPair,
+  .bpSessionPair,
+  .prepRoomsOverview {
+    grid-template-columns: 1fr;
+  }
+}

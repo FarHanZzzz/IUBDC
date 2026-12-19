@@ -105,13 +105,71 @@ export const orders = [
   [...open, ...whips, "Opposition reply", "Government reply"],
   [...open, "Member of Government", "Member of Opposition", ...whips],
 ];
+export type TeamKey = "gov" | "opp" | "og" | "oo" | "cg" | "co";
+export type TeamInfo = {
+  id: number;
+  key: TeamKey;
+  code: string;
+  name: string;
+  bench: 0 | 1;
+  benchName: string;
+};
+
+export const BP_TEAMS: TeamInfo[] = [
+  { id: 0, key: "og", code: "OG", name: "Opening Government", bench: 0, benchName: "Government Bench" },
+  { id: 1, key: "oo", code: "OO", name: "Opening Opposition", bench: 1, benchName: "Opposition Bench" },
+  { id: 2, key: "cg", code: "CG", name: "Closing Government", bench: 0, benchName: "Government Bench" },
+  { id: 3, key: "co", code: "CO", name: "Closing Opposition", bench: 1, benchName: "Opposition Bench" },
+];
+
+export const TWO_TEAMS: TeamInfo[] = [
+  { id: 0, key: "gov", code: "GOV", name: "Government", bench: 0, benchName: "Government" },
+  { id: 1, key: "opp", code: "OPP", name: "Opposition", bench: 1, benchName: "Opposition" },
+];
+
+export function teamList(f: number): TeamInfo[] {
+  return f === 2 ? BP_TEAMS : TWO_TEAMS;
+}
+
+export function slotTeamIndex(f: number, slotIndex: number): number {
+  if (f === 2) {
+    const side = slotIndex % 2;
+    return slotIndex < 4 ? side : 2 + side;
+  }
+  if (f === 1 && slotIndex >= 6) {
+    return 1 - (slotIndex % 2);
+  }
+  return slotIndex % 2;
+}
+
+export function teamInfoFor(f: number, teamIndex: number): TeamInfo | undefined {
+  return teamList(f).find((t) => t.id === teamIndex);
+}
+
+export function teamInfoByKey(f: number, key: string): TeamInfo | undefined {
+  return teamList(f).find((t) => t.key === key);
+}
+
+export function slotTeamKey(f: number, slotIndex: number): TeamKey {
+  return (teamInfoFor(f, slotTeamIndex(f, slotIndex))?.key || "gov") as TeamKey;
+}
+
 export function speakerSlots(f: number) {
   return (orders[f] || orders[1])
-    .map((role, index) => ({
-      index,
-      role,
-      side: (index % 2) as 0 | 1,
-    }))
+    .map((role, index) => {
+      const side = (index % 2) as 0 | 1;
+      const team = slotTeamIndex(f, index);
+      const info = teamInfoFor(f, team);
+      return {
+        index,
+        role,
+        side,
+        team,
+        teamKey: (info?.key || (side ? "opp" : "gov")) as TeamKey,
+        teamCode: info?.code || (side ? "OPP" : "GOV"),
+        teamName: info?.name || sides[side],
+      };
+    })
     .filter((s) => !(f === 1 && s.role.includes("reply")));
 }
 export function order(f: number, seconds: number) {

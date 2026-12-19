@@ -2903,8 +2903,23 @@ type RoomSlot = {
   index: number;
   role: string;
   side: 0 | 1;
+  team?: number;
+  teamKey?: string;
+  teamCode?: string;
+  teamName?: string;
   takenByUid: string;
   takenByName: string;
+};
+type RoomTeamSummary = {
+  id: number;
+  key: "gov" | "opp" | "og" | "oo" | "cg" | "co";
+  code: string;
+  name: string;
+  bench: 0 | 1;
+  benchName: string;
+  open_count: number;
+  open: boolean;
+  slots: RoomSlot[];
 };
 type RoomListing = {
   id: string;
@@ -2917,6 +2932,7 @@ type RoomListing = {
   opp_name: string;
   judge_name: string;
   slots?: RoomSlot[];
+  teams?: RoomTeamSummary[];
   gov_open: boolean;
   opp_open: boolean;
   judge_open: boolean;
@@ -2932,6 +2948,7 @@ type RoomListing = {
   can_close?: boolean;
   my_slots?: number[];
   my_locked_side?: number;
+  my_locked_team?: number;
   locked_room_id?: string | null;
   locked_room_motion?: string;
 };
@@ -3001,7 +3018,7 @@ export function Sessions({ club }: { club?: Club }) {
   }, [query, page, id, version]);
   async function joinRoom(
     roomId: string,
-    role: "gov" | "opp" | "judge" | "admin",
+    role: "gov" | "opp" | "og" | "oo" | "cg" | "co" | "judge" | "admin",
     slot?: number,
   ) {
     setJoining(roomId + role);
@@ -3142,44 +3159,101 @@ export function Sessions({ club }: { club?: Club }) {
                         ? `Pre-created by ${r.host_name}`
                         : `Opened by ${r.host_name}`}
                     </small>
-                    <div className="seatRow">
-                      <div>
-                        <small>Government</small>
-                        <strong>
-                          {openGov.length
-                            ? `${openGov.length} open spot${openGov.length > 1 ? "s" : ""}`
-                            : r.gov_name || "Full"}
-                        </strong>
-                        {govSlots.map((s) => (
-                          <span key={s.index} className="slotLine">
-                            {s.role.replace("Government ", "Gov. ")}:{" "}
-                            {s.takenByUid ? s.takenByName : "Open"}
-                          </span>
+                    {r.format === 2 && r.teams && r.teams.length === 4 ? (
+                      <div className="bpSessionBenches">
+                        {([0, 1] as const).map((bench) => (
+                          <div
+                            key={bench}
+                            className={"bpBenchBox " + (bench === 0 ? "gov" : "opp")}
+                          >
+                            <span className="bpBenchTitle">
+                              {bench === 0
+                                ? "Government Bench"
+                                : "Opposition Bench"}
+                            </span>
+                            <div className="bpSessionPair">
+                              {r.teams!
+                                .filter((t) => t.bench === bench)
+                                .map((t) => (
+                                  <div key={t.key} className="bpSessionTeamCard">
+                                    <div className="row spread">
+                                      <strong>{t.name}</strong>
+                                      <small>
+                                        {t.open_count > 0
+                                          ? `${t.open_count} open`
+                                          : "Full"}
+                                      </small>
+                                    </div>
+                                    {t.slots.map((sl) => (
+                                      <span key={sl.index} className="slotLine">
+                                        {sl.role
+                                          .replace("Government ", "Gov. ")
+                                          .replace("Opposition ", "Opp. ")}
+                                        :{" "}
+                                        {sl.takenByUid
+                                          ? sl.takenByName
+                                          : "Open"}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ))}
+                            </div>
+                            <small className="bpBenchNote">
+                              {bench === 0
+                                ? "Both teams support the motion, but they compete separately."
+                                : "Both teams oppose the motion, but they compete separately."}
+                            </small>
+                          </div>
                         ))}
+                        <div className="bpSessionJudgeRow">
+                          <small>Judge</small>
+                          <strong>
+                            {r.judge_open
+                              ? "Open seat"
+                              : r.judge_name || "Judge seated"}
+                          </strong>
+                        </div>
                       </div>
-                      <div>
-                        <small>Opposition</small>
-                        <strong>
-                          {openOpp.length
-                            ? `${openOpp.length} open spot${openOpp.length > 1 ? "s" : ""}`
-                            : r.opp_name || "Full"}
-                        </strong>
-                        {oppSlots.map((s) => (
-                          <span key={s.index} className="slotLine">
-                            {s.role.replace("Opposition ", "Opp. ")}:{" "}
-                            {s.takenByUid ? s.takenByName : "Open"}
-                          </span>
-                        ))}
+                    ) : (
+                      <div className="seatRow">
+                        <div>
+                          <small>Government</small>
+                          <strong>
+                            {openGov.length
+                              ? `${openGov.length} open spot${openGov.length > 1 ? "s" : ""}`
+                              : r.gov_name || "Full"}
+                          </strong>
+                          {govSlots.map((s) => (
+                            <span key={s.index} className="slotLine">
+                              {s.role.replace("Government ", "Gov. ")}:{" "}
+                              {s.takenByUid ? s.takenByName : "Open"}
+                            </span>
+                          ))}
+                        </div>
+                        <div>
+                          <small>Opposition</small>
+                          <strong>
+                            {openOpp.length
+                              ? `${openOpp.length} open spot${openOpp.length > 1 ? "s" : ""}`
+                              : r.opp_name || "Full"}
+                          </strong>
+                          {oppSlots.map((s) => (
+                            <span key={s.index} className="slotLine">
+                              {s.role.replace("Opposition ", "Opp. ")}:{" "}
+                              {s.takenByUid ? s.takenByName : "Open"}
+                            </span>
+                          ))}
+                        </div>
+                        <div>
+                          <small>Judge</small>
+                          <strong>
+                            {r.judge_open
+                              ? "Open seat"
+                              : r.judge_name || "Judge seated"}
+                          </strong>
+                        </div>
                       </div>
-                      <div>
-                        <small>Judge</small>
-                        <strong>
-                          {r.judge_open
-                            ? "Open seat"
-                            : r.judge_name || "Judge seated"}
-                        </strong>
-                      </div>
-                    </div>
+                    )}
                     {r.is_kicked ? (
                       <small className="danger">
                         You were removed from this debate room.
@@ -3200,87 +3274,150 @@ export function Sessions({ club }: { club?: Club }) {
                     ) : (
                       <>
                         {!r.is_judge &&
-                          (r.gov_open || r.opp_open) && (
+                          (r.format === 2 && r.teams?.length === 4
+                            ? r.teams.some((t) => t.open)
+                            : r.gov_open || r.opp_open) && (
                             <div className="slotPickers">
-                              {r.gov_open && (
-                                <div className="joinSideRow">
-                                  <select
-                                    aria-label="Government speaker role"
-                                    value={govChoice ?? ""}
-                                    onChange={(e) =>
-                                      setSelectedSlots((prev) => ({
-                                        ...prev,
-                                        [r.id + "-0"]: Number(e.target.value),
-                                      }))
-                                    }
-                                  >
-                                    {govSlots.map((s) => (
-                                      <option
-                                        key={s.index}
-                                        value={s.index}
-                                        disabled={!!s.takenByUid}
+                              {r.format === 2 && r.teams?.length === 4 ? (
+                                r.teams
+                                  .filter((t) => t.open)
+                                  .map((t) => {
+                                    const openTeamSlots = t.slots.filter(
+                                      (sl) => !sl.takenByUid,
+                                    );
+                                    const pickKey = `${r.id}-t-${t.key}`;
+                                    const teamChoice =
+                                      selectedSlots[pickKey] ??
+                                      openTeamSlots[0]?.index;
+                                    return (
+                                      <div key={t.key} className="joinSideRow">
+                                        <select
+                                          aria-label={`${t.name} speaker role`}
+                                          value={teamChoice ?? ""}
+                                          onChange={(e) =>
+                                            setSelectedSlots((prev) => ({
+                                              ...prev,
+                                              [pickKey]: Number(e.target.value),
+                                            }))
+                                          }
+                                        >
+                                          {t.slots.map((sl) => (
+                                            <option
+                                              key={sl.index}
+                                              value={sl.index}
+                                              disabled={!!sl.takenByUid}
+                                            >
+                                              {t.code} · {sl.role}
+                                              {sl.takenByUid
+                                                ? ` (Taken: ${sl.takenByName})`
+                                                : " (Open)"}
+                                            </option>
+                                          ))}
+                                        </select>
+                                        <button
+                                          className="greenBtn"
+                                          disabled={
+                                            !!joining ||
+                                            teamChoice === undefined
+                                          }
+                                          onClick={() =>
+                                            joinRoom(r.id, t.key, teamChoice)
+                                          }
+                                        >
+                                          {joining === r.id + t.key
+                                            ? "Joining…"
+                                            : `Join ${t.code}`}
+                                        </button>
+                                      </div>
+                                    );
+                                  })
+                              ) : (
+                                <>
+                                  {r.gov_open && (
+                                    <div className="joinSideRow">
+                                      <select
+                                        aria-label="Government speaker role"
+                                        value={govChoice ?? ""}
+                                        onChange={(e) =>
+                                          setSelectedSlots((prev) => ({
+                                            ...prev,
+                                            [r.id + "-0"]: Number(
+                                              e.target.value,
+                                            ),
+                                          }))
+                                        }
                                       >
-                                        {s.role}
-                                        {s.takenByUid
-                                          ? ` (Taken: ${s.takenByName})`
-                                          : " (Open)"}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <button
-                                    className="greenBtn"
-                                    disabled={
-                                      !!joining || govChoice === undefined
-                                    }
-                                    onClick={() =>
-                                      joinRoom(r.id, "gov", govChoice)
-                                    }
-                                  >
-                                    {joining === r.id + "gov"
-                                      ? "Joining…"
-                                      : "Join as Government"}
-                                  </button>
-                                </div>
-                              )}
-                              {r.opp_open && (
-                                <div className="joinSideRow">
-                                  <select
-                                    aria-label="Opposition speaker role"
-                                    value={oppChoice ?? ""}
-                                    onChange={(e) =>
-                                      setSelectedSlots((prev) => ({
-                                        ...prev,
-                                        [r.id + "-1"]: Number(e.target.value),
-                                      }))
-                                    }
-                                  >
-                                    {oppSlots.map((s) => (
-                                      <option
-                                        key={s.index}
-                                        value={s.index}
-                                        disabled={!!s.takenByUid}
+                                        {govSlots.map((s) => (
+                                          <option
+                                            key={s.index}
+                                            value={s.index}
+                                            disabled={!!s.takenByUid}
+                                          >
+                                            {s.role}
+                                            {s.takenByUid
+                                              ? ` (Taken: ${s.takenByName})`
+                                              : " (Open)"}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <button
+                                        className="greenBtn"
+                                        disabled={
+                                          !!joining || govChoice === undefined
+                                        }
+                                        onClick={() =>
+                                          joinRoom(r.id, "gov", govChoice)
+                                        }
                                       >
-                                        {s.role}
-                                        {s.takenByUid
-                                          ? ` (Taken: ${s.takenByName})`
-                                          : " (Open)"}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <button
-                                    className="greenBtn"
-                                    disabled={
-                                      !!joining || oppChoice === undefined
-                                    }
-                                    onClick={() =>
-                                      joinRoom(r.id, "opp", oppChoice)
-                                    }
-                                  >
-                                    {joining === r.id + "opp"
-                                      ? "Joining…"
-                                      : "Join as Opposition"}
-                                  </button>
-                                </div>
+                                        {joining === r.id + "gov"
+                                          ? "Joining…"
+                                          : "Join as Government"}
+                                      </button>
+                                    </div>
+                                  )}
+                                  {r.opp_open && (
+                                    <div className="joinSideRow">
+                                      <select
+                                        aria-label="Opposition speaker role"
+                                        value={oppChoice ?? ""}
+                                        onChange={(e) =>
+                                          setSelectedSlots((prev) => ({
+                                            ...prev,
+                                            [r.id + "-1"]: Number(
+                                              e.target.value,
+                                            ),
+                                          }))
+                                        }
+                                      >
+                                        {oppSlots.map((s) => (
+                                          <option
+                                            key={s.index}
+                                            value={s.index}
+                                            disabled={!!s.takenByUid}
+                                          >
+                                            {s.role}
+                                            {s.takenByUid
+                                              ? ` (Taken: ${s.takenByName})`
+                                              : " (Open)"}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <button
+                                        className="greenBtn"
+                                        disabled={
+                                          !!joining || oppChoice === undefined
+                                        }
+                                        onClick={() =>
+                                          joinRoom(r.id, "opp", oppChoice)
+                                        }
+                                      >
+                                        {joining === r.id + "opp"
+                                          ? "Joining…"
+                                          : "Join as Opposition"}
+                                      </button>
+                                    </div>
+                                  )}
+                                </>
                               )}
                             </div>
                           )}
