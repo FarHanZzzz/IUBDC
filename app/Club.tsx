@@ -3887,7 +3887,7 @@ export function Chamber({
 
   return (
     <div className={"hall " + (s.active ? "inSession" : "")}>
-      {slot >= 0 && s.phase === "Lobby" && (
+      {slot >= 0 && ["Lobby", "Prep", "Ready"].includes(s.phase) && (
         <dialog
           className="seatDialog"
           ref={(el) => {

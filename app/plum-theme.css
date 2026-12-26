@@ -1280,6 +1280,71 @@ footer a:hover {
   padding: 9px 11px;
   display: grid;
   gap: 3px;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.bpSessionTeamCard.selectable {
+  cursor: pointer;
+}
+.bpSessionTeamCard.selectable:hover {
+  border-color: #7d4580;
+  background: #fdfbff;
+}
+.bpSessionTeamCard.selected {
+  border-color: #512851 !important;
+  box-shadow: 0 0 0 2px rgba(81, 40, 81, 0.18);
+  background: #faf6fd !important;
+}
+.bpSessionTeamCard:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+.bpCodeTag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f2ecf9;
+  color: #512851;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.bpJoinPanel {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: #f8f5fc;
+  border: 1px solid #dfd3ea;
+}
+.bpJoinLabel {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #512851;
+}
+.bpTeamTabs {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.bpTeamTabs button {
+  padding: 7px 6px !important;
+  font-size: 0.78rem !important;
+  font-weight: 700;
+  justify-content: center;
+  white-space: nowrap;
+}
+.bpTeamTabs button span {
+  font-weight: 500;
+  opacity: 0.82;
+}
+@media (max-width: 480px) {
+  .bpTeamTabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .bpSessionTeamCard strong {
   font-size: 0.84rem;

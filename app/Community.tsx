@@ -3050,6 +3050,7 @@ type RoomListing = {
   opp_open: boolean;
   judge_open: boolean;
   stage: string;
+  phase?: string;
   round_id?: string;
   host_name: string;
   host_participates?: boolean;
@@ -3071,6 +3072,9 @@ export function Sessions({ club }: { club?: Club }) {
   const [data, set] = useState<Session[]>([]),
     [rooms, setRooms] = useState<RoomListing[]>([]),
     [selectedSlots, setSelectedSlots] = useState<Record<string, number>>({}),
+    [selectedBpTeams, setSelectedBpTeams] = useState<Record<string, string>>(
+      {},
+    ),
     [joining, setJoining] = useState(""),
     [query, search] = useState(""),
     [page, go] = useState(0),
@@ -3249,6 +3253,28 @@ export function Sessions({ club }: { club?: Club }) {
                   selectedSlots[r.id + "-0"] ?? openGov[0]?.index;
                 const oppChoice =
                   selectedSlots[r.id + "-1"] ?? openOpp[0]?.index;
+                const openBpTeams =
+                  r.format === 2 && r.teams?.length === 4
+                    ? r.teams.filter((t) => t.open)
+                    : [];
+                const activeBpKey =
+                  selectedBpTeams[r.id] &&
+                  openBpTeams.some((t) => t.key === selectedBpTeams[r.id])
+                    ? selectedBpTeams[r.id]
+                    : openBpTeams[0]?.key || "";
+                const activeBpTeam =
+                  openBpTeams.find((t) => t.key === activeBpKey) ||
+                  openBpTeams[0];
+                const activeBpOpenSlots = activeBpTeam
+                  ? activeBpTeam.slots.filter((sl) => !sl.takenByUid)
+                  : [];
+                const activeBpPickKey = activeBpTeam
+                  ? `${r.id}-t-${activeBpTeam.key}`
+                  : "";
+                const activeBpChoice = activeBpTeam
+                  ? (selectedSlots[activeBpPickKey] ??
+                    activeBpOpenSlots[0]?.index)
+                  : undefined;
                 return (
                   <article key={r.id} className="panel roomCard">
                     <div className="row spread">
@@ -3257,7 +3283,11 @@ export function Sessions({ club }: { club?: Club }) {
                           "roomBadge " + (r.stage === "Live" ? "live" : "")
                         }
                       >
-                        {r.stage === "Live" ? "Live debate" : "Open lobby"}
+                        {r.phase === "Prep"
+                          ? "Team prep"
+                          : r.stage === "Live"
+                            ? "Live debate"
+                            : "Open lobby"}
                       </span>
                       <small>
                         {formats[r.format]}
@@ -3287,29 +3317,57 @@ export function Sessions({ club }: { club?: Club }) {
                             <div className="bpSessionPair">
                               {r.teams!
                                 .filter((t) => t.bench === bench)
-                                .map((t) => (
-                                  <div key={t.key} className="bpSessionTeamCard">
-                                    <div className="row spread">
-                                      <strong>{t.name}</strong>
-                                      <small>
-                                        {t.open_count > 0
-                                          ? `${t.open_count} open`
-                                          : "Full"}
-                                      </small>
-                                    </div>
-                                    {t.slots.map((sl) => (
-                                      <span key={sl.index} className="slotLine">
-                                        {sl.role
-                                          .replace("Government ", "Gov. ")
-                                          .replace("Opposition ", "Opp. ")}
-                                        :{" "}
-                                        {sl.takenByUid
-                                          ? sl.takenByName
-                                          : "Open"}
-                                      </span>
-                                    ))}
-                                  </div>
-                                ))}
+                                .map((t) => {
+                                  const isSelected =
+                                    activeBpTeam?.key === t.key && t.open;
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={t.key}
+                                      disabled={!t.open}
+                                      className={
+                                        "bpSessionTeamCard" +
+                                        (t.open ? " selectable" : "") +
+                                        (isSelected ? " selected" : "")
+                                      }
+                                      onClick={() => {
+                                        if (!t.open) return;
+                                        setSelectedBpTeams((prev) => ({
+                                          ...prev,
+                                          [r.id]: t.key,
+                                        }));
+                                      }}
+                                    >
+                                      <div className="row spread">
+                                        <strong>
+                                          {t.name}{" "}
+                                          <span className="bpCodeTag">
+                                            {t.code}
+                                          </span>
+                                        </strong>
+                                        <small>
+                                          {t.open_count > 0
+                                            ? `${t.open_count} open`
+                                            : "Full"}
+                                        </small>
+                                      </div>
+                                      {t.slots.map((sl) => (
+                                        <span
+                                          key={sl.index}
+                                          className="slotLine"
+                                        >
+                                          {sl.role
+                                            .replace("Government ", "Gov. ")
+                                            .replace("Opposition ", "Opp. ")}
+                                          :{" "}
+                                          {sl.takenByUid
+                                            ? sl.takenByName
+                                            : "Open"}
+                                        </span>
+                                      ))}
+                                    </button>
+                                  );
+                                })}
                             </div>
                             <small className="bpBenchNote">
                               {bench === 0
@@ -3321,9 +3379,7 @@ export function Sessions({ club }: { club?: Club }) {
                         <div className="bpSessionJudgeRow">
                           <small>Judge</small>
                           <strong>
-                            {r.judge_open
-                              ? "Open seat"
-                              : r.judge_name || "Judge seated"}
+                            {r.judge_name ? r.judge_name : "Open seat"}
                           </strong>
                         </div>
                       </div>
@@ -3360,9 +3416,7 @@ export function Sessions({ club }: { club?: Club }) {
                         <div>
                           <small>Judge</small>
                           <strong>
-                            {r.judge_open
-                              ? "Open seat"
-                              : r.judge_name || "Judge seated"}
+                            {r.judge_name ? r.judge_name : "Open seat"}
                           </strong>
                         </div>
                       </div>
@@ -3388,62 +3442,85 @@ export function Sessions({ club }: { club?: Club }) {
                       <>
                         {!r.is_judge &&
                           (r.format === 2 && r.teams?.length === 4
-                            ? r.teams.some((t) => t.open)
+                            ? openBpTeams.length > 0
                             : r.gov_open || r.opp_open) && (
                             <div className="slotPickers">
-                              {r.format === 2 && r.teams?.length === 4 ? (
-                                r.teams
-                                  .filter((t) => t.open)
-                                  .map((t) => {
-                                    const openTeamSlots = t.slots.filter(
-                                      (sl) => !sl.takenByUid,
-                                    );
-                                    const pickKey = `${r.id}-t-${t.key}`;
-                                    const teamChoice =
-                                      selectedSlots[pickKey] ??
-                                      openTeamSlots[0]?.index;
-                                    return (
-                                      <div key={t.key} className="joinSideRow">
-                                        <select
-                                          aria-label={`${t.name} speaker role`}
-                                          value={teamChoice ?? ""}
-                                          onChange={(e) =>
-                                            setSelectedSlots((prev) => ({
-                                              ...prev,
-                                              [pickKey]: Number(e.target.value),
-                                            }))
-                                          }
+                              {r.format === 2 && r.teams?.length === 4 && activeBpTeam ? (
+                                <div className="bpJoinPanel">
+                                  <small className="bpJoinLabel">
+                                    Choose your BP team &amp; speaker seat:
+                                  </small>
+                                  <div className="toggle bpTeamTabs">
+                                    {r.teams.map((t) => (
+                                      <button
+                                        key={t.key}
+                                        type="button"
+                                        disabled={!t.open}
+                                        className={
+                                          activeBpTeam.key === t.key ? "on" : ""
+                                        }
+                                        onClick={() =>
+                                          setSelectedBpTeams((prev) => ({
+                                            ...prev,
+                                            [r.id]: t.key,
+                                          }))
+                                        }
+                                      >
+                                        {t.code}
+                                        <span>
+                                          {t.open_count > 0
+                                            ? ` (${t.open_count})`
+                                            : " (Full)"}
+                                        </span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <div className="joinSideRow">
+                                    <select
+                                      aria-label={`${activeBpTeam.name} speaker role`}
+                                      value={activeBpChoice ?? ""}
+                                      onChange={(e) =>
+                                        setSelectedSlots((prev) => ({
+                                          ...prev,
+                                          [activeBpPickKey]: Number(
+                                            e.target.value,
+                                          ),
+                                        }))
+                                      }
+                                    >
+                                      {activeBpTeam.slots.map((sl) => (
+                                        <option
+                                          key={sl.index}
+                                          value={sl.index}
+                                          disabled={!!sl.takenByUid}
                                         >
-                                          {t.slots.map((sl) => (
-                                            <option
-                                              key={sl.index}
-                                              value={sl.index}
-                                              disabled={!!sl.takenByUid}
-                                            >
-                                              {t.code} · {sl.role}
-                                              {sl.takenByUid
-                                                ? ` (Taken: ${sl.takenByName})`
-                                                : " (Open)"}
-                                            </option>
-                                          ))}
-                                        </select>
-                                        <button
-                                          className="greenBtn"
-                                          disabled={
-                                            !!joining ||
-                                            teamChoice === undefined
-                                          }
-                                          onClick={() =>
-                                            joinRoom(r.id, t.key, teamChoice)
-                                          }
-                                        >
-                                          {joining === r.id + t.key
-                                            ? "Joining…"
-                                            : `Join ${t.code}`}
-                                        </button>
-                                      </div>
-                                    );
-                                  })
+                                          {sl.role}
+                                          {sl.takenByUid
+                                            ? ` (Taken: ${sl.takenByName})`
+                                            : " (Open)"}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <button
+                                      className="greenBtn"
+                                      disabled={
+                                        !!joining ||
+                                        activeBpChoice === undefined
+                                      }
+                                      onClick={() =>
+                                        joinRoom(
+                                          r.id,
+                                          activeBpTeam.key,
+                                          activeBpChoice,
+                                        )
+                                      }
+                                    >
+                                      {joining === r.id + activeBpTeam.key
+                                        ? "Joining…"
+                                        : `Join ${activeBpTeam.name}`}
+                                    </button>
+                                  </div>
+                                </div>
                               ) : (
                                 <>
                                   {r.gov_open && (

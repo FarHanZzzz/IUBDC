@@ -464,7 +464,13 @@ export class Studio {
 
   canClaimSlot(index: number) {
     const t = this.rounds[index];
-    if (!t || this.phase !== "Lobby" || !this.myUid) return false;
+    if (
+      !t ||
+      !["Lobby", "Prep", "Ready"].includes(this.phase) ||
+      !this.myUid
+    ) {
+      return false;
+    }
     if (this.forcedSpectator && !this.canControl) return false;
     const occ = this.roster[String(index)];
     if (this.canControl) return true;

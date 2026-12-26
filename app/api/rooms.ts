@@ -389,6 +389,9 @@ export async function activeRooms(
       me && !isAdminRole(me.role) && liveState.teamLocks?.[me.uid] !== undefined
         ? Number(liveState.teamLocks[me.uid])
         : -1;
+    const canJoinOpenSeat =
+      r.stage !== "Complete" &&
+      !["Review", "Complete"].includes(String(liveState.phase || "Lobby"));
     const teamsSummary = teamList(r.format).map((ti) => {
       const tSlots = slots.filter((s) => s.team === ti.id);
       const openSlots = tSlots.filter((s) => !s.takenByUid);
@@ -401,7 +404,7 @@ export async function activeRooms(
         benchName: ti.benchName,
         open_count: openSlots.length,
         open:
-          r.stage === "Lobby" &&
+          canJoinOpenSeat &&
           !isKicked &&
           !blockedByOtherRoom &&
           (myLockedTeam === -1 || myLockedTeam === ti.id) &&
@@ -422,6 +425,7 @@ export async function activeRooms(
       opp_name: sideSummary(roster, 1) || r.opp_name,
       judge_name: r.judge_name || "",
       stage: r.stage,
+      phase: liveState.phase || "Lobby",
       round_id: r.round_id,
       updated: r.updated,
       peer_count: Number(r.peer_count || 0),
@@ -438,7 +442,7 @@ export async function activeRooms(
       locked_room_motion: blockedByOtherRoom ? lockedRoom!.motion : "",
       can_close: !!(me && canCloseRoom(r, me)),
       gov_open:
-        r.stage === "Lobby" &&
+        canJoinOpenSeat &&
         !isKicked &&
         !blockedByOtherRoom &&
         myLockedSide !== 1 &&
@@ -446,7 +450,7 @@ export async function activeRooms(
           ? govSlots.some((s) => !s.takenByUid)
           : teamsSummary.some((t) => t.bench === 0 && t.open)),
       opp_open:
-        r.stage === "Lobby" &&
+        canJoinOpenSeat &&
         !isKicked &&
         !blockedByOtherRoom &&
         myLockedSide !== 0 &&
@@ -845,10 +849,12 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       return reply({ roomUrl: `/room?room=${id}`, role: "judge" });
     }
 
-    // Joining as Government or Opposition speaker
+    // Joining as Government/Opposition or BP (OG/OO/CG/CO) speaker
+    // Allow joining open seats during Lobby, Prep, Ready, or Live Speaking (before Review/Complete)
     check(
-      r.stage === "Lobby",
-      "This debate has already started. Spectate as audience instead.",
+      r.stage !== "Complete" &&
+        !["Review", "Complete"].includes(String(state.phase || "Lobby")),
+      "This debate has already finished. Spectate or review in History instead.",
     );
     check(
       !spectators.includes(me.uid) || isAdminRole(me.role),
@@ -976,8 +982,6 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     check(r, "Debate room not found or already closed.", 404);
     const kicked = parseUidList(r.kicked);
     check(!kicked.includes(me.uid), "You were removed from this room.", 403);
-    check(r.stage === "Lobby", "Speaker seats can only be changed in Lobby.");
-
     const slotInfo = speakerSlots(r.format).find((s) => s.index === slot);
     check(slotInfo, "Invalid speaker position.");
 
@@ -987,6 +991,12 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
     const slotKey = String(slot);
     const occupant = roster[slotKey];
     const ctrl = canControlRoom(r, me);
+    check(
+      ctrl ||
+        r.stage === "Lobby" ||
+        ["Lobby", "Prep", "Ready"].includes(String(state.phase || "Lobby")),
+      "Speaker seats can only be changed in Lobby, Prep, or before speeches begin.",
+    );
 
     if (!label || act === "leave") {
       check(
