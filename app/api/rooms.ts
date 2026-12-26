@@ -1,5 +1,6 @@
 import {
   type DB,
+  Problem,
   reply,
   requireThat as check,
   user,
@@ -1101,6 +1102,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
 
     const roster = parseRoster(r.roster, r.format);
     const state = ensureLiveState(r, roster);
+    advanceExpiredTimers(state, now);
     let spectators = parseUidList(r.spectator_uids);
     let joinedUids = parseUidList(r.joined_uids);
     const isAdmin = isAdminRole(me.role);
@@ -1301,10 +1303,12 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       check(turn && turn.poi, "POIs are not permitted during this speech.");
       const poiAction = str(d?.poiAction, 16);
       const remaining = Math.max(0, Math.ceil((state.end - now) / 1000));
-      const openEnd = Math.max(60, turn.duration - 60);
-      if (!["withdraw", "endPoi"].includes(poiAction)) {
+      const elapsed = state.started
+        ? Math.max(0, Math.floor((now - state.started) / 1000))
+        : Math.max(0, turn.duration - remaining);
+      if (!["withdraw", "decline", "declineAll", "endPoi"].includes(poiAction)) {
         check(
-          remaining > 60 && remaining <= openEnd,
+          elapsed >= 60 && remaining > 60,
           "Protected time — POIs are closed during the first and final minute.",
         );
       }
@@ -1516,9 +1520,20 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       let roundId = r.round_id as string | null;
       if (!roundId) {
         roundId = crypto.randomUUID();
-        const speakers = turns.map(
-          (t, idx) => state.c?.names?.[String(idx)] || t.team,
-        );
+        const speakers = turns.map((t, idx) => {
+          if (t.role.includes("reply")) {
+            const rSlot =
+              t.side === 0
+                ? state.replySpeakers?.gov === 2
+                  ? 2
+                  : 0
+                : state.replySpeakers?.opp === 3
+                  ? 3
+                  : 1;
+            return roster[String(rSlot)]?.name || state.c?.names?.[String(rSlot)] || t.team;
+          }
+          return state.c?.names?.[String(idx)] || t.team;
+        });
         const participants = buildParticipantsMap(r.format, roster);
         await db.query(
           `INSERT INTO rounds(id,owner,motion,format,judge,judge_uid,speakers,participants,state)
@@ -1601,6 +1616,19 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const turns = order(r.format, Number(state.c?.seconds || 120));
       const turn = turns[state.i];
       if (turn) {
+        const skipReplySlot =
+          turn.side === 0
+            ? state.replySpeakers?.gov === 2
+              ? 2
+              : 0
+            : state.replySpeakers?.opp === 3
+              ? 3
+              : 1;
+        const skipSpeaker = turn.role.includes("reply")
+          ? roster[String(skipReplySlot)]?.name ||
+            state.c?.names?.[String(skipReplySlot)] ||
+            turn.team
+          : state.c?.names?.[String(state.i)] || turn.team;
         state.log = [
           ...state.log,
           {
@@ -1609,7 +1637,7 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
             side: turn.side,
             seconds: 0,
             text: "Skipped by Judge",
-            speaker: state.c?.names?.[String(state.i)] || turn.team,
+            speaker: skipSpeaker,
             highlights: [],
           },
         ];
@@ -1689,6 +1717,19 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
           const elapsed = state.started
             ? Math.max(1, Math.ceil((now - state.started) / 1000))
             : 1;
+          const finReplySlot =
+            turn.side === 0
+              ? state.replySpeakers?.gov === 2
+                ? 2
+                : 0
+              : state.replySpeakers?.opp === 3
+                ? 3
+                : 1;
+          const finSpeaker = turn.role.includes("reply")
+            ? roster[String(finReplySlot)]?.name ||
+              state.c?.names?.[String(finReplySlot)] ||
+              turn.team
+            : state.c?.names?.[String(state.i)] || turn.team;
           state.log = [
             ...state.log,
             {
@@ -1697,8 +1738,13 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
               side: turn.side,
               seconds: elapsed,
               text: "",
-              speaker: state.c?.names?.[String(state.i)] || turn.team,
+              speaker: finSpeaker,
               highlights: state.highlights || [],
+              pois: {
+                offered: Number(state.poiStats?.offered || 0),
+                accepted: Number(state.poiStats?.accepted || 0),
+                declined: Number(state.poiStats?.declined || 0),
+              },
             },
           ];
         }
@@ -1708,6 +1754,11 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       state.started = 0;
       state.prepPausedRemaining = 0;
       state.poi = "";
+      state.until = 0;
+      state.poiOffers = [];
+      state.activePoi = null;
+      state.poiStats = { offered: 0, accepted: 0, declined: 0 };
+      state.highlights = [];
       if (r.round_id) {
         await db.query(
           "UPDATE rounds SET log=$2::jsonb,updated=now() WHERE id=$1",
@@ -1726,15 +1777,34 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         state.phase === "Review" || state.phase === "Complete",
         "Ballot can be submitted during round review.",
       );
-      const b = calculate(r.format, d?.ballot);
+      let b;
+      try {
+        b = calculate(r.format, d?.ballot);
+      } catch (e) {
+        throw new Problem(
+          e instanceof Error ? e.message : "Invalid ballot.",
+          400,
+        );
+      }
       state.ballot = b;
       state.verdict = b.winner + " wins. " + b.reason;
       state.phase = "Complete";
       state.end = 0;
       const turns = order(r.format, Number(state.c?.seconds || 120));
-      const finalSpeakers = turns.map(
-        (t, idx) => state.c?.names?.[String(idx)] || t.team,
-      );
+      const finalSpeakers = turns.map((t, idx) => {
+        if (t.role.includes("reply")) {
+          const rSlot =
+            t.side === 0
+              ? state.replySpeakers?.gov === 2
+                ? 2
+                : 0
+              : state.replySpeakers?.opp === 3
+                ? 3
+                : 1;
+          return roster[String(rSlot)]?.name || state.c?.names?.[String(rSlot)] || t.team;
+        }
+        return state.c?.names?.[String(idx)] || t.team;
+      });
       const finalJudge = r.judge_name || me.display || "Human judge";
       const finalJudgeUid = r.judge_uid || me.uid || null;
       const participants = buildParticipantsMap(r.format, roster);
@@ -1852,14 +1922,30 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const keyB = String(slotB);
       const valA = roster[keyA];
       const valB = roster[keyB];
+      const teamA = slotTeamIndex(r.format, slotA);
+      const teamB = slotTeamIndex(r.format, slotB);
+      if (valB && teamA !== teamB) {
+        for (const [k, entry] of Object.entries(roster)) {
+          if (k !== keyA && k !== keyB && entry.uid === valB.uid && slotTeamIndex(r.format, Number(k)) !== teamA) {
+            delete roster[k];
+          }
+        }
+      }
+      if (valA && teamA !== teamB) {
+        for (const [k, entry] of Object.entries(roster)) {
+          if (k !== keyA && k !== keyB && entry.uid === valA.uid && slotTeamIndex(r.format, Number(k)) !== teamB) {
+            delete roster[k];
+          }
+        }
+      }
       if (valB) {
         roster[keyA] = valB;
-        state.teamLocks[valB.uid] = slotTeamIndex(r.format, slotA);
+        state.teamLocks[valB.uid] = teamA;
         state.sideLocks[valB.uid] = (slotA % 2) as 0 | 1;
       } else delete roster[keyA];
       if (valA) {
         roster[keyB] = valA;
-        state.teamLocks[valA.uid] = slotTeamIndex(r.format, slotB);
+        state.teamLocks[valA.uid] = teamB;
         state.sideLocks[valA.uid] = (slotB % 2) as 0 | 1;
       } else delete roster[keyB];
 
@@ -1889,6 +1975,14 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       const nextState = ensureLiveState(r, nextRoster);
       nextState.sideLocks = {};
       nextState.teamLocks = {};
+      if (r.format === 1) {
+        const oldGov = state.replySpeakers?.gov === 2 ? 2 : 0;
+        const oldOpp = state.replySpeakers?.opp === 3 ? 3 : 1;
+        nextState.replySpeakers = {
+          gov: (oldOpp === 3 ? 2 : 0) as 0 | 2,
+          opp: (oldGov === 2 ? 3 : 1) as 1 | 3,
+        };
+      }
       for (const [k, entry] of Object.entries(nextRoster)) {
         if (entry?.uid) {
           nextState.teamLocks[entry.uid] = slotTeamIndex(r.format, Number(k));
@@ -1922,8 +2016,14 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
           ])
         ).rows[0];
         check(m, "Member not found.", 404);
+        const targetTeam = slotTeamIndex(r.format, slot);
+        for (const [k, entry] of Object.entries(roster)) {
+          if (entry.uid === m.uid && slotTeamIndex(r.format, Number(k)) !== targetTeam) {
+            delete roster[k];
+          }
+        }
         roster[String(slot)] = { uid: m.uid, name: m.display };
-        state.teamLocks[m.uid] = slotTeamIndex(r.format, slot);
+        state.teamLocks[m.uid] = targetTeam;
         state.sideLocks[m.uid] = (slot % 2) as 0 | 1;
         spectators = spectators.filter((u) => u !== m.uid);
         if (r.judge_uid === m.uid) {
@@ -2381,10 +2481,13 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         if (!stillSeated && !isJudge) {
           const state = ensureLiveState(r, roster);
           const joined = parseUidList(r.joined_uids);
-          const hadLock = state.sideLocks?.[me.uid] !== undefined;
+          const hadLock =
+            state.sideLocks?.[me.uid] !== undefined ||
+            state.teamLocks?.[me.uid] !== undefined;
           const nextJoined = joined.filter((u) => u !== me.uid);
           if (hadLock || nextJoined.length !== joined.length) {
             delete state.sideLocks[me.uid];
+            delete state.teamLocks[me.uid];
             await db.query(
               "UPDATE rooms SET live_state=$2::jsonb,joined_uids=$3::jsonb,updated=now() WHERE id=$1",
               [roomId, JSON.stringify(state), JSON.stringify(nextJoined)],

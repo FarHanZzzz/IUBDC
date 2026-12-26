@@ -83,6 +83,11 @@ export class RoomMesh {
     return copy;
   }
 
+  requeueSignals(sigs: OutgoingSignal[]) {
+    if (!sigs.length || this.closed) return;
+    this.queue = [...sigs, ...this.queue].slice(0, 24);
+  }
+
   private async attachLocalToConn(remotePeerId: string, conn: PeerConn) {
     if (conn.directionMode === "recvonly") return;
     const allowed = this.sendFilter(remotePeerId);

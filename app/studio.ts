@@ -135,6 +135,7 @@ export class Studio {
   private lastMuteSeq = -1;
   private lastPersonalMuteSeq = -1;
   private lastPrepFilterKey = "";
+  private rawStarted = 0;
   private bellMarks = new Set<string>();
   private lastPoiOfferKey = "";
   private lastActivePoiKey = "";
@@ -281,8 +282,8 @@ export class Studio {
     return (
       this.active &&
       this.current.poi &&
-      this.remaining > 60 &&
-      this.remaining <= Math.max(60, this.current.duration - 60)
+      this.elapsed >= 60 &&
+      this.remaining > 60
     );
   }
   replySlotForSide(side: 0 | 1): number {
@@ -629,8 +630,9 @@ export class Studio {
       return;
     }
     this.pulseInFlight = true;
+    let outgoing: ReturnType<RoomMesh["drainSignals"]> = [];
     try {
-      const outgoing = this.mesh.drainSignals();
+      outgoing = this.mesh.drainSignals();
       const t0 = Date.now();
       const res = await api("roomPulse", {
         id: this.roomId,
@@ -640,6 +642,7 @@ export class Studio {
         watch: this.watchRequested,
         signals: outgoing,
       });
+      outgoing = [];
       const t1 = Date.now();
       if (this.disposed) return;
 
@@ -757,6 +760,7 @@ export class Studio {
         this.phase = (st.phase as Phase) || "Lobby";
         this.i = Number.isInteger(st.i) ? st.i : 0;
         this.end = st.end ? st.end + offset : 0;
+        this.rawStarted = Number(st.started || 0);
         this.started = st.started ? st.started + offset : 0;
         this.until = st.until ? st.until + offset : 0;
         this.prepPausedRemaining = Number(st.prepPausedRemaining || 0);
@@ -835,6 +839,8 @@ export class Studio {
       this.pulseFailures = 0;
       this.draw();
     } catch {
+      // Re-queue unsent WebRTC offers/answers so transient network blips never strand a peer!
+      if (outgoing.length) this.mesh.requeueSignals(outgoing);
       // transient network blip or high-load spike; back off smoothly
       this.pulseFailures = Math.min(this.pulseFailures + 1, 5);
     } finally {
@@ -846,8 +852,9 @@ export class Studio {
     if (this.active && this.started > 0) {
       const turn = this.current;
       const elapsed = this.elapsed;
+      const rem = this.remaining;
       const ot = this.overtime;
-      const prefix = `${this.i}:${Math.round(this.started / 5000)}`;
+      const prefix = `${this.i}:${this.rawStarted || 0}`;
       const fire = (mark: string, strikes: 1 | 2 | 3) => {
         const k = `${prefix}:${mark}`;
         if (!this.bellMarks.has(k)) {
@@ -857,11 +864,11 @@ export class Studio {
       };
       if (turn?.poi && turn.duration >= 180) {
         if (elapsed >= 60 && elapsed <= 64) fire("poiOpen", 1);
-        if (elapsed >= turn.duration - 60 && elapsed <= turn.duration - 56) {
+        if (rem <= 60 && rem >= 56 && elapsed >= 65) {
           fire("poiClose", 1);
         }
       }
-      if (this.remaining === 0 && ot >= 0 && ot <= 3) fire("timeUp", 2);
+      if (rem === 0 && ot >= 0 && ot <= 3) fire("timeUp", 2);
       if (ot >= 15 && ot <= 18) fire("graceEnd", 3);
     }
     if (this.active || this.phase === "Prep") {
@@ -1107,13 +1114,19 @@ export class Studio {
     clearTimeout(this.signalFlushTimer);
     clearTimeout(this.messageTimer);
     this.notifyLeavePeer();
+    const finishTeardown = () => {
+      this.vad.dispose();
+      this.local?.getTracks().forEach((t) => t.stop());
+      this.mesh.closeAll();
+      void this.recCtx?.close().catch(() => {});
+      silence();
+    };
     if (this.recording) {
-      void this.stopLocalRecording().catch(() => {});
+      void this.stopLocalRecording()
+        .catch(() => {})
+        .finally(finishTeardown);
+    } else {
+      finishTeardown();
     }
-    this.vad.dispose();
-    this.local?.getTracks().forEach((t) => t.stop());
-    this.mesh.closeAll();
-    void this.recCtx?.close().catch(() => {});
-    silence();
   }
 }

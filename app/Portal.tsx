@@ -732,6 +732,8 @@ export default function Portal({ view }: { view: string }) {
   const currentFloorGuide = live ? roleGuideFor(c.f, s.i) : null;
   const myPoiOffered =
     !!s.myUid && s.poiOffers.some((o) => o.uid === s.myUid);
+  const mySeatedSide =
+    s.mySlots.length > 0 ? s.mySlots[0] % 2 : -1;
   const canOfferPoi =
     active &&
     t.poi &&
@@ -739,8 +741,8 @@ export default function Portal({ view }: { view: string }) {
     !s.isJudge &&
     !s.isAudience &&
     !s.activePoi &&
-    s.mySide !== -1 &&
-    s.mySide !== t.side;
+    mySeatedSide !== -1 &&
+    mySeatedSide !== t.side;
   const canRespondPoi = active && t.poi && (isMyFloorTurn || s.canControl);
   const activePoiLeft = s.activePoi
     ? Math.max(0, Math.ceil((s.activePoi.until - (now || Date.now())) / 1000))
@@ -881,10 +883,14 @@ export default function Portal({ view }: { view: string }) {
               <small className="motionBurdenHint">{motionFrame.burden}</small>
             )}
             <div className="row source">
-              <a href={m.url} target="_blank" rel="noreferrer">
-                {m.event}
-                <ExternalLink />
-              </a>
+              {m.url ? (
+                <a href={m.url} target="_blank" rel="noreferrer">
+                  {m.event}
+                  <ExternalLink />
+                </a>
+              ) : (
+                <span>{m.event}</span>
+              )}
               <b /> {m.round}
               <b />
               {m.topic}
@@ -1114,34 +1120,33 @@ export default function Portal({ view }: { view: string }) {
                             End POI
                           </button>
                         )}
-                      {canOfferPoi &&
-                        (myPoiOffered ? (
-                          <button
-                            type="button"
-                            className="plain"
-                            disabled={busy}
-                            onClick={() => run(() => s.point("withdraw"))}
-                          >
-                            <Hand size={15} />
-                            Lower hand (Withdraw POI)
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="primary poiOfferBtn"
-                            disabled={busy}
-                            onClick={() => run(() => s.point("offer"))}
-                          >
-                            <Hand size={15} />
-                            Offer POI
-                          </button>
-                        ))}
+                      {myPoiOffered ? (
+                        <button
+                          type="button"
+                          className="plain"
+                          disabled={busy}
+                          onClick={() => run(() => s.point("withdraw"))}
+                        >
+                          <Hand size={15} />
+                          Lower hand (Withdraw POI)
+                        </button>
+                      ) : canOfferPoi ? (
+                        <button
+                          type="button"
+                          className="primary poiOfferBtn"
+                          disabled={busy}
+                          onClick={() => run(() => s.point("offer"))}
+                        >
+                          <Hand size={15} />
+                          Offer POI
+                        </button>
+                      ) : null}
                       {active &&
                         t.poi &&
                         s.window &&
                         !s.isJudge &&
                         !s.isAudience &&
-                        s.mySide === t.side &&
+                        mySeatedSide === t.side &&
                         !isMyFloorTurn &&
                         c.f === 2 && (
                           <small className="poiSameBenchNote">
@@ -1267,7 +1272,7 @@ export default function Portal({ view }: { view: string }) {
                               <span className="rolePill">Vetoed by Opp</span>
                             )}
                             {!isVetoed &&
-                              s.mySide === 0 &&
+                              mySeatedSide === 0 &&
                               s.veto!.govVeto === null && (
                                 <button
                                   type="button"
@@ -1279,7 +1284,7 @@ export default function Portal({ view }: { view: string }) {
                                 </button>
                               )}
                             {!isVetoed &&
-                              s.mySide === 1 &&
+                              mySeatedSide === 1 &&
                               s.veto!.oppVeto === null && (
                                 <button
                                   type="button"
@@ -1292,7 +1297,7 @@ export default function Portal({ view }: { view: string }) {
                               )}
                             {!isVetoed &&
                               s.canControl &&
-                              s.mySide === -1 && (
+                              mySeatedSide === -1 && (
                                 <>
                                   {s.veto!.govVeto === null && (
                                     <button
@@ -2120,61 +2125,75 @@ export default function Portal({ view }: { view: string }) {
                 )}
 
                 {/* AP Reply Speaker Selector (1st or 2nd speaker ONLY — Whip cannot deliver Reply) */}
-                {c.f === 1 && !done && (lobby || phase === "Prep" || phase === "Ready" || phase === "Speaking") && (s.canControl || s.mySide === 0 || s.mySide === 1) && (
-                  <div className="replyAssignBox">
-                    <small className="replyAssignTitle">
-                      AP Reply speakers (1st or 2nd speaker only — Whip barred)
-                    </small>
-                    {(s.canControl || s.mySide === 0) && (
-                      <label className="replyAssignRow">
-                        <span>Gov Reply</span>
-                        <select
-                          aria-label="Government Reply speaker"
-                          disabled={busy || s.i >= 7}
-                          value={s.replySpeakers.gov}
-                          onChange={(e) =>
-                            void run(() =>
-                              s.setReplySpeaker(0, Number(e.target.value)),
-                            )
-                          }
-                        >
-                          <option value={0}>
-                            PM (1st)
-                            {s.slotOwner(0) ? ` · ${s.slotOwner(0)!.name}` : ""}
-                          </option>
-                          <option value={2}>
-                            DPM (2nd)
-                            {s.slotOwner(2) ? ` · ${s.slotOwner(2)!.name}` : ""}
-                          </option>
-                        </select>
-                      </label>
-                    )}
-                    {(s.canControl || s.mySide === 1) && (
-                      <label className="replyAssignRow">
-                        <span>Opp Reply</span>
-                        <select
-                          aria-label="Opposition Reply speaker"
-                          disabled={busy || s.i >= 6}
-                          value={s.replySpeakers.opp}
-                          onChange={(e) =>
-                            void run(() =>
-                              s.setReplySpeaker(1, Number(e.target.value)),
-                            )
-                          }
-                        >
-                          <option value={1}>
-                            LO (1st)
-                            {s.slotOwner(1) ? ` · ${s.slotOwner(1)!.name}` : ""}
-                          </option>
-                          <option value={3}>
-                            DLO (2nd)
-                            {s.slotOwner(3) ? ` · ${s.slotOwner(3)!.name}` : ""}
-                          </option>
-                        </select>
-                      </label>
-                    )}
-                  </div>
-                )}
+                {c.f === 1 &&
+                  !done &&
+                  (lobby ||
+                    phase === "Prep" ||
+                    phase === "Ready" ||
+                    phase === "Speaking") &&
+                  (s.canControl || mySeatedSide === 0 || mySeatedSide === 1) && (
+                    <div className="replyAssignBox">
+                      <small className="replyAssignTitle">
+                        AP Reply speakers (1st or 2nd speaker only — Whip barred)
+                      </small>
+                      {(s.canControl || mySeatedSide === 0) && (
+                        <label className="replyAssignRow">
+                          <span>Gov Reply</span>
+                          <select
+                            aria-label="Government Reply speaker"
+                            disabled={
+                              busy ||
+                              s.i > 7 ||
+                              (s.i === 7 && phase !== "Ready")
+                            }
+                            value={s.replySpeakers.gov}
+                            onChange={(e) =>
+                              void run(() =>
+                                s.setReplySpeaker(0, Number(e.target.value)),
+                              )
+                            }
+                          >
+                            <option value={0}>
+                              PM (1st)
+                              {s.slotOwner(0) ? ` · ${s.slotOwner(0)!.name}` : ""}
+                            </option>
+                            <option value={2}>
+                              DPM (2nd)
+                              {s.slotOwner(2) ? ` · ${s.slotOwner(2)!.name}` : ""}
+                            </option>
+                          </select>
+                        </label>
+                      )}
+                      {(s.canControl || mySeatedSide === 1) && (
+                        <label className="replyAssignRow">
+                          <span>Opp Reply</span>
+                          <select
+                            aria-label="Opposition Reply speaker"
+                            disabled={
+                              busy ||
+                              s.i > 6 ||
+                              (s.i === 6 && phase !== "Ready")
+                            }
+                            value={s.replySpeakers.opp}
+                            onChange={(e) =>
+                              void run(() =>
+                                s.setReplySpeaker(1, Number(e.target.value)),
+                              )
+                            }
+                          >
+                            <option value={1}>
+                              LO (1st)
+                              {s.slotOwner(1) ? ` · ${s.slotOwner(1)!.name}` : ""}
+                            </option>
+                            <option value={3}>
+                              DLO (2nd)
+                              {s.slotOwner(3) ? ` · ${s.slotOwner(3)!.name}` : ""}
+                            </option>
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  )}
 
                 {phase === "Review" && (
                   <>

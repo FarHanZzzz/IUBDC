@@ -58,11 +58,16 @@ export async function sendPush(
   if (!uids.length || !ensureConfigured()) return 0;
   let subs: any[] = [];
   try {
+    await query("SAVEPOINT iubdc_push_sp");
     subs = await rows(
       "SELECT endpoint,p256dh,auth FROM push_subs WHERE uid = ANY($1::text[]) LIMIT 2000",
       uids,
     );
+    await query("RELEASE SAVEPOINT iubdc_push_sp");
   } catch {
+    try {
+      await query("ROLLBACK TO SAVEPOINT iubdc_push_sp");
+    } catch {}
     return 0;
   }
   if (!subs.length) return 0;
@@ -97,8 +102,14 @@ export async function sendPush(
   }
   if (dead.length) {
     try {
+      await query("SAVEPOINT iubdc_push_prune_sp");
       await query("DELETE FROM push_subs WHERE endpoint = ANY($1::text[])", dead);
-    } catch {}
+      await query("RELEASE SAVEPOINT iubdc_push_prune_sp");
+    } catch {
+      try {
+        await query("ROLLBACK TO SAVEPOINT iubdc_push_prune_sp");
+      } catch {}
+    }
   }
   return delivered;
 }

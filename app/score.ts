@@ -50,6 +50,7 @@ export type Ballot = {
   metric: Metric;
   marks: number[][];
   checked?: string[][];
+  bonuses?: number[];
   customCriteria?: CustomCriterion[];
   teamFeedback?: string[];
   speakerScores?: SpeakerScoreEntry[];
@@ -144,7 +145,16 @@ export function calculate(f: number, value: any): Ballot {
           const n = Number(value.bonuses[i] || 0);
           return Number.isInteger(n) && n >= -5 && n <= 5 ? n : 0;
         })
-      : teams.map(() => 0);
+      : Array.isArray(value?.marks)
+        ? teams.map((_, i) => {
+            const row = value.marks[i];
+            const last =
+              Array.isArray(row) && row.length > STANDARD_CHECKLIST.length
+                ? Number(row[STANDARD_CHECKLIST.length] || 0)
+                : 0;
+            return Number.isInteger(last) && last >= -5 && last <= 5 ? last : 0;
+          })
+        : teams.map(() => 0);
 
     const marks = checked.map((ids, i) => [
       ...STANDARD_CHECKLIST.map((item) => (ids.includes(item.id) ? item.points : 0)),
@@ -163,6 +173,7 @@ export function calculate(f: number, value: any): Ballot {
       metric,
       marks,
       checked,
+      bonuses,
       teamFeedback,
       ...(cleanSpeakerScores ? { speakerScores: cleanSpeakerScores } : {}),
       reason,

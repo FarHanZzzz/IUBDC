@@ -1583,7 +1583,7 @@ function AvailabilitySection({
   slots: AvailabilitySlot[];
   followersCount?: number;
   busy: boolean;
-  onSave: (next: AvailabilitySlot[]) => Promise<void>;
+  onSave: (next: AvailabilitySlot[]) => Promise<boolean | void>;
 }) {
   const [list, setList] = useState<AvailabilitySlot[]>(slots);
   const [day, setDay] = useState<string>("Mon");
@@ -1606,24 +1606,38 @@ function AvailabilitySection({
       setMsg("You can list up to 10 free time slots.");
       return;
     }
+    const prev = list;
     const next = [...list, { day, from, to, note: note.trim().slice(0, 80) }];
     setList(next);
     setNote("");
-    playSuccess();
-    void onSave(next).then(() =>
-      setMsg(
-        followersCount > 0
-          ? `Free time saved — your ${followersCount} follower${followersCount === 1 ? "" : "s"} have been notified.`
-          : "Free time saved. Anyone who follows you will be notified of your available times.",
-      ),
-    );
+    void onSave(next).then((ok) => {
+      if (ok === false) {
+        setList(prev);
+        setMsg("Could not save free time. Please try again.");
+      } else {
+        playSuccess();
+        setMsg(
+          followersCount > 0
+            ? `Free time saved — your ${followersCount} follower${followersCount === 1 ? "" : "s"} have been notified.`
+            : "Free time saved. Anyone who follows you will be notified of your available times.",
+        );
+      }
+    });
   }
 
   function removeSlot(idx: number) {
-    playUnfollow();
+    const prev = list;
     const next = list.filter((_, i) => i !== idx);
     setList(next);
-    void onSave(next).then(() => setMsg("Updated."));
+    void onSave(next).then((ok) => {
+      if (ok === false) {
+        setList(prev);
+        setMsg("Could not update free time. Please try again.");
+      } else {
+        playUnfollow();
+        setMsg("Updated.");
+      }
+    });
   }
 
   return (
@@ -1878,7 +1892,7 @@ function FellowDebatersSection({
   fellows: FellowDebater[];
   myUid?: string;
   busy: boolean;
-  onFollow: (targetUid: string, follow: boolean) => Promise<void>;
+  onFollow: (targetUid: string, follow: boolean) => Promise<boolean | void>;
 }) {
   const [term, setTerm] = useState("");
   const [tab, setTab] = useState<"all" | "following" | "free" | "online">("all");
@@ -2150,8 +2164,8 @@ function AnnouncementSection({
 }: {
   me: Club["me"];
   announcements: ClubAnnouncement[];
-  onRefresh: () => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
+  onRefresh: () => Promise<boolean | void>;
+  onDelete: (id: string) => Promise<boolean | void>;
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -2388,7 +2402,7 @@ export function ClubPages({
     choose(JSON.parse(sessionStorage.getItem("draw:" + id) || "null"));
     num(getSaved().length);
   }, []);
-  async function send(data: any) {
+  async function send(data: any): Promise<boolean> {
     wait(true);
     tell("");
     try {
@@ -2409,8 +2423,10 @@ export function ClubPages({
       } else if (data.action === "register") {
         playSuccess();
       }
+      return true;
     } catch (e) {
       tell(e instanceof Error ? e.message : "Could not save.");
+      return false;
     } finally {
       wait(false);
     }
@@ -2556,7 +2572,8 @@ export function ClubPages({
                   e.preventDefault();
                   const d = Object.fromEntries(new FormData(e.currentTarget));
                   const rawEmail = String(d.email || "").trim();
-                  if (rawEmail) {
+                  const currentEmail = String(me?.email || "").trim().toLowerCase();
+                  if (rawEmail && rawEmail.toLowerCase() !== currentEmail) {
                     const gmail = validateGmail(rawEmail);
                     if (!gmail.ok) {
                       tell(gmail.error);

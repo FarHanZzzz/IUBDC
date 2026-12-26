@@ -388,16 +388,25 @@ export function BriefStudio({
     }
   }
 
+  const appliedSeedRef = useRef(-1);
   useEffect(() => {
-    if (!seed || seed.seq === lastSeq.current) return;
-    lastSeq.current = seed.seq;
-    setMotion(seed.motion);
-    setInfo(seed.info || "");
-    setShowInfo(!!seed.info);
-    if (seed.format === 0 || seed.format === 1 || seed.format === 2) {
-      setFormat(seed.format);
+    if (!seed) return;
+    if (seed.seq !== appliedSeedRef.current) {
+      appliedSeedRef.current = seed.seq;
+      setMotion(seed.motion);
+      setInfo(seed.info || "");
+      setShowInfo(!!seed.info);
+      if (seed.format === 0 || seed.format === 1 || seed.format === 2) {
+        setFormat(seed.format);
+      }
     }
-    if (seed.auto && aiReady === true && seed.motion.trim().length >= 3) {
+    if (
+      seed.auto &&
+      seed.seq !== lastSeq.current &&
+      aiReady === true &&
+      seed.motion.trim().length >= 3
+    ) {
+      lastSeq.current = seed.seq;
       void runBrief(
         seed.motion,
         seed.info || "",

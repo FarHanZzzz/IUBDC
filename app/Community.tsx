@@ -425,7 +425,7 @@ export function Account() {
     </div>
   );
 }
-type Send = (data: any) => Promise<void>;
+type Send = (data: any) => Promise<boolean | void>;
 export function Credentials({
   handle,
   send,
@@ -1134,18 +1134,30 @@ export function NotificationBell({
     }
   }
 
+  const clearTimerRef = useRef<number | undefined>(undefined);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearTimeout(clearTimerRef.current);
+    };
+  }, []);
+
   function clearAll() {
     if (!items.length || clearingAll) return;
     playClearAll();
     setClearingAll(true);
-    window.setTimeout(async () => {
+    clearTimeout(clearTimerRef.current);
+    clearTimerRef.current = window.setTimeout(async () => {
+      if (!mountedRef.current) return;
       setItems([]);
       setUnread(0);
       setClearingAll(false);
       try {
         await request("club", { action: "clearNotifications" });
       } catch {
-        void refresh(true);
+        if (mountedRef.current) void refresh(true);
       }
     }, 280);
   }
@@ -1548,7 +1560,7 @@ export function MemberProfileModal({
   uid: string;
   myUid?: string;
   onClose: () => void;
-  onFollow?: (targetUid: string, follow: boolean) => Promise<void>;
+  onFollow?: (targetUid: string, follow: boolean) => Promise<boolean | void>;
 }) {
   const [data, setData] = useState<MemberProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1582,7 +1594,8 @@ export function MemberProfileModal({
     else playUnfollow();
     setFollowBusy(true);
     try {
-      await onFollow(data.profile.uid, next);
+      const ok = await onFollow(data.profile.uid, next);
+      if (ok === false) return;
       setData((prev) =>
         prev
           ? {
@@ -3716,7 +3729,7 @@ export function Sessions({ club }: { club?: Club }) {
                     {r.verdict || r.ballot?.reason || "No decision submitted."}
                   </p>
                   {admin &&
-                    ["Awaiting ballot", "Decided"].includes(r.state) && (
+                    ["Awaiting ballot", "Decided", "Closed"].includes(r.state) && (
                       <details>
                         <summary>Manage ballot</summary>
                         <BallotForm

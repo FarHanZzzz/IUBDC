@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   type DB,
   Problem,
@@ -554,12 +555,19 @@ export async function club(db: DB, req: Request, d: any) {
                 (e) => e && e.toLowerCase() !== senderGmail.toLowerCase(),
               );
             if (bccEmails.length > 0) {
-              void sendGmail({
+              const mailPayload = {
                 to: senderGmail,
                 bcc: bccEmails,
                 subject: `IUBDC · ${me.display} is free to debate`,
                 text: `${me.display} (@${me.handle}) updated their available debate times on IUBDC:\n\n${body}\n\nVisit https://iubdc.vercel.app/profile to view their profile and set up a debate room.`,
-              }).catch(() => {});
+              };
+              try {
+                after(async () => {
+                  await sendGmail(mailPayload).catch(() => {});
+                });
+              } catch {
+                await sendGmail(mailPayload).catch(() => {});
+              }
             }
           }
         }
@@ -640,12 +648,20 @@ export async function club(db: DB, req: Request, d: any) {
           "Enter a name and select a format.",
         );
         const targetUid = op === "profile" ? uid : str(d.uid, 64);
+        const existingRow = (
+          await rows("SELECT email FROM members WHERE uid=$1", targetUid)
+        )[0];
+        const existingEmail = String(existingRow?.email || "").trim().toLowerCase();
         const rawEmail = str(d.email, 120);
         let email = "";
         if (rawEmail) {
-          const gmail = validateGmail(rawEmail);
-          check(gmail.ok, gmail.ok ? "" : gmail.error);
-          if (gmail.ok) email = gmail.email;
+          if (existingEmail && rawEmail.toLowerCase() === existingEmail) {
+            email = existingEmail;
+          } else {
+            const gmail = validateGmail(rawEmail);
+            check(gmail.ok, gmail.ok ? "" : gmail.error);
+            if (gmail.ok) email = gmail.email;
+          }
         }
         if (email) {
           const taken = (

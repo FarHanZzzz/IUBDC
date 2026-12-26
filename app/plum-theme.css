@@ -739,6 +739,10 @@ footer a:hover {
 /* Achievements Section */
 .achieveGroupPill.intl {
   background: #512851 !important;
+  color: #ffffff !important;
+  border: 1px solid #e7b170 !important;
+}
+.achieveGroupPill.intl svg {
   color: #e7b170 !important;
 }
 .achieveGroupPill.natl {
@@ -1855,5 +1859,216 @@ footer a:hover {
   .vetoCard {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+/* ===== Full-Site Audit Polish & Layout Fixes (Desktop + Mobile) ===== */
+
+/* 1. Format Guide / Select icon padding — prevent Book icon overlapping option text */
+.select > select {
+  padding-left: 38px !important;
+  padding-right: 34px !important;
+}
+
+/* 2. Setup CTA alignment & safe bottom spacing above floating Muted toggle */
+.prepGrid,
+.community {
+  padding-bottom: 84px !important;
+}
+.setupSummary .row {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+.setupSummary .row > button,
+.setupSummary .row > a {
+  min-height: 46px;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 10px 14px !important;
+  font-size: 0.88rem;
+}
+@media (max-width: 600px) {
+  .setupSummary .row {
+    grid-template-columns: 1fr !important;
+  }
+  .bgmToggle {
+    bottom: 12px !important;
+    right: 12px !important;
+    padding: 7px 11px !important;
+    font-size: 0.76rem !important;
+  }
+}
+
+/* 3. Mobile /debaters card overflow fix — zero horizontal clipping on 390px screens */
+.debaterGrid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)) !important;
+}
+.debaterCard {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+.debaterCardHead,
+.debaterQuickStats,
+.debaterCardFooter,
+.debaterAvailBlock {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.debaterCardHead strong,
+.debaterHandleLine {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+@media (max-width: 640px) {
+  .debaterGrid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .debaterCardFooter {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .debaterProfileBtn,
+  .debaterFollowBtn {
+    min-width: 0 !important;
+    width: 100% !important;
+    padding: 8px 10px !important;
+    font-size: 0.82rem !important;
+    white-space: nowrap;
+  }
+}
+
+/* 4. Super Admin Member Directory: crisp 40x40 avatars + fit 1280px desktop + stacked mobile cards */
+.directoryAvatar:not(.notifAvatar),
+.directoryAvatar:not(.notifAvatar) img {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  max-width: 40px !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+  flex: none !important;
+}
+.directoryAvatar.notifAvatar,
+.directoryAvatar.notifAvatar img {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  max-width: 28px !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+  flex: none !important;
+}
+.dirTable {
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.dirTable thead th,
+.dirTable tbody td {
+  padding: 9px 8px !important;
+  font-size: 0.81rem !important;
+}
+.dirEmailCell {
+  max-width: 190px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.dirActionsCell {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.dirActionsCell button {
+  padding: 5px 8px !important;
+  font-size: 0.75rem !important;
+  white-space: nowrap;
+}
+@media (max-width: 820px) {
+  .dirTableWrap {
+    border: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+  .dirTable,
+  .dirTable tbody,
+  .dirTable tr,
+  .dirTable td {
+    display: block !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .dirTable thead {
+    display: none !important;
+  }
+  .dirTable tbody {
+    display: grid !important;
+    gap: 10px !important;
+  }
+  .dirTable tbody tr {
+    background: #ffffff !important;
+    border: 1px solid #e4d9ed !important;
+    border-radius: 12px !important;
+    padding: 10px 12px !important;
+    box-shadow: 0 2px 8px rgba(81, 40, 81, 0.05);
+  }
+  .dirTable tbody td {
+    border-bottom: 0 !important;
+    padding: 4px 0 !important;
+    max-width: 100% !important;
+  }
+  .dirActionsCell {
+    margin-top: 6px;
+    padding-top: 8px !important;
+    border-top: 1px solid #f0e8f7 !important;
+  }
+}
+
+/* 5. Live Room: prevent BP 4-team overflow in .hall AND keep Clock/POI/Veto pinned at TOP on mobile/theater */
+.roomView .liveClockStrip {
+  order: -3 !important;
+}
+.roomView .poiFloorBar {
+  order: -2 !important;
+}
+.roomView .vetoPanel {
+  order: -1 !important;
+}
+.roomView .hall:has(.bpChamberBench) {
+  min-height: 610px !important;
+  height: auto !important;
+  padding-bottom: 18px !important;
+}
+.roomView .hall:has(.bpChamberBench) .bench {
+  top: 22% !important;
+  bottom: 3% !important;
+  gap: 8px !important;
+}
+.roomView .hall:has(.bpChamberBench) .bpChamberBench {
+  gap: 6px !important;
+}
+.roomView .hall:has(.bpChamberBench) .bpChamberTeamGroup {
+  padding: 6px 8px !important;
+  gap: 4px !important;
+}
+@media (max-width: 960px) {
+  .roomView .hall:has(.bpChamberBench) {
+    min-height: 0 !important;
+    height: auto !important;
+    display: grid !important;
+    gap: 12px !important;
+    padding: 14px !important;
+  }
+  .roomView .hall:has(.bpChamberBench) .judgeSeat,
+  .roomView .hall:has(.bpChamberBench) .bench,
+  .roomView .hall:has(.bpChamberBench) .floorClock {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
   }
 }

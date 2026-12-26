@@ -31,7 +31,9 @@ export async function GET(req: Request) {
       briefReady: !!(
         process.env.GEMINI_API_KEY?.trim() ||
         process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() ||
-        process.env.GROQ_API_KEY?.trim()
+        process.env.GROQ_API_KEY?.trim() ||
+        (process.env.IUBDC_FREE_GATEWAY === "1" &&
+          (process.env.VERCEL || process.env.AI_GATEWAY_API_KEY?.trim()))
       ),
       googleAuth: !!(
         process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
