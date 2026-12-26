@@ -259,7 +259,13 @@ function Popup({
   );
 }
 
-export default function Portal({ view }: { view: string }) {
+export default function Portal({
+  view,
+  homeExtra,
+}: {
+  view: string;
+  homeExtra?: ReactNode;
+}) {
   const [club, setClub] = useState<Club>();
   const [saved, updateSaved] = useState<string[]>([]);
   const [ready, loaded] = useState(false);
@@ -763,7 +769,10 @@ export default function Portal({ view }: { view: string }) {
     <>
       <Top view={view} name={s.name} me={club?.me} />
       {view === "" ? (
-        <Home me={club?.me} />
+        <>
+          <Home me={club?.me} />
+          {homeExtra}
+        </>
       ) : view === "motions" ? (
         <Library club={club} />
       ) : !club ? (
