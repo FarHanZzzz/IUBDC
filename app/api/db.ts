@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS iubdc.members(
  availability jsonb NOT NULL DEFAULT '[]'::jsonb,
  reset_hash text, reset_expires timestamptz, reset_requested timestamptz,
  created timestamptz DEFAULT now(), last_login timestamptz, logins integer DEFAULT 0,
- CHECK((role='super')=(handle='iubdc'))
+ CHECK(handle<>'iubdc' OR role='super')
 );
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT '';
 ALTER TABLE iubdc.members ADD COLUMN IF NOT EXISTS avatar bytea;
