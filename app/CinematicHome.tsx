@@ -12,6 +12,7 @@ import {
   useTransform,
 } from "framer-motion";
 import {
+  ArrowDown,
   ArrowRight,
   Award,
   BookOpen,
@@ -163,32 +164,62 @@ export default function CinematicHome({
   me?: { handle?: string; name?: string; role?: string } | null;
 }) {
   const heroRef = useRef<HTMLElement | null>(null);
+  const manifestoRef = useRef<HTMLElement | null>(null);
   const reduce = useReducedMotion();
 
-  // Scroll-driven multi-layer parallax for Socrates Hero
+  // Scroll-driven multi-plane 3D parallax for Hero
   const { scrollYProgress: heroScroll } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
-  const socratesScrollY = useTransform(heroScroll, [0, 1], [0, 76]);
-  const socratesScale = useTransform(heroScroll, [0, 1], [1.02, 1.11]);
-  const ghostY = useTransform(heroScroll, [0, 1], [0, -44]);
-  const copyY = useTransform(heroScroll, [0, 1], [0, -22]);
-  const copyOpacity = useTransform(heroScroll, [0, 0.85], [1, 0.35]);
+  const bgScrollY = useTransform(heroScroll, [0, 1], [0, 90]);
+  const bgScale = useTransform(heroScroll, [0, 1], [1.06, 1.16]);
+  const backWordY = useTransform(heroScroll, [0, 1], [0, 56]);
+  const bustScrollY = useTransform(heroScroll, [0, 1], [0, 26]);
+  const bustScale = useTransform(heroScroll, [0, 1], [1, 1.06]);
+  const frontWordY = useTransform(heroScroll, [0, 1], [0, -34]);
+  const ghostY = useTransform(heroScroll, [0, 1], [0, -40]);
+  const hudOpacity = useTransform(heroScroll, [0, 0.78], [1, 0.15]);
 
-  // Subtle mouse-responsive parallax around Socrates (desktop fine-pointer)
+  // True 3D desktop mouse tilt & multi-plane depth separation
   const rawMouseX = useMotionValue(0);
   const rawMouseY = useMotionValue(0);
-  const socratesMouseX = useSpring(rawMouseX, { stiffness: 120, damping: 24 });
-  const socratesMouseY = useSpring(rawMouseY, { stiffness: 120, damping: 24 });
+  const smoothX = useSpring(rawMouseX, { stiffness: 110, damping: 22 });
+  const smoothY = useSpring(rawMouseY, { stiffness: 110, damping: 22 });
+
+  const stageRotateY = useTransform(smoothX, [-0.5, 0.5], [-6.5, 6.5]);
+  const stageRotateX = useTransform(smoothY, [-0.5, 0.5], [4.5, -4.5]);
+  const backWordX = useTransform(smoothX, [-0.5, 0.5], [14, -14]);
+  const bustMouseX = useTransform(smoothX, [-0.5, 0.5], [-10, 10]);
+  const bustMouseY = useTransform(smoothY, [-0.5, 0.5], [-7, 7]);
+  const frontWordX = useTransform(smoothX, [-0.5, 0.5], [-24, 24]);
+
+  // Scroll-driven 3D perspective emergence for Section 2 (Manifesto + subtle club photo)
+  const { scrollYProgress: manifestoScroll } = useScroll({
+    target: manifestoRef,
+    offset: ["start end", "end start"],
+  });
+  const clubBgY = useTransform(manifestoScroll, [0, 1], [-46, 46]);
+  const clubBgScale = useTransform(manifestoScroll, [0, 1], [1.08, 1.0]);
+  const manifestoRotateX = useTransform(
+    manifestoScroll,
+    [0, 0.36, 0.72, 1],
+    [12, 0, 0, -5],
+  );
+  const manifestoScale = useTransform(
+    manifestoScroll,
+    [0, 0.36, 1],
+    [0.95, 1, 0.99],
+  );
+  const manifestoY = useTransform(manifestoScroll, [0, 0.36], [42, 0]);
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     if (reduce || !heroRef.current) return;
     const rect = heroRef.current.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    rawMouseX.set(nx * -18);
-    rawMouseY.set(ny * -12);
+    rawMouseX.set(nx);
+    rawMouseY.set(ny);
   };
 
   const handleHeroMouseLeave = () => {
@@ -234,208 +265,254 @@ export default function CinematicHome({
       <ScrollProgressLine />
       <AdaptiveCursor />
 
-      {/* ACT 1 — SOCRATES & THE ART OF DEBATE HERO */}
-      <section
-        ref={heroRef}
-        className="cinemaHero"
-        onMouseMove={handleHeroMouseMove}
-        onMouseLeave={handleHeroMouseLeave}
-        aria-label="IUB Debate Club hero"
-      >
-        <div className="cinemaHeroFrame">
-          {/* Layer 1: Monumental Classical Marble Socrates with Scroll + Mouse Parallax */}
+      {/* CONTINUOUS DARK PLUM 3D OPENING UNIVERSE (ACT 1 + ACT 2 BLENDED SEAMLESSLY) */}
+      <div className="cinemaDarkStage">
+        {/* ACT 1 — TRUE 3D LAYERED SOCRATES HERO */}
+        <section
+          ref={heroRef}
+          className="cinemaHero3D"
+          onMouseMove={handleHeroMouseMove}
+          onMouseLeave={handleHeroMouseLeave}
+          aria-label="IUB Debate Club hero"
+        >
+          {/* Plane 0: Sunlit Classical Arch Backdrop */}
           <motion.div
-            className="cinemaHeroSculptureLayer"
-            style={
-              reduce
-                ? undefined
-                : {
-                    y: socratesScrollY,
-                    scale: socratesScale,
-                    x: socratesMouseX,
-                  }
-            }
+            className="hero3dBackdrop"
+            style={reduce ? undefined : { y: bgScrollY, scale: bgScale }}
             aria-hidden="true"
           >
-            <motion.img
-              src="/socrates-hero.webp"
+            <img
+              src="/socrates-backdrop.webp"
               alt=""
-              className="cinemaHeroSculptureImg"
-              style={reduce ? undefined : { y: socratesMouseY }}
               loading="eager"
               fetchPriority="high"
             />
           </motion.div>
 
-          {/* Subtle Atmospheric Depth, Editorial Grain & Legibility Vignette */}
+          {/* Film grain & seamless bottom blend into Section 2 */}
           <div className="cinemaNoise" aria-hidden="true" />
-          <div className="cinemaHeroVignette" aria-hidden="true" />
+          <div className="hero3dAtmosphere" aria-hidden="true" />
 
-          {/* Layer 2: Midground Architectural Watermark Moving at Intermediate Speed */}
+          {/* Ghost Watermark Across Upper Arch */}
           <motion.div
-            className="cinemaHeroGhost"
+            className="hero3dGhost"
             style={reduce ? undefined : { y: ghostY }}
             aria-hidden="true"
           >
             <span>ELENCHUS</span>
           </motion.div>
 
-          {/* Layer 3: Foreground Editorial Typography & Magnetic CTAs */}
-          <motion.div
-            className="wrap cinemaHeroContent"
-            style={reduce ? undefined : { y: copyY, opacity: copyOpacity }}
-          >
-            <div className="cinemaHeroLeftStack">
-              <div className="homeEyebrow">
-                <span className="homeRule" aria-hidden="true" />
-                IUBDC · Independent University, Bangladesh
-              </div>
+          {/* Top Eyebrow */}
+          <div className="wrap hero3dTopBar">
+            <div className="homeEyebrow">
+              <span className="homeRule" aria-hidden="true" />
+              IUBDC · Independent University, Bangladesh
+            </div>
+          </div>
 
-              <div className="cinemaHeroTitleCol">
-                <h1 className="cinemaHeroHeadline">
-                  <WordsPullUp text="Take the floor" immediate />
-                </h1>
-                <motion.p
-                  className="cinemaHeroSubline"
-                  initial={reduce ? false : { y: 18, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{
-                    delay: 0.28,
-                    duration: 0.78,
-                    ease: EASE_EDITORIAL,
-                  }}
-                >
-                  In the spirit of <em>Socratic inquiry</em>.
-                </motion.p>
-                <motion.p
-                  className="homeLead cinemaHeroLead"
-                  initial={reduce ? false : { y: 18, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{
-                    delay: 0.38,
-                    duration: 0.8,
-                    ease: EASE_EDITORIAL,
-                  }}
-                >
-                  Home of Bangladesh’s first Asian Open Champions. Explore{" "}
-                  {count(stats.size)} tournament motions, build grounded
-                  research briefs, and debate in live Judge-led parliamentary
-                  chambers.
-                </motion.p>
-              </div>
-
+          {/* 3D Perspective Sandwich: "Take" (Behind) -> Socrates Bust (Middle) -> "the floor" (Front) */}
+          <div className="hero3dStagePerspective">
+            <motion.div
+              className="hero3dStage"
+              style={
+                reduce
+                  ? undefined
+                  : { rotateX: stageRotateX, rotateY: stageRotateY }
+              }
+            >
+              {/* Plane 1: Giant "Take" tucked behind Socrates' head */}
               <motion.div
-                className="cinemaHeroActionsRow"
-                initial={reduce ? false : { y: 20, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{
-                  delay: 0.48,
-                  duration: 0.8,
-                  ease: EASE_EDITORIAL,
-                }}
+                className="hero3dWordBack"
+                style={reduce ? undefined : { x: backWordX, y: backWordY }}
+                aria-hidden="true"
               >
-                {me ? (
-                  <div className="cinemaHeroCtaStack">
-                    <MagneticWrap>
-                      <Link
-                        className="cinemaPillCta isGold"
-                        href="/setup"
-                        data-cursor="Debate"
-                      >
-                        <Mic size={16} />
-                        <span>Enter live chamber</span>
-                        <span className="cinemaPillArrow" aria-hidden="true">
-                          <ArrowRight size={15} />
-                        </span>
-                      </Link>
-                    </MagneticWrap>
-                    <MagneticWrap>
-                      <Link
-                        className="cinemaPillCta isGlass"
-                        href="/motions"
-                        data-cursor="Explore"
-                      >
-                        <LibraryBig size={16} />
-                        <span>Motion library &amp; prep</span>
-                        <span className="cinemaPillArrow" aria-hidden="true">
-                          <ArrowRight size={15} />
-                        </span>
-                      </Link>
-                    </MagneticWrap>
-                  </div>
-                ) : (
-                  <div className="cinemaHeroCtaStack">
-                    <MagneticWrap>
-                      <Link
-                        className="cinemaPillCta isGold"
-                        href="/profile"
-                        data-cursor="Join"
-                      >
-                        <LogIn size={16} />
-                        <span>Sign in to join IUBDC</span>
-                        <span className="cinemaPillArrow" aria-hidden="true">
-                          <ArrowRight size={15} />
-                        </span>
-                      </Link>
-                    </MagneticWrap>
-                    <MagneticWrap>
-                      <Link
-                        className="cinemaPillCta isGlass"
-                        href="/motions"
-                        data-cursor="Explore"
-                      >
-                        <LibraryBig size={16} />
-                        <span>Motion library &amp; prep</span>
-                        <span className="cinemaPillArrow" aria-hidden="true">
-                          <ArrowRight size={15} />
-                        </span>
-                      </Link>
-                    </MagneticWrap>
-                  </div>
-                )}
+                <WordsPullUp text="Take" immediate />
               </motion.div>
 
-              <motion.dl
-                className="homeMetrics cinemaHeroMetrics"
-                aria-label="Club overview"
-                initial={reduce ? false : { y: 16, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.58, duration: 0.75, ease: EASE_SMOOTH }}
+              {/* Plane 2: Monumental Transparent Socrates Bust Cutout */}
+              <motion.div
+                className="hero3dBustWrap"
+                style={
+                  reduce
+                    ? undefined
+                    : {
+                        x: bustMouseX,
+                        y: bustScrollY,
+                        scale: bustScale,
+                      }
+                }
               >
-                <div>
-                  <dt>Archive motions</dt>
-                  <dd>
-                    <CountUp to={stats.size} separator="," duration={1.15} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>International milestone</dt>
-                  <dd>UADC Asian Open Champions</dd>
-                </div>
-                <div>
-                  <dt>Debate formats</dt>
-                  <dd>Quick Duel · AP · BP</dd>
-                </div>
-              </motion.dl>
-            </div>
-          </motion.div>
-        </div>
-      </section>
+                <motion.img
+                  src="/socrates-bust.webp"
+                  alt="Classical marble sculpture of Socrates"
+                  className="hero3dBustImg"
+                  style={reduce ? undefined : { y: bustMouseY }}
+                  initial={reduce ? false : { opacity: 0, scale: 0.94, y: 24 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ duration: 0.95, ease: EASE_EDITORIAL }}
+                  loading="eager"
+                  fetchPriority="high"
+                />
+              </motion.div>
 
-      <div className="homeCanvas cinemaCanvas">
-        <main className="wrap homeMain cinemaMain">
-          {/* ACT 2 — SOCRATIC PHILOSOPHY / ABOUT IUBDC (Adapted from Prisma About + ScrollTextReveal) */}
-          <section
-            className="socraticSection"
-            aria-label="Philosophy of IUB Debate Club"
+              {/* Plane 3: Giant Sweeping Italic "the floor" IN FRONT OF Socrates */}
+              <motion.div
+                className="hero3dWordFront"
+                style={reduce ? undefined : { x: frontWordX, y: frontWordY }}
+                aria-hidden="true"
+              >
+                <WordsPullUp text="the floor" delayOffset={0.18} immediate />
+              </motion.div>
+
+              {/* Accessible H1 for screen readers & SEO */}
+              <h1 className="srOnlyHeading">
+                Take the floor — IUB Debate Club
+              </h1>
+            </motion.div>
+          </div>
+
+          {/* Bottom Editorial HUD: Manifesto + Magnetic Pill CTAs (Left) & Glass Metrics Box (Right) */}
+          <motion.div
+            className="wrap hero3dBottomBar"
+            style={reduce ? undefined : { opacity: hudOpacity }}
           >
-            <SpotlightCard as="div" theme="dark" className="socraticCard">
-              <div className="cinemaNoise socraticNoise" aria-hidden="true" />
-              <span className="socraticKicker">
-                The Socratic Tradition · IUB Debate Club
-              </span>
+            <motion.div
+              className="hero3dBottomLeft"
+              initial={reduce ? false : { y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.42, duration: 0.8, ease: EASE_EDITORIAL }}
+            >
+              <p className="hero3dStatement">
+                WE BELIEVE DEBATE IS NOT JUST SPEECH; IT’S A DISCIPLINE OF
+                REASON, EVIDENCE, AND COURAGEOUS INQUIRY.
+              </p>
 
-              <div className="socraticHeadline">
+              {me ? (
+                <div className="cinemaHeroCtaStack">
+                  <MagneticWrap>
+                    <Link
+                      className="cinemaPillCta isGold"
+                      href="/setup"
+                      data-cursor="Debate"
+                    >
+                      <Mic size={16} />
+                      <span>Enter live chamber</span>
+                      <span className="cinemaPillArrow" aria-hidden="true">
+                        <ArrowRight size={15} />
+                      </span>
+                    </Link>
+                  </MagneticWrap>
+                  <MagneticWrap>
+                    <Link
+                      className="cinemaPillCta isGlass"
+                      href="/motions"
+                      data-cursor="Explore"
+                    >
+                      <LibraryBig size={16} />
+                      <span>Motion library &amp; prep</span>
+                      <span className="cinemaPillArrow" aria-hidden="true">
+                        <ArrowRight size={15} />
+                      </span>
+                    </Link>
+                  </MagneticWrap>
+                </div>
+              ) : (
+                <div className="cinemaHeroCtaStack">
+                  <MagneticWrap>
+                    <Link
+                      className="cinemaPillCta isGold"
+                      href="/profile"
+                      data-cursor="Join"
+                    >
+                      <LogIn size={16} />
+                      <span>Sign in to join IUBDC</span>
+                      <span className="cinemaPillArrow" aria-hidden="true">
+                        <ArrowRight size={15} />
+                      </span>
+                    </Link>
+                  </MagneticWrap>
+                  <MagneticWrap>
+                    <Link
+                      className="cinemaPillCta isGlass"
+                      href="/motions"
+                      data-cursor="Explore"
+                    >
+                      <LibraryBig size={16} />
+                      <span>Motion library &amp; prep</span>
+                      <span className="cinemaPillArrow" aria-hidden="true">
+                        <ArrowRight size={15} />
+                      </span>
+                    </Link>
+                  </MagneticWrap>
+                </div>
+              )}
+            </motion.div>
+
+            <motion.dl
+              className="hero3dMetricsCard"
+              aria-label="Club overview"
+              initial={reduce ? false : { y: 20, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.54, duration: 0.8, ease: EASE_SMOOTH }}
+            >
+              <div className="hero3dMetricPrimary">
+                <dd>
+                  <CountUp to={stats.size} separator="," duration={1.15} />
+                </dd>
+                <dt>Archive motions</dt>
+              </div>
+              <div className="hero3dMetricDivider" aria-hidden="true" />
+              <div className="hero3dMetricStack">
+                <div>
+                  <dd>UADC Asian Open Champions</dd>
+                  <dt>International milestone</dt>
+                </div>
+                <div>
+                  <dd>Quick Duel · AP · BP</dd>
+                  <dt>Debate formats</dt>
+                </div>
+              </div>
+            </motion.dl>
+          </motion.div>
+        </section>
+
+        {/* ACT 2 — SEAMLESSLY BLENDED 3D CLUB MANIFESTO (Subtle Authentic Club Photo Backdrop, No Socratic Tradition Pill) */}
+        <section
+          ref={manifestoRef}
+          className="blendedManifestoSection"
+          aria-label="Philosophy of IUB Debate Club"
+        >
+          {/* Subtle Authentic Club Photograph from Google Drive Blending Into Deep Plum */}
+          <motion.div
+            className="blendedClubBgWrap"
+            style={reduce ? undefined : { y: clubBgY, scale: clubBgScale }}
+            aria-hidden="true"
+          >
+            <img
+              src="/events/iftaar-community.webp"
+              alt=""
+              className="blendedClubBgImg"
+              loading="eager"
+              decoding="async"
+            />
+          </motion.div>
+          <div className="blendedManifestoGlow" aria-hidden="true" />
+          <div className="cinemaNoise" aria-hidden="true" />
+
+          <div className="wrap blendedManifestoPerspective">
+            <motion.div
+              className="blendedManifestoInner"
+              style={
+                reduce
+                  ? undefined
+                  : {
+                      rotateX: manifestoRotateX,
+                      scale: manifestoScale,
+                      y: manifestoY,
+                    }
+              }
+            >
+              <div className="blendedManifestoHeadline">
                 <WordsPullUpMultiStyle
                   segments={[
                     { text: "Where rigorous inquiry meets" },
@@ -451,12 +528,36 @@ export default function CinematicHome({
               </div>
 
               <ScrollTextReveal
-                className="socraticLead"
+                className="blendedManifestoLead"
                 text="Founded at Independent University, Bangladesh, IUBDC trains speakers who examine every claim under pressure, test opposing worldviews with intellectual honesty, and persuade through disciplined logic. Across 46,573 tournament motions, live Judge-led chambers, and open campus dialogue, every speech sharpens how we think."
               />
-            </SpotlightCard>
-          </section>
 
+              <div
+                className="blendedMilestonePill"
+                aria-label="Club highlights"
+              >
+                <span>1st Asian Open Title</span>
+                <i aria-hidden="true" />
+                <span>{count(stats.size)} Motions</span>
+                <i aria-hidden="true" />
+                <span>Live Judge-Led Chambers</span>
+              </div>
+
+              <a
+                href="#platform"
+                className="blendedScrollCue"
+                data-cursor="Explore"
+              >
+                <span>Scroll to explore</span>
+                <ArrowDown size={15} />
+              </a>
+            </motion.div>
+          </div>
+        </section>
+      </div>
+
+      <div className="homeCanvas cinemaCanvas" id="platform">
+        <main className="wrap homeMain cinemaMain">
           {/* ACT 3 — THE CLUB PLATFORM (Live Chamber + Numbered 01 / 02 / 03 Pillars) */}
           <section
             className="editorialSection"
