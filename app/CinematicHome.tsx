@@ -1341,56 +1341,6 @@ export default function CinematicHome({
                 })}
               </div>
             </div>
-
-            {/* QClay #awards-style Hairline Recognition Ledger */}
-            <div className="qclayAwardsLedger">
-              <div className="qclayLedgerHead">
-                <span className="qclayMonoBadge light">
-                  RECOGNITION LEDGER ↓
-                </span>
-                <span className="qclayLedgerHint">
-                  Click any milestone to spotlight its poster above
-                </span>
-              </div>
-              <HairlineDraw tone="light" />
-              {ACHIEVEMENTS.map((item) => {
-                const isSelected = item.id === activeAch.id;
-                return (
-                  <div key={item.id} className="qclayLedgerRowWrap">
-                    <button
-                      type="button"
-                      className={`qclayLedgerRow ${isSelected ? "isSelected" : ""}`}
-                      onClick={() => selectAchievement(item.id, true)}
-                      data-cursor="View"
-                    >
-                      <span className="qclayLedgerAccent" aria-hidden="true" />
-                      <span className="qclayLedgerYear">{item.year}</span>
-                      <span className="qclayLedgerBadge">
-                        <MilestoneIcon kind={item.icon} />
-                      </span>
-                      <span className="qclayLedgerMain">
-                        <strong>{item.title}</strong>
-                        <small>
-                          {item.tier} · {item.location}
-                        </small>
-                      </span>
-                      <span className="qclayLedgerHonor">
-                        <span
-                          className={`qclayLedgerHonorPill is-${item.tier.toLowerCase()}`}
-                        >
-                          {item.honor}
-                        </span>
-                        <small>{item.speakers}</small>
-                      </span>
-                      <span className="qclayLedgerArrow" aria-hidden="true">
-                        <ArrowUpRight size={17} />
-                      </span>
-                    </button>
-                    <HairlineDraw tone="light" />
-                  </div>
-                );
-              })}
-            </div>
           </section>
 
           {/* ACT 5 — QCLAY #WORKS STICKY-LEFT-RAIL ASYMMETRIC CLUB GALLERY */}
