@@ -416,3 +416,134 @@ export function ParallaxFrame({
     </motion.div>
   );
 }
+
+/**
+ * QClay-inspired 1px hairline rule that draws across horizontally on enter.
+ */
+export function HairlineDraw({
+  tone = "light",
+  className = "",
+}: {
+  tone?: "light" | "dark";
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: "some" });
+  const reduce = useReducedMotion();
+
+  return (
+    <motion.div
+      ref={ref}
+      aria-hidden="true"
+      className={`qclayHairline is-${tone} ${className}`.trim()}
+      initial={reduce ? false : { scaleX: 0 }}
+      animate={inView ? { scaleX: 1 } : { scaleX: 0 }}
+      transition={{ duration: 0.9, ease: EASE_EDITORIAL }}
+    />
+  );
+}
+
+/**
+ * QClay-inspired staggered blur-to-sharp word reveal for editorial copy.
+ */
+export function BlurWordReveal({
+  text,
+  className = "",
+}: {
+  text: string;
+  className?: string;
+}) {
+  const ref = useRef<HTMLParagraphElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: "some" });
+  const reduce = useReducedMotion();
+  const words = text.split(" ").filter(Boolean);
+
+  if (reduce) {
+    return <p className={className}>{text}</p>;
+  }
+
+  return (
+    <p ref={ref} className={className}>
+      {words.map((word, i) => (
+        <motion.span
+          key={`${word}-${i}`}
+          className="qclayBlurWord"
+          initial={{ opacity: 0, filter: "blur(7px)", y: 8 }}
+          animate={
+            inView
+              ? { opacity: 1, filter: "blur(0px)", y: 0 }
+              : { opacity: 0, filter: "blur(7px)", y: 8 }
+          }
+          transition={{
+            delay: Math.min(i * 0.025, 0.55),
+            duration: 0.55,
+            ease: EASE_SMOOTH,
+          }}
+        >
+          {word}{" "}
+        </motion.span>
+      ))}
+    </p>
+  );
+}
+
+/**
+ * QClay-inspired signature luminous V-shaped scroll curtain transitioning
+ * smoothly from the dark Deep Plum showcase into the Light Lavender canvas.
+ */
+export function QClayLightCurtain() {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+
+  const y = useTransform(scrollYProgress, [0, 0.65], [70, 0]);
+  const scaleY = useTransform(scrollYProgress, [0, 0.65], [0.55, 1.05]);
+  const glowOpacity = useTransform(
+    scrollYProgress,
+    [0, 0.38, 0.82],
+    [0.35, 1, 0.85],
+  );
+
+  return (
+    <div ref={ref} className="qclayCurtainStage" aria-hidden="true">
+      <motion.div
+        className="qclayCurtainGlow"
+        style={reduce ? undefined : { opacity: glowOpacity, y }}
+      />
+      <motion.svg
+        className="qclayCurtainSvg"
+        viewBox="0 0 1440 240"
+        preserveAspectRatio="none"
+        style={reduce ? undefined : { scaleY }}
+      >
+        <defs>
+          <linearGradient id="qclayRimGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#d18279" stopOpacity="0.92" />
+            <stop offset="50%" stopColor="#e7b170" stopOpacity="1" />
+            <stop offset="100%" stopColor="#d18279" stopOpacity="0.92" />
+          </linearGradient>
+          <filter id="qclayRimBlur" x="-10%" y="-40%" width="120%" height="180%">
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
+        </defs>
+        {/* Warm Gold / Coral Luminous Rim Glow */}
+        <path
+          d="M0,18 Q360,210 720,210 Q1080,210 1440,18 L1440,240 L0,240 Z"
+          fill="none"
+          stroke="url(#qclayRimGrad)"
+          strokeWidth="26"
+          filter="url(#qclayRimBlur)"
+          opacity="0.85"
+        />
+        {/* Crisp Light Lavender Curtain Fill Rising Into Next Section */}
+        <path
+          d="M0,34 Q360,216 720,216 Q1080,216 1440,34 L1440,240 L0,240 Z"
+          fill="#f4f1fa"
+        />
+      </motion.svg>
+    </div>
+  );
+}

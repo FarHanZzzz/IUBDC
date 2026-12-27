@@ -504,19 +504,19 @@ export function Foot({ me }: { me?: Club["me"] }) {
         </div>
 
         <div className="footCol footContacts">
-          <span className="footLabel">Contact details</span>
-          <a href="tel:01997423307">
-            <Phone size={15} />
+          <span className="footLabel">Club leadership</span>
+          <span className="footLoc">
+            <Crown size={15} />
             <span>
-              <strong>President</strong> · Namira Nisa · 01997423307
+              <strong>President</strong> · Namira Nisa
             </span>
-          </a>
-          <a href="tel:01307726701">
-            <Phone size={15} />
+          </span>
+          <span className="footLoc">
+            <Award size={15} />
             <span>
-              <strong>Vice President</strong> · Farhan Sadeque · 01307726701
+              <strong>Vice President</strong> · Farhan Sadeque
             </span>
-          </a>
+          </span>
         </div>
 
         <div

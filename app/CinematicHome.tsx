@@ -14,11 +14,12 @@ import {
 import {
   ArrowDown,
   ArrowRight,
+  ArrowUpRight,
   Award,
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
+  Compass,
   Crown,
   Gavel,
   Globe,
@@ -26,28 +27,36 @@ import {
   LogIn,
   Medal,
   Mic,
-  Timer,
+  Scale,
   Trophy,
   Users,
   X,
 } from "lucide-react";
 import stats from "./stats.json";
-import { count, themes } from "./library";
-import { CountUp, SpotlightCard, SpotlightLink } from "./ReactBits";
+import { count } from "./library";
+import { CountUp } from "./ReactBits";
 import {
   AdaptiveCursor,
+  BlurWordReveal,
   EASE_EDITORIAL,
   EASE_SMOOTH,
   FeatureCardReveal,
+  HairlineDraw,
   MagneticWrap,
   ParallaxFrame,
+  QClayLightCurtain,
   ScrollProgressLine,
   ScrollTextReveal,
   WordsPullUp,
   WordsPullUpMultiStyle,
 } from "./MotionPrimitives";
 
-type GalleryCategory = "All" | "Debate Events" | "Women's Day" | "Iftaar";
+type GalleryCategory =
+  | "All"
+  | "Awards & Finals"
+  | "Debate Events"
+  | "Women's Day"
+  | "Iftaar";
 
 interface GalleryPhoto {
   id: string;
@@ -55,31 +64,257 @@ interface GalleryPhoto {
   title: string;
   category: Exclude<GalleryCategory, "All">;
   caption: string;
-  span: "wide" | "tall" | "standard";
+  span: "feature" | "tall" | "standard";
   objectPosition: string;
   parallaxOffset: number;
 }
 
+interface AchievementMilestone {
+  id: string;
+  tabLabel: string;
+  year: string;
+  tier: "International" | "National";
+  shortTitle: string;
+  title: string;
+  honor: string;
+  location: string;
+  speakers: string;
+  desc: string;
+  photo: string;
+  photoPosition: string;
+  photoLabel: string;
+  icon: "crown" | "globe" | "award" | "medal";
+  isPoster?: boolean;
+}
+
+interface TopicFolio {
+  roman: string;
+  title: string;
+  artIndex?: number;
+  icon?: "compass" | "scale";
+  poeticLine: string;
+  accent: string;
+}
+
+const TOPIC_FOLIOS: TopicFolio[] = [
+  {
+    roman: "I",
+    title: "Politics",
+    artIndex: 0,
+    poeticLine:
+      "Where power is weighed against conscience, and the consent of the governed is put on trial.",
+    accent: "Statecraft & Civic Duty",
+  },
+  {
+    roman: "II",
+    title: "International Relations",
+    artIndex: 1,
+    poeticLine:
+      "Diplomacy, sovereignty, and the fragile treaties that hold nations back from the brink.",
+    accent: "Borders & Global Order",
+  },
+  {
+    roman: "III",
+    title: "Law",
+    artIndex: 2,
+    poeticLine:
+      "The quiet architecture of justice—where rights, precedent, and mercy meet under scrutiny.",
+    accent: "Justice & Jurisprudence",
+  },
+  {
+    roman: "IV",
+    title: "Economics",
+    artIndex: 3,
+    poeticLine:
+      "Scarcity, labour, and the unseen choices that decide who thrives and who is left behind.",
+    accent: "Markets & Human Welfare",
+  },
+  {
+    roman: "V",
+    title: "Philosophy",
+    icon: "compass",
+    poeticLine:
+      "The Socratic heart of debate: questioning duty, truth, freedom, and what makes a good life.",
+    accent: "Ethics & First Principles",
+  },
+  {
+    roman: "VI",
+    title: "Social Justice",
+    icon: "scale",
+    poeticLine:
+      "Giving voice to the unseen, testing old hierarchies, and asking what fairness truly demands.",
+    accent: "Dignity & Equality",
+  },
+];
+
+const ACHIEVEMENTS: AchievementMilestone[] = [
+  {
+    id: "atn-bangla-2026",
+    tabLabel: "ATN Bangla ’26",
+    year: "2026”",
+    tier: "National",
+    shortTitle: "ATN Bangla 2026",
+    title: "ATN Bangla Debate for Democracy",
+    honor: "National Runner-Up",
+    location: "Televised National Stage",
+    speakers: "IUBDC National Squad",
+    desc: "Under broadcast studio lights on Bangladesh’s foremost televised parliamentary stage, IUBDC stood in the grand final and lifted the Runner-Up trophy—carrying calm, reasoned civic argument into homes across the country.",
+    photo: "/achievements/atn-bangla-2026.webp",
+    photoPosition: "50% 50%",
+    photoLabel: "ATN Bangla Debate for Democracy 2026 · Runner-Up",
+    icon: "award",
+    isPoster: true,
+  },
+  {
+    id: "nsu-podium-2026",
+    tabLabel: "NSU Podium ’26",
+    year: "2026”",
+    tier: "National",
+    shortTitle: "NSU Podium 2026",
+    title: "NSU Podium 2026",
+    honor: "National Semi-Finalists",
+    location: "Team IUB 1 · Inter-Varsity",
+    speakers: "Aarham Khan & Senin Chowdhury",
+    desc: "Advancing through a fiercely contested inter-varsity field, Team IUB 1—Aarham Khan and Senin Chowdhury—earned a place in the Semi-Finals of NSU Podium 2026 with incisive structure and steady composure.",
+    photo: "/achievements/nsu-podium-2026.webp",
+    photoPosition: "50% 50%",
+    photoLabel: "NSU Podium 2026 · Team IUB 1 Semi-Finalists",
+    icon: "medal",
+    isPoster: true,
+  },
+  {
+    id: "fibonacci-2026",
+    tabLabel: "Fibonacci ’26",
+    year: "2026”",
+    tier: "International",
+    shortTitle: "Fibonacci Int’l",
+    title: "Fibonacci International",
+    honor: "Bronze Medal",
+    location: "International Honours",
+    speakers: "Farhan Sadeque",
+    desc: "Representing Independent University, Bangladesh on the international stage, Farhan Sadeque brought home the Bronze Medal at Fibonacci International—adding another proud chapter to IUBDC’s global standing.",
+    photo: "/achievements/fibonacci-2026.webp",
+    photoPosition: "50% 50%",
+    photoLabel: "Fibonacci International · Bronze Medal",
+    icon: "globe",
+    isPoster: true,
+  },
+  {
+    id: "shevolution-2026",
+    tabLabel: "SHEVOLUTION ’26",
+    year: "2026”",
+    tier: "National",
+    shortTitle: "SHEVOLUTION ’26",
+    title: "SHEVOLUTION 2026",
+    honor: "Grand Finalists (Novice)",
+    location: "Team IUB 2 · Grand Final",
+    speakers: "Ramisa Omar & Mahia Hussain",
+    desc: "Stepping onto the grand final floor with remarkable poise, Team IUB 2—Ramisa Omar and Mahia Hussain—claimed their place in the Grand Final of SHEVOLUTION 2026, embodying the next generation of IUBDC speakers.",
+    photo: "/achievements/shevolution-2026.webp",
+    photoPosition: "50% 50%",
+    photoLabel: "SHEVOLUTION 2026 · Team IUB 2 Grand Finalists",
+    icon: "medal",
+    isPoster: true,
+  },
+  {
+    id: "uadc-2018",
+    tabLabel: "UADC ’18",
+    year: "2018”",
+    tier: "International",
+    shortTitle: "UADC 2018",
+    title: "United Asian Debate Championship",
+    honor: "Asian Open Champions",
+    location: "Bandung, Indonesia",
+    speakers: "IUBDC Open Champions",
+    desc: "In Bandung, IUBDC became the first university from Bangladesh to claim the Asian Open Championship—proving that patient reasoning and steady poise can carry a campus voice across an entire continent.",
+    photo: "/achievements/grand-hall.webp",
+    photoPosition: "50% 45%",
+    photoLabel: "IUB Grand Auditorium · Closing & Award Ceremony",
+    icon: "crown",
+  },
+  {
+    id: "wudc-2024",
+    tabLabel: "WUDC ’24",
+    year: "2024”",
+    tier: "International",
+    shortTitle: "WUDC 2024",
+    title: "World University Debate Championship",
+    honor: "ESL Quarterfinalists",
+    location: "300+ Global Teams",
+    speakers: "Ahmad Tousif Jami & Zobayer Ahmed",
+    desc: "Among more than three hundred universities from across the world, Ahmad Tousif Jami and Zobayer Ahmed stood their ground through the ESL Quarterfinals—out-arguing Princeton, Columbia, Waterloo, Macquarie, and Victoria University of Wellington.",
+    photo: "/achievements/award-stage.webp",
+    photoPosition: "50% 38%",
+    photoLabel: "IUBDC Closing & Award Ceremony Stage",
+    icon: "globe",
+  },
+  {
+    id: "bdc-2022",
+    tabLabel: "BDC ’22",
+    year: "2022”",
+    tier: "National",
+    shortTitle: "BDC 2022",
+    title: "Bangladesh Debating Council Nationals",
+    honor: "National Champions · Best Speaker Sweep",
+    location: "Dhaka, Bangladesh",
+    speakers: "Ahmad Tousif Jami & Wasi Chowdhury",
+    desc: "Meeting BRAC University, IBA (University of Dhaka), and North South University on the national stage, Ahmad Tousif Jami and Wasi Chowdhury took the championship title, while Jami swept both Tournament and Final Round Best Speaker honours.",
+    photo: "/achievements/crest-presentation.webp",
+    photoPosition: "50% 24%",
+    photoLabel: "Official Award & Crest Presentation",
+    icon: "award",
+  },
+  {
+    id: "butex-2025",
+    tabLabel: "BUTEX ’25",
+    year: "2025”",
+    tier: "National",
+    shortTitle: "BUTEX 2025",
+    title: "BUTEX Entwine 3.0 Inter-Varsity",
+    honor: "National Runner-Up · 4th Best Speaker",
+    location: "National Inter-Varsity",
+    speakers: "Aarham Ferdous Khan & Senin Chowdhury",
+    desc: "Carrying forward a tradition of reaching grand finals year after year, Aarham Ferdous Khan and Senin Chowdhury finished as National Runner-Up, with Senin named 4th Best Speaker of the tournament.",
+    photo: "/achievements/debattle-squad.webp",
+    photoPosition: "50% 28%",
+    photoLabel: "IUBDC Tournament Squad & Adjudicators",
+    icon: "medal",
+  },
+];
+
+const HONOURS_2026 = ACHIEVEMENTS.filter((a) => a.isPoster);
+
 const CURATED_PHOTOS: GalleryPhoto[] = [
+  {
+    id: "grand-hall",
+    src: "/achievements/grand-hall.webp",
+    title: "Grand Auditorium — Closing & Award Ceremony",
+    category: "Awards & Finals",
+    caption:
+      "A packed IUB auditorium celebrating the grand finals and award presentations of DeBattle 2.0.",
+    span: "feature",
+    objectPosition: "50% 44%",
+    parallaxOffset: 16,
+  },
   {
     id: "debate-floor",
     src: "/events/debate-floor.webp",
     title: "DeBattle ’26 — Parliamentary Floor",
     category: "Debate Events",
     caption:
-      "A speaker takes the floor mid-round as the Opposition bench listens and the Adjudicator tracks clash and structure.",
+      "A speaker holds the floor mid-round as the Opposition bench listens and the Adjudicator tracks clash.",
     span: "tall",
     objectPosition: "50% 22%",
     parallaxOffset: 22,
   },
   {
-    id: "debate-chamber",
-    src: "/events/debate-chamber.webp",
-    title: "Clash of Departments — Live Chamber",
-    category: "Debate Events",
+    id: "award-stage",
+    src: "/achievements/award-stage.webp",
+    title: "Closing Ceremony Stage & Dignitaries",
+    category: "Awards & Finals",
     caption:
-      "Government and Opposition benches seated opposite the Adjudicator during inter-departmental parliamentary rounds at IUB.",
-    span: "wide",
+      "Faculty guests, tournament organizers, and IUBDC leadership on stage for the official awards ceremony.",
+    span: "standard",
     objectPosition: "50% 35%",
     parallaxOffset: -16,
   },
@@ -89,21 +324,43 @@ const CURATED_PHOTOS: GalleryPhoto[] = [
     title: "International Women’s Day — Podium Address",
     category: "Women's Day",
     caption:
-      "Addressing the IUB Multipurpose Hall from the IUBDC lectern during the club’s International Women’s Day dialogue.",
+      "Commanding the IUBDC lectern during the club’s International Women’s Day open dialogue.",
     span: "standard",
     objectPosition: "50% 20%",
-    parallaxOffset: 16,
+    parallaxOffset: 14,
   },
   {
-    id: "debate-auditorium",
-    src: "/events/debate-auditorium.webp",
-    title: "Opening Assembly — IUB Auditorium",
+    id: "crest-presentation",
+    src: "/achievements/crest-presentation.webp",
+    title: "Award & Crest Presentation",
+    category: "Awards & Finals",
+    caption:
+      "Honoring standout debaters and adjudicators on stage during the DeBattle closing ceremony.",
+    span: "tall",
+    objectPosition: "50% 22%",
+    parallaxOffset: 20,
+  },
+  {
+    id: "hall-ovation",
+    src: "/achievements/hall-ovation.webp",
+    title: "Finals Ovation in the Hall",
+    category: "Awards & Finals",
+    caption:
+      "Cheers and applause erupting across the auditorium as finalists and award recipients are announced.",
+    span: "standard",
+    objectPosition: "50% 32%",
+    parallaxOffset: -16,
+  },
+  {
+    id: "debate-chamber",
+    src: "/events/debate-chamber.webp",
+    title: "Clash of Departments — Live Chamber",
     category: "Debate Events",
     caption:
-      "Debaters and adjudicators gathered in the main auditorium preparing for the opening motion release.",
-    span: "tall",
-    objectPosition: "50% 25%",
-    parallaxOffset: 24,
+      "Government and Opposition benches seated opposite the Adjudicator during inter-departmental rounds.",
+    span: "feature",
+    objectPosition: "50% 35%",
+    parallaxOffset: 14,
   },
   {
     id: "womens-day-dialogue",
@@ -111,10 +368,21 @@ const CURATED_PHOTOS: GalleryPhoto[] = [
     title: "Open Floor Dialogue & Perspectives",
     category: "Women's Day",
     caption:
-      "Hands raised across the room during open floor engagement—inclusive, candid discourse beyond the formal round.",
+      "Hands raised across the room during open floor engagement—candid discourse beyond the formal round.",
     span: "standard",
     objectPosition: "50% 30%",
-    parallaxOffset: -18,
+    parallaxOffset: -14,
+  },
+  {
+    id: "debattle-squad",
+    src: "/achievements/debattle-squad.webp",
+    title: "DeBattle 2.0 — Club Squad & Organizers",
+    category: "Awards & Finals",
+    caption:
+      "IUBDC members, speakers, and volunteers gathered beneath the club banner after two intense days of debate.",
+    span: "standard",
+    objectPosition: "50% 28%",
+    parallaxOffset: 16,
   },
   {
     id: "iftaar-community",
@@ -122,21 +390,10 @@ const CURATED_PHOTOS: GalleryPhoto[] = [
     title: "Annual IUBDC Iftar Celebration",
     category: "Iftaar",
     caption:
-      "Current debaters, novices, and alumni coming together at Independent University, Bangladesh for the annual club Iftar.",
-    span: "wide",
+      "Current debaters, novices, and alumni coming together at Independent University, Bangladesh for our annual Iftar.",
+    span: "feature",
     objectPosition: "50% 42%",
     parallaxOffset: 14,
-  },
-  {
-    id: "debate-briefing",
-    src: "/events/debate-briefing.webp",
-    title: "Adjudication & Conduct Briefing",
-    category: "Debate Events",
-    caption:
-      "Setting expectations for respectful parliamentary conduct and constructive adjudication before round one.",
-    span: "standard",
-    objectPosition: "50% 24%",
-    parallaxOffset: -14,
   },
   {
     id: "womens-day-group",
@@ -145,18 +402,37 @@ const CURATED_PHOTOS: GalleryPhoto[] = [
     category: "Women's Day",
     caption:
       "Members, speakers, and guests celebrating women’s leadership and solidarity in Bangladeshi university debating.",
-    span: "wide",
+    span: "standard",
     objectPosition: "50% 25%",
-    parallaxOffset: 18,
+    parallaxOffset: -12,
+  },
+  {
+    id: "debate-briefing",
+    src: "/events/debate-briefing.webp",
+    title: "Adjudication & Conduct Briefing",
+    category: "Debate Events",
+    caption:
+      "Setting clear standards for respectful parliamentary conduct and constructive adjudication before round one.",
+    span: "standard",
+    objectPosition: "50% 24%",
+    parallaxOffset: 14,
   },
 ];
 
 const CATEGORIES: GalleryCategory[] = [
   "All",
+  "Awards & Finals",
   "Debate Events",
   "Women's Day",
   "Iftaar",
 ];
+
+function MilestoneIcon({ kind }: { kind: AchievementMilestone["icon"] }) {
+  if (kind === "crown") return <Crown size={18} />;
+  if (kind === "globe") return <Globe size={18} />;
+  if (kind === "award") return <Award size={18} />;
+  return <Medal size={18} />;
+}
 
 export default function CinematicHome({
   me,
@@ -227,9 +503,16 @@ export default function CinematicHome({
     rawMouseY.set(0);
   };
 
-  // Interactive Photo Showcase state
+  // QClay #offices-style Interactive Full-Bleed Achievements Stage
+  const [activeAchId, setActiveAchId] = useState<string>("uadc-2018");
+  const activeAch =
+    ACHIEVEMENTS.find((a) => a.id === activeAchId) || ACHIEVEMENTS[0];
+
+  // QClay #works-style Interactive Photo Showcase + Lightbox
   const [activeCategory, setActiveCategory] = useState<GalleryCategory>("All");
   const [lightboxId, setLightboxId] = useState<string | null>(null);
+  const [posterLightbox, setPosterLightbox] =
+    useState<AchievementMilestone | null>(null);
 
   const visiblePhotos =
     activeCategory === "All"
@@ -243,29 +526,35 @@ export default function CinematicHome({
     activePhotoIndex >= 0 ? visiblePhotos[activePhotoIndex] : null;
 
   useEffect(() => {
-    if (!activePhoto) return;
+    if (!activePhoto && !posterLightbox) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLightboxId(null);
-      if (e.key === "ArrowRight") {
-        const next = (activePhotoIndex + 1) % visiblePhotos.length;
-        setLightboxId(visiblePhotos[next].id);
+      if (e.key === "Escape") {
+        setLightboxId(null);
+        setPosterLightbox(null);
       }
-      if (e.key === "ArrowLeft") {
-        const prev =
-          (activePhotoIndex - 1 + visiblePhotos.length) % visiblePhotos.length;
-        setLightboxId(visiblePhotos[prev].id);
+      if (activePhoto) {
+        if (e.key === "ArrowRight") {
+          const next = (activePhotoIndex + 1) % visiblePhotos.length;
+          setLightboxId(visiblePhotos[next].id);
+        }
+        if (e.key === "ArrowLeft") {
+          const prev =
+            (activePhotoIndex - 1 + visiblePhotos.length) %
+            visiblePhotos.length;
+          setLightboxId(visiblePhotos[prev].id);
+        }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activePhoto, activePhotoIndex, visiblePhotos]);
+  }, [activePhoto, activePhotoIndex, visiblePhotos, posterLightbox]);
 
   return (
     <>
       <ScrollProgressLine />
       <AdaptiveCursor />
 
-      {/* CONTINUOUS DARK PLUM 3D OPENING UNIVERSE (ACT 1 + ACT 2 BLENDED SEAMLESSLY) */}
+      {/* CONTINUOUS DARK PLUM 3D + QCLAY VALUE UNIVERSE */}
       <div className="cinemaDarkStage">
         {/* ACT 1 — TRUE 3D LAYERED SOCRATES HERO */}
         <section
@@ -275,7 +564,6 @@ export default function CinematicHome({
           onMouseLeave={handleHeroMouseLeave}
           aria-label="IUB Debate Club hero"
         >
-          {/* Plane 0: Sunlit Classical Arch Backdrop */}
           <motion.div
             className="hero3dBackdrop"
             style={reduce ? undefined : { y: bgScrollY, scale: bgScale }}
@@ -289,11 +577,9 @@ export default function CinematicHome({
             />
           </motion.div>
 
-          {/* Film grain & seamless bottom blend into Section 2 */}
           <div className="cinemaNoise" aria-hidden="true" />
           <div className="hero3dAtmosphere" aria-hidden="true" />
 
-          {/* Ghost Watermark Across Upper Arch */}
           <motion.div
             className="hero3dGhost"
             style={reduce ? undefined : { y: ghostY }}
@@ -302,7 +588,6 @@ export default function CinematicHome({
             <span>ELENCHUS</span>
           </motion.div>
 
-          {/* Top Eyebrow */}
           <div className="wrap hero3dTopBar">
             <div className="homeEyebrow">
               <span className="homeRule" aria-hidden="true" />
@@ -310,7 +595,6 @@ export default function CinematicHome({
             </div>
           </div>
 
-          {/* 3D Perspective Sandwich: "Take" (Behind) -> Socrates Bust (Middle) -> "the floor" (Front) */}
           <div className="hero3dStagePerspective">
             <motion.div
               className="hero3dStage"
@@ -320,7 +604,6 @@ export default function CinematicHome({
                   : { rotateX: stageRotateX, rotateY: stageRotateY }
               }
             >
-              {/* Plane 1: Giant "Take" tucked behind Socrates' head */}
               <motion.div
                 className="hero3dWordBack"
                 style={reduce ? undefined : { x: backWordX, y: backWordY }}
@@ -329,7 +612,6 @@ export default function CinematicHome({
                 <WordsPullUp text="Take" immediate />
               </motion.div>
 
-              {/* Plane 2: Monumental Transparent Socrates Bust Cutout */}
               <motion.div
                 className="hero3dBustWrap"
                 style={
@@ -355,7 +637,6 @@ export default function CinematicHome({
                 />
               </motion.div>
 
-              {/* Plane 3: Giant Sweeping Italic "the floor" IN FRONT OF Socrates */}
               <motion.div
                 className="hero3dWordFront"
                 style={reduce ? undefined : { x: frontWordX, y: frontWordY }}
@@ -364,14 +645,12 @@ export default function CinematicHome({
                 <WordsPullUp text="the floor" delayOffset={0.18} immediate />
               </motion.div>
 
-              {/* Accessible H1 for screen readers & SEO */}
               <h1 className="srOnlyHeading">
                 Take the floor — IUB Debate Club
               </h1>
             </motion.div>
           </div>
 
-          {/* Bottom Editorial HUD: Manifesto + Magnetic Pill CTAs (Left) & Glass Metrics Box (Right) */}
           <motion.div
             className="wrap hero3dBottomBar"
             style={reduce ? undefined : { opacity: hudOpacity }}
@@ -383,8 +662,8 @@ export default function CinematicHome({
               transition={{ delay: 0.42, duration: 0.8, ease: EASE_EDITORIAL }}
             >
               <p className="hero3dStatement">
-                WE BELIEVE DEBATE IS NOT JUST SPEECH; IT’S A DISCIPLINE OF
-                REASON, EVIDENCE, AND COURAGEOUS INQUIRY.
+                AN ARGUMENT IS NOT A NOISE TO WIN A ROOM. IT IS A QUESTION HELD
+                TO THE LIGHT UNTIL ONLY WHAT ENDURES REMAINS.
               </p>
 
               {me ? (
@@ -476,13 +755,12 @@ export default function CinematicHome({
           </motion.div>
         </section>
 
-        {/* ACT 2 — SEAMLESSLY BLENDED 3D CLUB MANIFESTO (Subtle Authentic Club Photo Backdrop, No Socratic Tradition Pill) */}
+        {/* ACT 2 — SEAMLESSLY BLENDED 3D CLUB MANIFESTO (No Socratic Tradition Pill) */}
         <section
           ref={manifestoRef}
           className="blendedManifestoSection"
           aria-label="Philosophy of IUB Debate Club"
         >
-          {/* Subtle Authentic Club Photograph from Google Drive Blending Into Deep Plum */}
           <motion.div
             className="blendedClubBgWrap"
             style={reduce ? undefined : { y: clubBgY, scale: clubBgScale }}
@@ -515,13 +793,13 @@ export default function CinematicHome({
               <div className="blendedManifestoHeadline">
                 <WordsPullUpMultiStyle
                   segments={[
-                    { text: "Where rigorous inquiry meets" },
+                    { text: "Where honest questioning" },
                     {
-                      text: "the parliamentary floor.",
+                      text: "takes the parliamentary floor.",
                       className: "socraticItalic",
                     },
                     {
-                      text: "From questioning assumptions to Bangladesh’s first Asian Open title.",
+                      text: "From quiet inquiry to Bangladesh’s first Asian Open title.",
                     },
                   ]}
                 />
@@ -529,18 +807,18 @@ export default function CinematicHome({
 
               <ScrollTextReveal
                 className="blendedManifestoLead"
-                text="Founded at Independent University, Bangladesh, IUBDC trains speakers who examine every claim under pressure, test opposing worldviews with intellectual honesty, and persuade through disciplined logic. Across 46,573 tournament motions, live Judge-led chambers, and open campus dialogue, every speech sharpens how we think."
+                text="Socrates never asked a question merely to silence the person standing across from him. He asked because an unexamined belief is an unfinished life. At Independent University, Bangladesh, we gather in that same spirit—listening as closely as an orchestra tunes before its opening note, answering doubt with evidence, and learning that the truest measure of any conviction is whether it can withstand an equal mind. Across 46,573 motions and every chamber we open, a speech is never mere performance; it is the craft of thinking aloud with courage."
               />
 
-              <div
-                className="blendedMilestonePill"
-                aria-label="Club highlights"
-              >
-                <span>1st Asian Open Title</span>
-                <i aria-hidden="true" />
-                <span>{count(stats.size)} Motions</span>
-                <i aria-hidden="true" />
-                <span>Live Judge-Led Chambers</span>
+              {/* QClay-style Bracketed Architectural Rule Strip */}
+              <div className="qclayBracketStrip">
+                <HairlineDraw tone="dark" />
+                <div className="qclayBracketGrid">
+                  <span>[ FIRST IN BANGLADESH · UADC ’18 ]</span>
+                  <span>[ {count(stats.size)} TOURNAMENT MOTIONS ]</span>
+                  <span>[ LIVE JUDGE-LED CHAMBERS ]</span>
+                </div>
+                <HairlineDraw tone="dark" />
               </div>
 
               <a
@@ -554,512 +832,758 @@ export default function CinematicHome({
             </motion.div>
           </div>
         </section>
-      </div>
 
-      <div className="homeCanvas cinemaCanvas" id="platform">
-        <main className="wrap homeMain cinemaMain">
-          {/* ACT 3 — THE CLUB PLATFORM (Live Chamber + Numbered 01 / 02 / 03 Pillars) */}
-          <section
-            className="editorialSection"
-            aria-label="How IUBDC debates"
-          >
-            <div className="sectionHead homeSecHead cinemaSecHead">
-              <div>
-                <span className="homeSecKicker">The Club Platform</span>
+        {/* ACT 3 — QCLAY #VALUE ALTERNATING DARK GLASSMORPHIC PLATFORM ROWS */}
+        <section
+          id="platform"
+          className="qclayValueSection"
+          aria-label="The IUBDC Platform"
+        >
+          <div className="wrap qclayValueWrap">
+            <div className="qclayValueHeader">
+              <span className="qclayMonoBadge dark">THE CLUB PLATFORM ↳</span>
+              <div className="qclayValueHeadline">
                 <WordsPullUpMultiStyle
-                  className="cinemaSecHeadline"
                   segments={[
-                    { text: "Built for the" },
-                    { text: "parliamentary floor.", className: "secItalic" },
+                    { text: "Three movements," },
+                    {
+                      text: "one disciplined floor.",
+                      className: "socraticItalic",
+                    },
                   ]}
                 />
               </div>
-              <p className="cinemaSecLead">
-                Live Asian &amp; British Parliamentary chambers paired with a
-                46,000+ motion research archive and structured adjudication.
-              </p>
+              <BlurWordReveal
+                className="qclayValueSub"
+                text="Like a chamber ensemble, a fine debate depends on timing, restraint, and the grace to listen before replying. Every room, archive, and ballot here honours the true cadence of parliamentary speech."
+              />
             </div>
 
-            <FeatureCardReveal index={0}>
-              <SpotlightCard
-                as="div"
-                theme="dark"
-                className="chamberShowcase cinemaChamberShowcase"
-              >
-                <img
-                  src="/events/debate-chamber.webp"
-                  alt=""
-                  aria-hidden="true"
-                  className="chamberPhotoBackdrop"
+            <div className="qclayAltStack">
+              {/* Row 01 — Text Left, Photo Right */}
+              <FeatureCardReveal index={0}>
+                <article className="qclayAltCard">
+                  <div className="qclayAltCopy">
+                    <div className="qclayAltTop">
+                      <span className="qclayAltIcon">
+                        <Gavel size={18} />
+                      </span>
+                      <span className="qclayAltIndex">01</span>
+                    </div>
+                    <h3>Live Parliamentary Chambers</h3>
+                    <p>
+                      Step into an Asian (3v3) or British Parliamentary (four
+                      benches, eight voices) chamber where the bell keeps honest
+                      measure, the opening and closing minutes stand protected,
+                      and teams retreat into quiet private rooms to shape their
+                      case before meeting a human Judge.
+                    </p>
+                    <ul className="qclayDeliverables">
+                      <li>
+                        <ArrowRight size={14} /> 7-min speeches &amp; protected
+                        cues
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Isolated private team prep
+                        rooms
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Live POI offer &amp; accept bar
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Judge rubrics saved to history
+                      </li>
+                    </ul>
+                    {me ? (
+                      <div className="qclayAltActions">
+                        <Link
+                          href="/setup"
+                          className="cinemaPillCta isGold"
+                          data-cursor="Debate"
+                        >
+                          <span>Set up a debate</span>
+                          <span className="cinemaPillArrow" aria-hidden="true">
+                            <ArrowRight size={15} />
+                          </span>
+                        </Link>
+                        <Link
+                          href="/history"
+                          className="qclayTextLink"
+                          data-cursor="View"
+                        >
+                          View round history <ArrowUpRight size={15} />
+                        </Link>
+                      </div>
+                    ) : (
+                      <span className="qclayAltFootNote">
+                        [ SIGNED-IN IUBDC DEBATERS ]
+                      </span>
+                    )}
+                  </div>
+                  <div className="qclayAltMedia">
+                    <img
+                      src="/events/debate-chamber.webp"
+                      alt="IUBDC live parliamentary debate chamber"
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </div>
+                </article>
+              </FeatureCardReveal>
+
+              {/* Row 02 — Photo Left, Text Right (QClay Alternating Rhythm) */}
+              <FeatureCardReveal index={1}>
+                <article className="qclayAltCard isReversed">
+                  <div className="qclayAltMedia">
+                    <img
+                      src="/achievements/keynote-podium.webp"
+                      alt="Speaker addressing the hall at the IUBDC podium"
+                      loading="eager"
+                      decoding="async"
+                      style={{ objectPosition: "50% 22%" }}
+                    />
+                  </div>
+                  <div className="qclayAltCopy">
+                    <div className="qclayAltTop">
+                      <span className="qclayAltIcon isWarm">
+                        <BookOpen size={18} />
+                      </span>
+                      <span className="qclayAltIndex">02</span>
+                    </div>
+                    <h3>Motion Library &amp; Research Brief</h3>
+                    <p>
+                      Every motion in our archive carries the weight of real
+                      history and living consequence. Study {count(stats.size)}{" "}
+                      tournament motions across statecraft, law, philosophy, and
+                      economics—and trace the historical threads and human
+                      figures behind a prompt before you ever rise to speak.
+                    </p>
+                    <ul className="qclayDeliverables">
+                      <li>
+                        <ArrowRight size={14} /> {count(stats.size)} indexed
+                        tournament motions
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Historical &amp; key-figure
+                        context
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Structured Gov &amp; Opp case
+                        angles
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Open to all students &amp;
+                        guests
+                      </li>
+                    </ul>
+                    <div className="qclayAltActions">
+                      <Link
+                        href="/motions?tab=prep"
+                        className="cinemaPillCta isGold"
+                        data-cursor="Explore"
+                      >
+                        <span>Explore motions &amp; prep</span>
+                        <span className="cinemaPillArrow" aria-hidden="true">
+                          <ArrowRight size={15} />
+                        </span>
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              </FeatureCardReveal>
+
+              {/* Row 03 — Text Left, Photo Right */}
+              <FeatureCardReveal index={2}>
+                <article className="qclayAltCard">
+                  <div className="qclayAltCopy">
+                    <div className="qclayAltTop">
+                      <span className="qclayAltIcon">
+                        <Users size={18} />
+                      </span>
+                      <span className="qclayAltIndex">03</span>
+                    </div>
+                    <h3>Tournaments &amp; Sparring Roster</h3>
+                    <p>
+                      No orator grows in solitude. Meet fellow IUB debaters when
+                      their hours are free, follow the voices that sharpen your
+                      own, enter internal draws, and keep an honest ledger of
+                      every speech delivered and every ballot adjudicated.
+                    </p>
+                    <ul className="qclayDeliverables">
+                      <li>
+                        <ArrowRight size={14} /> Internal club draws &amp;
+                        tournaments
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Personal W/L &amp; judging
+                        analytics
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Follow debaters &amp; live
+                        alerts
+                      </li>
+                      <li>
+                        <ArrowRight size={14} /> Weekly sparring availability
+                        slots
+                      </li>
+                    </ul>
+                    <span className="qclayAltFootNote">
+                      [ AVAILABLE TO SIGNED-IN MEMBERS ]
+                    </span>
+                  </div>
+                  <div className="qclayAltMedia">
+                    <img
+                      src="/events/debate-floor.webp"
+                      alt="DeBattle parliamentary speaker taking the floor"
+                      loading="eager"
+                      decoding="async"
+                      style={{ objectPosition: "50% 20%" }}
+                    />
+                  </div>
+                </article>
+              </FeatureCardReveal>
+            </div>
+          </div>
+
+          {/* SIGNATURE QCLAY GLOWING V-CURTAIN TRANSITION INTO LIGHT LAVENDER */}
+          <QClayLightCurtain />
+        </section>
+      </div>
+
+      {/* LIGHT LAVENDER CANVAS (#F4F1FA) */}
+      <div className="homeCanvas cinemaCanvas">
+        <main className="wrap homeMain cinemaMain qclayLightMain">
+          {/* ACT 4 — QCLAY #OFFICES INTERACTIVE FULL-BLEED ACHIEVEMENTS STAGE + #AWARDS LEDGER */}
+          <section
+            className="qclayAchievementsSection"
+            aria-label="IUBDC Achievements"
+          >
+            <div className="qclaySplitHead">
+              <div>
+                <span className="qclayMonoBadge light">
+                  LEGACY &amp; RECOGNITION ↳
+                </span>
+                <WordsPullUpMultiStyle
+                  className="cinemaSecHeadline"
+                  segments={[
+                    { text: "Milestones won on" },
+                    {
+                      text: "national & global stages.",
+                      className: "secItalic",
+                    },
+                  ]}
+                />
+              </div>
+              <BlurWordReveal
+                className="cinemaSecLead"
+                text="Greatness in debate is rarely loud. It is forged in late-evening prep rooms, carried across borders, and proved in the quiet breath before a final reply—select any milestone below."
+              />
+            </div>
+
+            {/* QClay #offices-style Full-Bleed Crossfading Photo Bento Stage */}
+            <div
+              className={`qclayStageCard ${activeAch.isPoster ? "isPosterStage" : ""}`}
+            >
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={activeAch.id}
+                  src={activeAch.photo}
+                  alt={activeAch.photoLabel}
+                  className={`qclayStageBgImg ${activeAch.isPoster ? "isAmbientBlur" : ""}`}
+                  style={{ objectPosition: activeAch.photoPosition }}
+                  initial={reduce ? false : { opacity: 0, scale: 1.04 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reduce ? undefined : { opacity: 0 }}
+                  transition={{ duration: 0.65, ease: EASE_SMOOTH }}
                   loading="eager"
                   decoding="async"
                 />
-                <div className="chamberShowcaseCopy">
-                  <span className="showcaseEyebrow">
-                    <Gavel size={13} /> Human vs Human · Judge-Led Floor
-                  </span>
-                  <h3>Live chambers built around real adjudication</h3>
-                  <p>
-                    Pair up in Asian or British Parliamentary rooms with
-                    structured speaker timers, isolated private team prep rooms,
-                    live POI tracking, and Judge rubric scorecards saved
-                    straight to your club history.
-                  </p>
-                  {me && (
-                    <div className="chamberShowcaseActions">
-                      <MagneticWrap>
-                        <Link
-                          className="coralBtn"
-                          href="/setup"
-                          data-cursor="Debate"
-                        >
-                          Set up a debate
-                        </Link>
-                      </MagneticWrap>
-                      <MagneticWrap>
-                        <Link
-                          className="glass"
-                          href="/history"
+              </AnimatePresence>
+              <div className="qclayStageScrim" aria-hidden="true" />
+              <div className="qclayStageMidRule" aria-hidden="true" />
+
+              <div className="qclayStageTopRow">
+                <span className="qclayStageCaptionPill">
+                  {activeAch.photoLabel}
+                </span>
+                <span className="qclayStageTierPill">
+                  <MilestoneIcon kind={activeAch.icon} />
+                  {activeAch.tier} Recognition
+                </span>
+              </div>
+
+              <div className="qclayStageBottomGrid">
+                <div className="qclayStageHeroTitleCol">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeAch.id}
+                      className="qclayStageHeroStack"
+                      initial={reduce ? false : { opacity: 0, y: 18 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduce ? undefined : { opacity: 0, y: -10 }}
+                      transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
+                    >
+                      {activeAch.isPoster && (
+                        <button
+                          type="button"
+                          className="qclayStagePosterFrame"
+                          onClick={() => setPosterLightbox(activeAch)}
                           data-cursor="View"
+                          aria-label={`Inspect full poster: ${activeAch.title}`}
                         >
-                          View round history
-                        </Link>
-                      </MagneticWrap>
-                    </div>
-                  )}
-                </div>
-                <div
-                  className="chamberFeatureGrid"
-                  aria-label="Platform highlights"
-                >
-                  <div className="chamberFeatureCard">
-                    <Timer size={18} />
-                    <strong>7-min Speeches</strong>
-                    <small>Protected first &amp; last minute cues</small>
-                  </div>
-                  <div className="chamberFeatureCard">
-                    <ClipboardCheck size={18} />
-                    <strong>Judge Ballots</strong>
-                    <small>Written oral adjudication &amp; scores</small>
-                  </div>
-                  <div className="chamberFeatureCard">
-                    <Users size={18} />
-                    <strong>Sparring Roster</strong>
-                    <small>Find free members for practice rounds</small>
-                  </div>
-                  <div className="chamberFeatureCard">
-                    <Trophy size={18} />
-                    <strong>Club Tournaments</strong>
-                    <small>Internal tabs and open registration</small>
-                  </div>
-                </div>
-              </SpotlightCard>
-            </FeatureCardReveal>
-
-            <div className="editorialGrid">
-              <FeatureCardReveal index={0} className="editorialCardWrap">
-                <SpotlightLink
-                  href="/motions?tab=prep"
-                  theme="light"
-                  className="editorialCard editorialHighlight"
-                  data-cursor="Explore"
-                >
-                  <div className="editorialCardTop">
-                    <span className="circleIcon warm">
-                      <BookOpen size={20} />
-                    </span>
-                    <span className="editorialNum">01</span>
-                  </div>
-                  <div>
-                    <span className="bentoTag warm">
-                      Open to All · Research Prep
-                    </span>
-                    <h3>Motion Library &amp; Research Brief</h3>
-                    <p>
-                      Search 46,000+ real tournament motions and generate
-                      grounded prep briefs with verified Wikipedia history,
-                      Wikidata-checked key figures, and structured Gov &amp; Opp
-                      cases.
-                    </p>
-                  </div>
-                  <span className="editorialFootLink">
-                    Explore motions &amp; prep <ChevronRight size={15} />
-                  </span>
-                </SpotlightLink>
-              </FeatureCardReveal>
-
-              <FeatureCardReveal index={1} className="editorialCardWrap">
-                <SpotlightCard
-                  as="article"
-                  theme="light"
-                  className="editorialCard"
-                >
-                  <div className="editorialCardTop">
-                    <span className="circleIcon">
-                      <Trophy size={20} />
-                    </span>
-                    <span className="editorialNum">02</span>
-                  </div>
-                  <div>
-                    <span className="bentoTag">Club Competitions</span>
-                    <h3>Tournaments &amp; Official Ballots</h3>
-                    <p>
-                      Register teams for club draws, track brackets, receive
-                      standardized tick-checklist or custom Judge rubrics, and
-                      build a permanent personal win, loss, and judging record.
-                    </p>
-                  </div>
-                  <span className="editorialMetaNote">
-                    Available to signed-in IUBDC debaters
-                  </span>
-                </SpotlightCard>
-              </FeatureCardReveal>
-
-              <FeatureCardReveal index={2} className="editorialCardWrap">
-                <SpotlightCard
-                  as="article"
-                  theme="light"
-                  className="editorialCard"
-                >
-                  <div className="editorialCardTop">
-                    <span className="circleIcon">
-                      <Users size={20} />
-                    </span>
-                    <span className="editorialNum">03</span>
-                  </div>
-                  <div>
-                    <span className="bentoTag">Debater Community</span>
-                    <h3>Follows &amp; Practice Availability</h3>
-                    <p>
-                      Follow fellow debaters across IUB, publish your weekly
-                      free hours for sparring rounds, and receive instant alerts
-                      when your network is available to debate.
-                    </p>
-                  </div>
-                  <span className="editorialMetaNote">
-                    Available to signed-in IUBDC debaters
-                  </span>
-                </SpotlightCard>
-              </FeatureCardReveal>
-            </div>
-          </section>
-
-          {/* ACT 4 — INTERACTIVE MEDIA SHOWCASE: AUTHENTIC IUBDC PHOTOGRAPHY */}
-          <section
-            className="cinemaGallerySection"
-            aria-label="Life at IUBDC photography showcase"
-          >
-            <div className="sectionHead homeSecHead cinemaGalleryHead">
-              <div>
-                <span className="homeSecKicker">Inside the Club</span>
-                <WordsPullUpMultiStyle
-                  className="cinemaSecHeadline"
-                  segments={[
-                    { text: "Debate floors," },
-                    { text: "dialogue & community.", className: "secItalic" },
-                  ]}
-                />
-                <p className="achieveSubtitle">
-                  Authentic moments from DeBattle’26 parliamentary rounds,
-                  International Women’s Day open dialogues, and our annual IUBDC
-                  Iftar gathering.
-                </p>
-              </div>
-
-              <div
-                className="galleryFilterBar"
-                role="tablist"
-                aria-label="Filter club photography by event"
-              >
-                {CATEGORIES.map((cat) => {
-                  const isActive = activeCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setActiveCategory(cat)}
-                      className={`galleryFilterBtn ${isActive ? "isActive" : ""}`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="galleryActiveTab"
-                          className="galleryFilterPillBg"
-                          transition={{
-                            type: "spring",
-                            stiffness: 380,
-                            damping: 32,
-                          }}
-                        />
+                          <img
+                            src={activeAch.photo}
+                            alt={activeAch.photoLabel}
+                            loading="eager"
+                          />
+                        </button>
                       )}
-                      <span className="galleryFilterLabel">{cat}</span>
-                    </button>
-                  );
-                })}
+                      <div>
+                        <span className="qclayStageHonorLine">
+                          {activeAch.honor}
+                        </span>
+                        <h2 className="qclayStageBigTitle">
+                          {activeAch.shortTitle}
+                        </h2>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+
+                {/* Frosted Dark Bento Detail & Tab Switcher (QClay #offices pattern) */}
+                <div className="qclayStageBento">
+                  <div
+                    className="qclayStageTabs"
+                    role="tablist"
+                    aria-label="Select an IUBDC achievement"
+                  >
+                    {ACHIEVEMENTS.map((item) => {
+                      const active = item.id === activeAch.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setActiveAchId(item.id)}
+                          className={`qclayStageTabBtn ${active ? "isActive" : ""}`}
+                        >
+                          {item.tabLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeAch.id}
+                      className="qclayStageBentoBody"
+                      initial={reduce ? false : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduce ? undefined : { opacity: 0, y: -6 }}
+                      transition={{ duration: 0.32, ease: EASE_SMOOTH }}
+                    >
+                      <div className="qclayStageBentoMeta">
+                        <strong>{activeAch.title}</strong>
+                        <span>
+                          {activeAch.location} · {activeAch.speakers}
+                        </span>
+                      </div>
+                      <p>{activeAch.desc}</p>
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
 
-            <div className="cinemaGalleryGrid">
-              {visiblePhotos.map((photo, idx) => (
-                <ParallaxFrame
-                  key={photo.id}
-                  offset={photo.parallaxOffset}
-                  className={`galleryTileWrap is-${photo.span}`}
-                >
-                  <FeatureCardReveal
-                    index={idx % 3}
-                    immediate={activeCategory !== "All"}
-                    className="galleryTileInner"
-                  >
+            {/* 2026 Season Honours Poster Showcase (Uncropped Framed Posters + Lightbox) */}
+            <div className="honours2026Wrap">
+              <div className="qclayLedgerHead">
+                <span className="qclayMonoBadge light">
+                  2026 SEASON HONOURS ↳
+                </span>
+                <span className="qclayLedgerHint">
+                  Select any poster to view in full screen
+                </span>
+              </div>
+              <div className="honours2026Grid">
+                {HONOURS_2026.map((item, i) => (
+                  <FeatureCardReveal key={item.id} index={i}>
                     <button
                       type="button"
-                      className="galleryPhotoCard"
-                      onClick={() => setLightboxId(photo.id)}
+                      className={`honourPosterCard ${activeAch.id === item.id ? "isActive" : ""}`}
+                      onClick={() => {
+                        setActiveAchId(item.id);
+                        setPosterLightbox(item);
+                      }}
                       data-cursor="View"
-                      aria-label={`View photograph: ${photo.title}`}
+                      aria-label={`View ${item.title} achievement poster`}
                     >
-                      <div className="galleryPhotoMedia">
+                      <div className="honourPosterMedia">
                         <img
-                          src={photo.src}
-                          alt={photo.title}
+                          src={item.photo}
+                          alt={item.photoLabel}
                           loading="eager"
                           decoding="async"
-                          style={{ objectPosition: photo.objectPosition }}
-                        />
-                        <div
-                          className="galleryPhotoGradient"
-                          aria-hidden="true"
                         />
                       </div>
-                      <div className="galleryPhotoOverlay">
-                        <span className="galleryEventBadge">
-                          {photo.category}
-                        </span>
-                        <div className="galleryPhotoCaption">
-                          <h3>{photo.title}</h3>
-                          <p>{photo.caption}</p>
-                        </div>
+                      <div className="honourPosterMeta">
+                        <span className="honourPosterHonor">{item.honor}</span>
+                        <h3>{item.title}</h3>
+                        <small>{item.speakers}</small>
                       </div>
                     </button>
                   </FeatureCardReveal>
-                </ParallaxFrame>
-              ))}
+                ))}
+              </div>
+            </div>
+
+            {/* QClay #awards-style Hairline Recognition Ledger */}
+            <div className="qclayAwardsLedger">
+              <div className="qclayLedgerHead">
+                <span className="qclayMonoBadge light">
+                  RECOGNITION LEDGER ↓
+                </span>
+                <span className="qclayLedgerHint">
+                  Click any milestone to spotlight it above
+                </span>
+              </div>
+              <HairlineDraw tone="light" />
+              {ACHIEVEMENTS.map((item) => {
+                const isSelected = item.id === activeAch.id;
+                return (
+                  <div key={item.id} className="qclayLedgerRowWrap">
+                    <button
+                      type="button"
+                      className={`qclayLedgerRow ${isSelected ? "isSelected" : ""}`}
+                      onClick={() => setActiveAchId(item.id)}
+                      data-cursor="View"
+                    >
+                      <span className="qclayLedgerYear">{item.year}</span>
+                      <span className="qclayLedgerBadge">
+                        <MilestoneIcon kind={item.icon} />
+                      </span>
+                      <span className="qclayLedgerMain">
+                        <strong>{item.title}</strong>
+                        <small>
+                          {item.tier} · {item.location}
+                        </small>
+                      </span>
+                      <span className="qclayLedgerHonor">
+                        <strong>{item.honor}</strong>
+                        <small>{item.speakers}</small>
+                      </span>
+                      <span className="qclayLedgerArrow" aria-hidden="true">
+                        <ArrowUpRight size={17} />
+                      </span>
+                    </button>
+                    <HairlineDraw tone="light" />
+                  </div>
+                );
+              })}
             </div>
           </section>
 
-          {/* ACT 5 — CURATED IUBDC ACHIEVEMENTS & MILESTONE COUNTERS */}
+          {/* ACT 5 — QCLAY #WORKS STICKY-LEFT-RAIL ASYMMETRIC CLUB GALLERY */}
           <section
-            className="achievementsSection"
-            aria-label="IUBDC Achievements"
+            className="qclayWorksSection"
+            aria-label="Life at IUBDC photography showcase"
           >
-            <div className="sectionHead homeSecHead">
+            <div className="qclayWorksLayout">
+              {/* Sticky Left Editorial Rail */}
+              <div className="qclayWorksRail">
+                <span className="qclayMonoBadge light">INSIDE THE CLUB ↳</span>
+                <WordsPullUpMultiStyle
+                  className="qclayWorksRailTitle"
+                  segments={[
+                    { text: "Built around every round," },
+                    { text: "stage & gathering.", className: "secItalic" },
+                  ]}
+                />
+                <p className="qclayWorksRailDesc">
+                  Between the opening motion and the closing applause live the
+                  moments that make a debating society feel like home—heated
+                  rounds, quiet reflection, shared Iftar tables, and voices
+                  raised in good faith.
+                </p>
+
+                <div
+                  className="qclayRailFilters"
+                  role="tablist"
+                  aria-label="Filter club photography by event"
+                >
+                  {CATEGORIES.map((cat) => {
+                    const isActive = activeCategory === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setActiveCategory(cat)}
+                        className={`qclayRailFilterBtn ${isActive ? "isActive" : ""}`}
+                      >
+                        {isActive && (
+                          <motion.span
+                            layoutId="qclayRailActivePill"
+                            className="qclayRailFilterBg"
+                            transition={{
+                              type: "spring",
+                              stiffness: 380,
+                              damping: 32,
+                            }}
+                          />
+                        )}
+                        <span className="qclayRailFilterLabel">{cat}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right Asymmetric Editorial Photo Grid (QClay #works Rhythm) */}
+              <div className="qclayWorksGrid">
+                {visiblePhotos.map((photo, idx) => (
+                  <ParallaxFrame
+                    key={photo.id}
+                    offset={photo.parallaxOffset}
+                    className={`qclayWorkTile is-${photo.span}`}
+                  >
+                    <FeatureCardReveal
+                      index={idx % 3}
+                      immediate={activeCategory !== "All"}
+                      className="qclayWorkTileInner"
+                    >
+                      <button
+                        type="button"
+                        className="qclayWorkCard"
+                        onClick={() => setLightboxId(photo.id)}
+                        data-cursor="View"
+                        aria-label={`View photograph: ${photo.title}`}
+                      >
+                        <div className="qclayWorkMedia">
+                          <img
+                            src={photo.src}
+                            alt={photo.title}
+                            loading="eager"
+                            decoding="async"
+                            style={{ objectPosition: photo.objectPosition }}
+                          />
+                        </div>
+                        <div className="qclayWorkMeta">
+                          <div className="qclayWorkTitleRow">
+                            <span className="qclayWorkTitle">
+                              ↳ {photo.title}
+                            </span>
+                            <span className="qclayWorkCat">
+                              {photo.category}
+                            </span>
+                          </div>
+                          <p className="qclayWorkCaption">{photo.caption}</p>
+                        </div>
+                      </button>
+                    </FeatureCardReveal>
+                  </ParallaxFrame>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* ACT 6 — EXPLORE BY TOPIC (Choreographed Left-to-Right Editorial Showcase) */}
+          <section
+            className="topicShowcaseSection"
+            aria-label="Explore motions by topic"
+          >
+            <HairlineDraw tone="light" className="qclayTopicTopRule" />
+            <div className="topicShowcaseHead">
               <div>
-                <span className="homeSecKicker">Legacy &amp; Recognition</span>
+                <span className="qclayMonoBadge light">
+                  ARCHIVE · {count(stats.size)} MOTIONS ↳
+                </span>
                 <WordsPullUpMultiStyle
                   className="cinemaSecHeadline"
                   segments={[
-                    { text: "IUBDC" },
-                    { text: "Achievements.", className: "secItalic" },
+                    { text: "Explore the archive" },
+                    { text: "by discipline.", className: "secItalic" },
                   ]}
                 />
-                <p className="achieveSubtitle">
-                  Landmark national and international titles representing
-                  Independent University, Bangladesh.
+                <p className="topicShowcaseLead">
+                  Every great debate begins in a tradition of thought. Hover a
+                  discipline to pause the movement and step directly into its
+                  motions.
                 </p>
               </div>
+              <MagneticWrap>
+                <Link
+                  href="/motions"
+                  className="topicBrowseAllBtn"
+                  data-cursor="Explore"
+                >
+                  <span>Browse all {count(stats.size)} motions</span>
+                  <ArrowRight size={16} />
+                </Link>
+              </MagneticWrap>
             </div>
 
-            <div className="achieveStatsStrip" aria-label="Verified milestones">
-              <div className="achieveStatItem">
-                <strong>
-                  <CountUp to={2018} from={2008} separator="" duration={1} />
-                </strong>
-                <span>First Bangladeshi Asian Open Champions (UADC)</span>
-              </div>
-              <div className="achieveStatItem">
-                <strong>
-                  <CountUp to={300} from={180} duration={1.1} />+
-                </strong>
-                <span>Global Teams Faced at WUDC 2024 ESL Quarters</span>
-              </div>
-              <div className="achieveStatItem">
-                <strong>
-                  <CountUp to={2022} from={2012} separator="" duration={1} />
-                </strong>
-                <span>BDC Nationals Champions &amp; Best Speaker Sweep</span>
-              </div>
-              <div className="achieveStatItem">
-                <strong>
-                  <CountUp to={stats.size} separator="," duration={1.15} />
-                </strong>
-                <span>Tournament Motions in the Club Archive</span>
-              </div>
-            </div>
-
-            <div className="achieveGroup">
-              <div className="achieveGroupHead">
-                <span className="achieveGroupPill intl">
-                  <Globe size={13} /> International Recognition
-                </span>
-              </div>
-              <div className="achieveGrid">
-                <FeatureCardReveal index={0}>
-                  <SpotlightCard
-                    as="article"
-                    theme="dark"
-                    className="achieveCard achieveIntl"
-                  >
-                    <div className="achieveTop">
-                      <span className="circleIcon goldRing">
-                        <Crown size={22} />
-                      </span>
-                      <span className="achieveYear dark">
-                        2018 · Bandung, Indonesia
-                      </span>
-                    </div>
-                    <h3>United Asian Debate Championship (UADC)</h3>
-                    <p className="achieveAward">Asian Open Champions</p>
-                    <p className="achieveDesc">
-                      Became the{" "}
-                      <strong>first institution from Bangladesh</strong> ever to
-                      win the Asian Open Championship title — a historic
-                      defining milestone for the national debating community.
-                    </p>
-                  </SpotlightCard>
-                </FeatureCardReveal>
-
-                <FeatureCardReveal index={1}>
-                  <SpotlightCard
-                    as="article"
-                    theme="dark"
-                    className="achieveCard achieveIntl"
-                  >
-                    <div className="achieveTop">
-                      <span className="circleIcon goldRing">
-                        <Globe size={22} />
-                      </span>
-                      <span className="achieveYear dark">
-                        2024 · 300+ Global Teams
-                      </span>
-                    </div>
-                    <h3>World University Debate Championship (WUDC)</h3>
-                    <p className="achieveAward">ESL Quarterfinalists</p>
-                    <p className="achieveDesc">
-                      Ahmad Tousif Jami &amp; Zobayer Ahmed advanced to the
-                      global ESL Quarterfinals, defeating Princeton, Columbia,
-                      Waterloo, Macquarie, and Victoria University of
-                      Wellington.
-                    </p>
-                  </SpotlightCard>
-                </FeatureCardReveal>
-              </div>
-            </div>
-
-            <div className="achieveGroup">
-              <div className="achieveGroupHead">
-                <span className="achieveGroupPill natl">
-                  <Award size={13} /> National Recognition
-                </span>
-              </div>
-              <div className="achieveGrid">
-                <FeatureCardReveal index={0}>
-                  <SpotlightCard
-                    as="article"
-                    theme="light"
-                    className="achieveCard achieveNatl"
-                  >
-                    <div className="achieveTop">
-                      <span className="circleIcon forestRing">
-                        <Award size={22} />
-                      </span>
-                      <span className="achieveYear">2022 · Nationals</span>
-                    </div>
-                    <h3>Bangladesh Debating Council Nationals</h3>
-                    <p className="achieveAward">
-                      National Champions · Best Speaker &amp; Finals Best
-                      Speaker
-                    </p>
-                    <p className="achieveDesc">
-                      Ahmad Tousif Jami &amp; Wasi Chowdhury defeated BRAC
-                      University, IBA (DU), and NSU, with Jami sweeping both
-                      Tournament and Final Round Best Speaker honors.
-                    </p>
-                  </SpotlightCard>
-                </FeatureCardReveal>
-
-                <FeatureCardReveal index={1}>
-                  <SpotlightCard
-                    as="article"
-                    theme="light"
-                    className="achieveCard achieveNatl"
-                  >
-                    <div className="achieveTop">
-                      <span className="circleIcon forestRing">
-                        <Medal size={22} />
-                      </span>
-                      <span className="achieveYear">2025 · Inter-Varsity</span>
-                    </div>
-                    <h3>BUTEX Entwine 3.0</h3>
-                    <p className="achieveAward">
-                      National Runner-Up · 4th Best Speaker
-                    </p>
-                    <p className="achieveDesc">
-                      Aarham Ferdous Khan &amp; Senin Chowdhury (4th Best
-                      Speaker) reached the grand final, building on IUBDC’s
-                      consistent national finals record.
-                    </p>
-                  </SpotlightCard>
-                </FeatureCardReveal>
-              </div>
-            </div>
-          </section>
-
-          {/* ACT 6 — EXPLORE BY TOPIC (Classical Medallion Archive Gateway) */}
-          <section
-            className="topicSection"
-            aria-label="Explore motions by topic"
-          >
-            <div className="spread row sectionHead homeSecHead">
-              <div>
-                <span className="homeSecKicker">Archive</span>
-                <h2>Explore by topic</h2>
-              </div>
-              <Link href="/motions" data-cursor="Explore">
-                Browse all {count(stats.size)} motions{" "}
-                <ChevronRight size={16} />
-              </Link>
-            </div>
-            <div className="topics homeTopics">
-              {themes.map((title, i) => (
-                <FeatureCardReveal key={title} index={i}>
-                  <Link
-                    href={"/motions?topic=" + encodeURIComponent(title)}
-                    data-cursor="Discover"
-                  >
-                    <span className="topicArtBox" aria-hidden="true">
-                      <span className={"drawing art" + i} />
-                    </span>
-                    <div className="topicCardFoot">
-                      <div>
-                        <h3>{title}</h3>
-                        <small>
-                          {count(
-                            (stats.topics as Record<string, number>)[title] ||
-                              0,
-                          )}{" "}
-                          motions
-                        </small>
+            {/* Smooth Left-to-Right Animated Discipline Ribbon (pauses gracefully on hover) */}
+            <motion.div
+              className="topicDriftViewport"
+              initial={reduce ? false : { opacity: 0, x: -48 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true, amount: "some" }}
+              transition={{ duration: 0.85, ease: EASE_EDITORIAL }}
+            >
+              <div className="topicDriftTrack">
+                {[...TOPIC_FOLIOS, ...TOPIC_FOLIOS].map((topic, idx) => {
+                  const total =
+                    (stats.topics as Record<string, number>)[topic.title] || 0;
+                  const sharePct = Math.min(
+                    100,
+                    Math.max(18, Math.round((total / 22000) * 100)),
+                  );
+                  const isDup = idx >= TOPIC_FOLIOS.length;
+                  return (
+                    <Link
+                      key={`${topic.title}-${idx}`}
+                      href={"/motions?topic=" + encodeURIComponent(topic.title)}
+                      className="topicFolioCard"
+                      data-cursor="Discover"
+                      aria-hidden={isDup || undefined}
+                      tabIndex={isDup ? -1 : undefined}
+                    >
+                      <div className="topicFolioTop">
+                        <span className="topicFolioRoman">{topic.roman}</span>
+                        <span className="topicFolioAccent">{topic.accent}</span>
                       </div>
-                      <ChevronRight size={17} />
-                    </div>
-                  </Link>
-                </FeatureCardReveal>
+
+                      <div className="topicFolioVisual">
+                        <div className="topicFolioEmblemRing">
+                          {topic.artIndex !== undefined ? (
+                            <span
+                              className={"drawing art" + topic.artIndex}
+                              aria-hidden="true"
+                            />
+                          ) : topic.icon === "compass" ? (
+                            <Compass size={34} strokeWidth={1.5} />
+                          ) : (
+                            <Scale size={34} strokeWidth={1.5} />
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="topicFolioBody">
+                        <h3>{topic.title}</h3>
+                        <p>{topic.poeticLine}</p>
+                      </div>
+
+                      <div className="topicFolioFoot">
+                        <div className="topicFolioMeterWrap">
+                          <div className="topicFolioCountRow">
+                            <strong>{count(total)} motions</strong>
+                            <span className="topicFolioCta">
+                              Enter <ArrowRight size={14} />
+                            </span>
+                          </div>
+                          <span
+                            className="topicFolioMeterTrack"
+                            aria-hidden="true"
+                          >
+                            <span
+                              className="topicFolioMeterFill"
+                              style={{ width: `${sharePct}%` }}
+                            />
+                          </span>
+                        </div>
+                      </div>
+                      <span className="topicFolioHighlightBar" aria-hidden="true" />
+                    </Link>
+                  );
+                })}
+              </div>
+            </motion.div>
+
+            {/* Quick-Jump Accessible Discipline Pills */}
+            <div
+              className="topicQuickPills"
+              aria-label="Direct topic shortcuts"
+            >
+              {TOPIC_FOLIOS.map((t) => (
+                <Link
+                  key={t.title}
+                  href={"/motions?topic=" + encodeURIComponent(t.title)}
+                  className="topicQuickPill"
+                  data-cursor="Discover"
+                >
+                  <span>{t.roman}</span>
+                  <strong>{t.title}</strong>
+                  <small>
+                    {count(
+                      (stats.topics as Record<string, number>)[t.title] || 0,
+                    )}
+                  </small>
+                </Link>
               ))}
             </div>
           </section>
         </main>
       </div>
+
+      {/* FULL-SCREEN INTERACTIVE ACHIEVEMENT POSTER LIGHTBOX */}
+      <AnimatePresence>
+        {posterLightbox && (
+          <motion.div
+            className="cinemaLightboxBackdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24, ease: EASE_SMOOTH }}
+            onClick={() => setPosterLightbox(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={posterLightbox.title}
+          >
+            <motion.div
+              className="cinemaLightboxPanel"
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.28, ease: EASE_EDITORIAL }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="cinemaLightboxTop">
+                <div className="cinemaLightboxMeta">
+                  <span className="galleryEventBadge">
+                    {posterLightbox.tier} · {posterLightbox.honor}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="cinemaLightboxClose"
+                  onClick={() => setPosterLightbox(null)}
+                  aria-label="Close achievement poster"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="cinemaLightboxStage">
+                <img
+                  src={posterLightbox.photo}
+                  alt={posterLightbox.photoLabel}
+                />
+              </div>
+              <div className="cinemaLightboxFoot">
+                <div>
+                  <h3>{posterLightbox.title}</h3>
+                  <p>
+                    <strong>{posterLightbox.speakers}</strong> —{" "}
+                    {posterLightbox.desc}
+                  </p>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* FULL-SCREEN INTERACTIVE PHOTO LIGHTBOX */}
       <AnimatePresence>
