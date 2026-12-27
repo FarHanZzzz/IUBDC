@@ -1700,6 +1700,17 @@
   flex-direction: column;
   justify-content: space-between;
   padding: clamp(20px, 2.8vw, 32px);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.qclayStageCard.isFullBleedSlideshow.isDragging,
+.qclayStageCard.isFullBleedSlideshow:active {
+  cursor: grabbing;
+}
+.qclayStageCard.isFullBleedSlideshow .qclayStageBgTrigger {
+  cursor: inherit;
 }
 .qclayStageBgTrigger {
   position: absolute;
@@ -1896,6 +1907,13 @@
 .qclaySlideDot.isActive {
   width: 24px !important;
   background: #e7b170 !important;
+}
+.qclaySwipeCue {
+  font: 600 0.68rem / 1 var(--mono, ui-monospace, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(231, 177, 112, 0.78);
+  white-space: nowrap;
 }
 .qclayStageHonorLine {
   display: block;

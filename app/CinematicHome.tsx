@@ -27,8 +27,6 @@ import {
   LogIn,
   Medal,
   Mic,
-  Pause,
-  Play,
   Scale,
   Trophy,
   Users,
@@ -507,11 +505,20 @@ export default function CinematicHome({
     rawMouseY.set(0);
   };
 
-  // Auto-playing Controlled Milestones Slideshow
+  // Auto-playing Gesture-Controlled Milestones Slideshow
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [activeAchId, setActiveAchId] = useState<string>("uadc-2018");
-  const [slidePaused, setSlidePaused] = useState(false);
-  const [stageHovered, setStageHovered] = useState(false);
+  const [slideDir, setSlideDir] = useState<1 | -1>(1);
+  const [isSwiping, setIsSwiping] = useState(false);
+  const [dragOffset, setDragOffset] = useState(0);
+  const swipeStartRef = useRef<{
+    x: number;
+    y: number;
+    active: boolean;
+    lockedHorizontal: boolean;
+  }>({ x: 0, y: 0, active: false, lockedHorizontal: false });
+  const suppressClickRef = useRef(false);
+
   const activeAchIndex = Math.max(
     0,
     ACHIEVEMENTS.findIndex((a) => a.id === activeAchId),
@@ -519,16 +526,82 @@ export default function CinematicHome({
   const activeAch = ACHIEVEMENTS[activeAchIndex] || ACHIEVEMENTS[0];
 
   const selectAchievement = (id: string, scrollToStage = false) => {
+    const targetIdx = ACHIEVEMENTS.findIndex((a) => a.id === id);
+    if (targetIdx >= 0 && targetIdx !== activeAchIndex) {
+      setSlideDir(targetIdx > activeAchIndex ? 1 : -1);
+    }
     setActiveAchId(id);
     if (scrollToStage && stageRef.current) {
       stageRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   };
 
-  const stepAchievement = (delta: number) => {
-    const nextIdx =
-      (activeAchIndex + delta + ACHIEVEMENTS.length) % ACHIEVEMENTS.length;
-    setActiveAchId(ACHIEVEMENTS[nextIdx].id);
+  const stepAchievement = (delta: 1 | -1) => {
+    setSlideDir(delta);
+    setActiveAchId((prev) => {
+      const idx = ACHIEVEMENTS.findIndex((a) => a.id === prev);
+      const safeIdx = idx < 0 ? 0 : idx;
+      const nextIdx = (safeIdx + delta + ACHIEVEMENTS.length) % ACHIEVEMENTS.length;
+      return ACHIEVEMENTS[nextIdx].id;
+    });
+  };
+
+  const beginSwipe = (clientX: number, clientY: number, target: EventTarget | null) => {
+    if (target instanceof HTMLElement && target.closest(".qclaySlideDot")) return;
+    suppressClickRef.current = false;
+    swipeStartRef.current = {
+      x: clientX,
+      y: clientY,
+      active: true,
+      lockedHorizontal: false,
+    };
+    setIsSwiping(true);
+    setDragOffset(0);
+  };
+
+  const moveSwipe = (clientX: number, clientY: number) => {
+    const st = swipeStartRef.current;
+    if (!st.active) return;
+    const dx = clientX - st.x;
+    const dy = clientY - st.y;
+    if (!st.lockedHorizontal && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+      st.lockedHorizontal = true;
+      suppressClickRef.current = true;
+    }
+    if (st.lockedHorizontal) {
+      const clamped = Math.max(-90, Math.min(90, dx * 0.42));
+      setDragOffset(clamped);
+    }
+  };
+
+  const endSwipe = (clientX: number, clientY: number) => {
+    const st = swipeStartRef.current;
+    if (!st.active) return;
+    st.active = false;
+    const dx = clientX - st.x;
+    const dy = clientY - st.y;
+    const isHorizontalSwipe =
+      Math.abs(dx) >= 38 && Math.abs(dx) > Math.abs(dy) * 1.1;
+
+    if (isHorizontalSwipe) {
+      suppressClickRef.current = true;
+      stepAchievement(dx < 0 ? 1 : -1);
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 360);
+    } else if (st.lockedHorizontal) {
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 120);
+    }
+    setDragOffset(0);
+    setIsSwiping(false);
+  };
+
+  const cancelSwipe = () => {
+    swipeStartRef.current.active = false;
+    setDragOffset(0);
+    setIsSwiping(false);
   };
 
   // QClay #works-style Interactive Photo Showcase + Lightbox
@@ -537,18 +610,14 @@ export default function CinematicHome({
   const [posterLightbox, setPosterLightbox] =
     useState<AchievementMilestone | null>(null);
 
-  // Advance milestones slideshow automatically unless paused, hovered, lightbox open, or reduced-motion
+  // Automatic by default: advances every 5s and resets cleanly after any swipe or dot pick
   useEffect(() => {
-    if (reduce || slidePaused || stageHovered || posterLightbox) return;
-    const timer = window.setInterval(() => {
-      setActiveAchId((prev) => {
-        const idx = ACHIEVEMENTS.findIndex((a) => a.id === prev);
-        const next = ((idx < 0 ? 0 : idx) + 1) % ACHIEVEMENTS.length;
-        return ACHIEVEMENTS[next].id;
-      });
-    }, 5500);
-    return () => window.clearInterval(timer);
-  }, [reduce, slidePaused, stageHovered, posterLightbox]);
+    if (isSwiping || posterLightbox) return;
+    const timer = window.setTimeout(() => {
+      stepAchievement(1);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [activeAchId, isSwiping, posterLightbox]);
 
   const visiblePhotos =
     activeCategory === "All"
@@ -1112,22 +1181,71 @@ export default function CinematicHome({
               </div>
               <BlurWordReveal
                 className="cinemaSecLead"
-                text="Greatness in debate is rarely loud. It is forged in late-evening prep rooms, carried across borders, and proved in the quiet breath before a final reply—select any milestone below."
+                text="Greatness in debate is rarely loud. It is forged in late-evening prep rooms, carried across borders, and proved in the quiet breath before a final reply—swipe across any milestone below."
               />
             </div>
 
-            {/* Full-Bleed Fitted Milestones Slideshow Stage (Image Fills Full Rectangle; Quiet Controls Over Bottom-Right) */}
+            {/* Full-Bleed Fitted Milestones Slideshow Stage (Auto-advances by default; finger swipe & drag gesture enabled) */}
             <div
               ref={stageRef}
-              className="qclayStageCard isFullBleedSlideshow"
-              onMouseEnter={() => setStageHovered(true)}
-              onMouseLeave={() => setStageHovered(false)}
+              className={`qclayStageCard isFullBleedSlideshow ${isSwiping ? "isDragging" : ""}`}
+              onTouchStart={(e) => {
+                if (e.touches.length === 1) {
+                  beginSwipe(
+                    e.touches[0].clientX,
+                    e.touches[0].clientY,
+                    e.target,
+                  );
+                }
+              }}
+              onTouchMove={(e) => {
+                if (e.touches.length === 1) {
+                  moveSwipe(e.touches[0].clientX, e.touches[0].clientY);
+                }
+              }}
+              onTouchEnd={(e) => {
+                if (e.changedTouches.length > 0) {
+                  endSwipe(
+                    e.changedTouches[0].clientX,
+                    e.changedTouches[0].clientY,
+                  );
+                } else {
+                  cancelSwipe();
+                }
+              }}
+              onTouchCancel={cancelSwipe}
+              onPointerDown={(e) => {
+                if (e.pointerType === "touch") return;
+                if (e.pointerType === "mouse" && e.button !== 0) return;
+                beginSwipe(e.clientX, e.clientY, e.target);
+              }}
+              onPointerMove={(e) => {
+                if (e.pointerType === "touch") return;
+                moveSwipe(e.clientX, e.clientY);
+              }}
+              onPointerUp={(e) => {
+                if (e.pointerType === "touch") return;
+                endSwipe(e.clientX, e.clientY);
+              }}
+              onPointerCancel={(e) => {
+                if (e.pointerType === "touch") return;
+                cancelSwipe();
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === "touch") return;
+                if (swipeStartRef.current.active) {
+                  endSwipe(e.clientX, e.clientY);
+                }
+              }}
             >
-              {/* Full-Rectangle Sharp Fitted Image (Clickable for Full Uncropped Poster Lightbox) */}
+              {/* Full-Rectangle Sharp Fitted Image (Tap/Click for Full Uncropped Poster Lightbox; Swipe to change slide) */}
               <button
                 type="button"
                 className="qclayStageBgTrigger"
-                onClick={() => setPosterLightbox(activeAch)}
+                onClick={() => {
+                  if (suppressClickRef.current) return;
+                  setPosterLightbox(activeAch);
+                }}
                 data-cursor="View"
                 aria-label={`Inspect full poster: ${activeAch.title}`}
               >
@@ -1136,12 +1254,23 @@ export default function CinematicHome({
                     key={activeAch.id}
                     src={activeAch.photo}
                     alt={activeAch.photoLabel}
+                    draggable={false}
                     className="qclayStageBgImg isFullSharp"
                     style={{ objectPosition: activeAch.photoPosition }}
-                    initial={reduce ? false : { opacity: 0, scale: 1.03 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={reduce ? undefined : { opacity: 0 }}
-                    transition={{ duration: 0.6, ease: EASE_SMOOTH }}
+                    initial={
+                      reduce
+                        ? false
+                        : { opacity: 0, x: slideDir * 24, scale: 1.02 }
+                    }
+                    animate={{ opacity: 1, x: dragOffset, scale: 1 }}
+                    exit={
+                      reduce ? undefined : { opacity: 0, x: slideDir * -18 }
+                    }
+                    transition={
+                      dragOffset !== 0
+                        ? { duration: 0 }
+                        : { duration: 0.52, ease: EASE_SMOOTH }
+                    }
                     loading="eager"
                     decoding="async"
                   />
@@ -1188,13 +1317,13 @@ export default function CinematicHome({
 
                 {/* Compact Bottom-Right Description Card Over Quiet Corner of Image */}
                 <div className="qclayStageBento isCompactSlideshow isSubtleOverlay">
-                  {!reduce && !slidePaused && !stageHovered && !posterLightbox && (
+                  {!isSwiping && !posterLightbox && (
                     <motion.span
                       key={activeAch.id}
                       className="qclaySlideProgressBar"
                       initial={{ scaleX: 0 }}
                       animate={{ scaleX: 1 }}
-                      transition={{ duration: 5.5, ease: "linear" }}
+                      transition={{ duration: 5, ease: "linear" }}
                       aria-hidden="true"
                     />
                   )}
@@ -1237,31 +1366,9 @@ export default function CinematicHome({
                       ))}
                     </div>
 
-                    <div className="qclayStageArrows">
-                      <button
-                        type="button"
-                        aria-label="Previous milestone"
-                        onClick={() => stepAchievement(-1)}
-                      >
-                        <ChevronLeft size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={
-                          slidePaused ? "Play slideshow" : "Pause slideshow"
-                        }
-                        onClick={() => setSlidePaused((p) => !p)}
-                      >
-                        {slidePaused ? <Play size={14} /> : <Pause size={14} />}
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next milestone"
-                        onClick={() => stepAchievement(1)}
-                      >
-                        <ChevronRight size={16} />
-                      </button>
-                    </div>
+                    <span className="qclaySwipeCue" aria-hidden="true">
+                      Swipe
+                    </span>
                   </div>
                 </div>
               </div>
