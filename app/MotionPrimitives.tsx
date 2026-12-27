@@ -347,14 +347,17 @@ export function FeatureCardReveal({
   children,
   index = 0,
   className = "",
+  immediate = false,
 }: {
   children: ReactNode;
   index?: number;
   className?: string;
+  immediate?: boolean;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const inView = useInView(ref, { once: true, margin: "0px 0px -60px 0px" });
+  const inView = useInView(ref, { once: true, amount: "some" });
   const reduce = useReducedMotion();
+  const visible = immediate || inView;
 
   if (reduce) {
     return <div className={className}>{children}</div>;
@@ -365,13 +368,13 @@ export function FeatureCardReveal({
       ref={ref}
       initial={{ scale: 0.96, opacity: 0, y: 18 }}
       animate={
-        inView
+        visible
           ? { scale: 1, opacity: 1, y: 0 }
           : { scale: 0.96, opacity: 0, y: 18 }
       }
       transition={{
-        delay: index * 0.1,
-        duration: 0.72,
+        delay: index * 0.08,
+        duration: 0.65,
         ease: EASE_SMOOTH,
       }}
       className={className}

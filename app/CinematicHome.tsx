@@ -490,7 +490,8 @@ export default function CinematicHome({
                   alt=""
                   aria-hidden="true"
                   className="chamberPhotoBackdrop"
-                  loading="lazy"
+                  loading="eager"
+                  decoding="async"
                 />
                 <div className="chamberShowcaseCopy">
                   <span className="showcaseEyebrow">
@@ -705,7 +706,11 @@ export default function CinematicHome({
                   offset={photo.parallaxOffset}
                   className={`galleryTileWrap is-${photo.span}`}
                 >
-                  <FeatureCardReveal index={idx % 3} className="galleryTileInner">
+                  <FeatureCardReveal
+                    index={idx % 3}
+                    immediate={activeCategory !== "All"}
+                    className="galleryTileInner"
+                  >
                     <button
                       type="button"
                       className="galleryPhotoCard"
@@ -717,7 +722,8 @@ export default function CinematicHome({
                         <img
                           src={photo.src}
                           alt={photo.title}
-                          loading="lazy"
+                          loading="eager"
+                          decoding="async"
                           style={{ objectPosition: photo.objectPosition }}
                         />
                         <div
