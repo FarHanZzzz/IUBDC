@@ -223,14 +223,15 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     tier: "International",
     shortTitle: "UADC 2018",
     title: "United Asian Debate Championship",
-    honor: "Asian Open Champions",
+    honor: "Champions of Asia · Open",
     location: "Bandung, Indonesia",
     speakers: "IUBDC Open Champions",
     desc: "In Bandung, IUBDC became the first university from Bangladesh to claim the Asian Open Championship—proving that patient reasoning and steady poise can carry a campus voice across an entire continent.",
-    photo: "/achievements/grand-hall.webp",
-    photoPosition: "50% 45%",
-    photoLabel: "IUB Grand Auditorium · Closing & Award Ceremony",
+    photo: "/achievements/uadc-2018.webp",
+    photoPosition: "50% 35%",
+    photoLabel: "UADC ’18 · Champions of Asia",
     icon: "crown",
+    isPoster: true,
   },
   {
     id: "wudc-2024",
@@ -239,14 +240,15 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     tier: "International",
     shortTitle: "WUDC 2024",
     title: "World University Debate Championship",
-    honor: "ESL Quarterfinalists",
-    location: "300+ Global Teams",
+    honor: "ESL Quarterfinalists · Vietnam",
+    location: "Ho Chi Minh City · 300+ Global Teams",
     speakers: "Ahmad Tousif Jami & Zobayer Ahmed",
     desc: "Among more than three hundred universities from across the world, Ahmad Tousif Jami and Zobayer Ahmed stood their ground through the ESL Quarterfinals—out-arguing Princeton, Columbia, Waterloo, Macquarie, and Victoria University of Wellington.",
-    photo: "/achievements/award-stage.webp",
-    photoPosition: "50% 38%",
-    photoLabel: "IUBDC Closing & Award Ceremony Stage",
+    photo: "/achievements/wudc-2024.webp",
+    photoPosition: "50% 40%",
+    photoLabel: "WUDC 2024 Vietnam · ESL Quarter Finalists",
     icon: "globe",
+    isPoster: true,
   },
   {
     id: "bdc-2022",
@@ -256,13 +258,14 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     shortTitle: "BDC 2022",
     title: "Bangladesh Debating Council Nationals",
     honor: "National Champions · Best Speaker Sweep",
-    location: "Dhaka, Bangladesh",
+    location: "19th BDC-IUB Nationals · Dhaka",
     speakers: "Ahmad Tousif Jami & Wasi Chowdhury",
     desc: "Meeting BRAC University, IBA (University of Dhaka), and North South University on the national stage, Ahmad Tousif Jami and Wasi Chowdhury took the championship title, while Jami swept both Tournament and Final Round Best Speaker honours.",
-    photo: "/achievements/crest-presentation.webp",
-    photoPosition: "50% 24%",
-    photoLabel: "Official Award & Crest Presentation",
+    photo: "/achievements/bdc-2022.webp",
+    photoPosition: "50% 50%",
+    photoLabel: "19th BDC-IUB Nationals 2022 · National Champions",
     icon: "award",
+    isPoster: true,
   },
   {
     id: "butex-2025",
@@ -273,16 +276,17 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     title: "BUTEX Entwine 3.0 Inter-Varsity",
     honor: "National Runner-Up · 4th Best Speaker",
     location: "National Inter-Varsity",
-    speakers: "Aarham Ferdous Khan & Senin Chowdhury",
-    desc: "Carrying forward a tradition of reaching grand finals year after year, Aarham Ferdous Khan and Senin Chowdhury finished as National Runner-Up, with Senin named 4th Best Speaker of the tournament.",
-    photo: "/achievements/debattle-squad.webp",
-    photoPosition: "50% 28%",
-    photoLabel: "IUBDC Tournament Squad & Adjudicators",
+    speakers: "Aarham Khan & Senin Chowdhury",
+    desc: "Carrying forward a tradition of reaching grand finals year after year, Aarham Khan and Senin Chowdhury finished as National Runner-Up, with Senin named 4th Best Speaker of the tournament.",
+    photo: "/achievements/butex-2025.webp",
+    photoPosition: "50% 35%",
+    photoLabel: "BUTEX Entwine 3.0 · Runner-Up",
     icon: "medal",
+    isPoster: true,
   },
 ];
 
-const HONOURS_2026 = ACHIEVEMENTS.filter((a) => a.isPoster);
+const ALL_HONOUR_POSTERS = ACHIEVEMENTS;
 
 const CURATED_PHOTOS: GalleryPhoto[] = [
   {
@@ -1196,19 +1200,19 @@ export default function CinematicHome({
               </div>
             </div>
 
-            {/* 2026 Season Honours Poster Showcase (Uncropped Framed Posters + Lightbox) */}
+            {/* Official Club Honours Poster Gallery (All 8 Official Posters + Full-Screen Lightbox) */}
             <div className="honours2026Wrap">
               <div className="qclayLedgerHead">
                 <span className="qclayMonoBadge light">
-                  2026 SEASON HONOURS ↳
+                  OFFICIAL HONOURS GALLERY ↳
                 </span>
                 <span className="qclayLedgerHint">
                   Select any poster to view in full screen
                 </span>
               </div>
               <div className="honours2026Grid">
-                {HONOURS_2026.map((item, i) => (
-                  <FeatureCardReveal key={item.id} index={i}>
+                {ALL_HONOUR_POSTERS.map((item, i) => (
+                  <FeatureCardReveal key={item.id} index={i % 4}>
                     <button
                       type="button"
                       className={`honourPosterCard ${activeAch.id === item.id ? "isActive" : ""}`}
