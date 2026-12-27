@@ -1118,88 +1118,88 @@ export default function CinematicHome({
               />
             </div>
 
-            {/* Auto-Playing Controlled Milestones Slideshow Stage */}
+            {/* Auto-Playing Controlled Milestones Slideshow Stage (Full-Height Fitted Left Rectangle + Bottom-Right Controls) */}
             <div
               ref={stageRef}
-              className={`qclayStageCard ${activeAch.isPoster ? "isPosterStage" : ""}`}
+              className="qclayStageCard isSplitSlideshow"
               onMouseEnter={() => setStageHovered(true)}
               onMouseLeave={() => setStageHovered(false)}
             >
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={activeAch.id}
-                  src={activeAch.photo}
-                  alt={activeAch.photoLabel}
-                  className={`qclayStageBgImg ${activeAch.isPoster ? "isAmbientBlur" : ""}`}
-                  style={{ objectPosition: activeAch.photoPosition }}
-                  initial={reduce ? false : { opacity: 0, scale: 1.04 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={reduce ? undefined : { opacity: 0 }}
-                  transition={{ duration: 0.65, ease: EASE_SMOOTH }}
-                  loading="eager"
-                  decoding="async"
-                />
-              </AnimatePresence>
-              <div className="qclayStageScrim" aria-hidden="true" />
-              <div className="qclayStageMidRule" aria-hidden="true" />
-
-              <div className="qclayStageTopRow">
-                <span className="qclayStageCaptionPill">
-                  <strong>
-                    {String(activeAchIndex + 1).padStart(2, "0")} /{" "}
-                    {String(ACHIEVEMENTS.length).padStart(2, "0")}
-                  </strong>
-                  <span>{activeAch.photoLabel}</span>
+              {/* Left Full-Height Fitted Poster Rectangle */}
+              <button
+                type="button"
+                className="qclayStageVisualPane"
+                onClick={() => setPosterLightbox(activeAch)}
+                data-cursor="View"
+                aria-label={`Inspect full poster: ${activeAch.title}`}
+              >
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeAch.id}
+                    className="qclayStageVisualInner"
+                    initial={reduce ? false : { opacity: 0, scale: 1.03 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reduce ? undefined : { opacity: 0 }}
+                    transition={{ duration: 0.55, ease: EASE_SMOOTH }}
+                  >
+                    <img
+                      src={activeAch.photo}
+                      alt=""
+                      aria-hidden="true"
+                      className="qclayStageVisualBlurBg"
+                      loading="eager"
+                      decoding="async"
+                    />
+                    <img
+                      src={activeAch.photo}
+                      alt={activeAch.photoLabel}
+                      className="qclayStageVisualMain"
+                      loading="eager"
+                      decoding="async"
+                    />
+                  </motion.div>
+                </AnimatePresence>
+                <span className="qclayStagePosterHint">
+                  Full poster <ArrowUpRight size={13} />
                 </span>
-                <span
-                  className={`qclayStageTierPill is-${activeAch.tier.toLowerCase()}`}
-                >
-                  <MilestoneIcon kind={activeAch.icon} />
-                  {activeAch.tier} Recognition
-                </span>
-              </div>
+              </button>
 
-              <div className="qclayStageBottomGrid">
-                <div className="qclayStageHeroTitleCol">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeAch.id}
-                      className="qclayStageHeroStack"
-                      initial={reduce ? false : { opacity: 0, y: 18 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={reduce ? undefined : { opacity: 0, y: -10 }}
-                      transition={{ duration: 0.45, ease: EASE_EDITORIAL }}
-                    >
-                      {activeAch.isPoster && (
-                        <button
-                          type="button"
-                          className="qclayStagePosterFrame"
-                          onClick={() => setPosterLightbox(activeAch)}
-                          data-cursor="View"
-                          aria-label={`Inspect full poster: ${activeAch.title}`}
-                        >
-                          <img
-                            src={activeAch.photo}
-                            alt={activeAch.photoLabel}
-                            loading="eager"
-                          />
-                          <span className="qclayStagePosterHint">
-                            Full poster <ArrowUpRight size={13} />
-                          </span>
-                        </button>
-                      )}
-                      <div>
-                        <span className="qclayStageHonorBadge">
-                          <MilestoneIcon kind={activeAch.icon} />
-                          {activeAch.honor}
-                        </span>
-                        <h2 className="qclayStageBigTitle">
-                          {activeAch.shortTitle}
-                        </h2>
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
+              {/* Right Panel: Milestone Header + Compact Bottom-Right Description & Controls */}
+              <div className="qclayStageInfoPane">
+                <div className="qclayStageTopRow">
+                  <span className="qclayStageCaptionPill">
+                    <strong>
+                      {String(activeAchIndex + 1).padStart(2, "0")} /{" "}
+                      {String(ACHIEVEMENTS.length).padStart(2, "0")}
+                    </strong>
+                    <span>{activeAch.year}</span>
+                  </span>
+                  <span
+                    className={`qclayStageTierPill is-${activeAch.tier.toLowerCase()}`}
+                  >
+                    <MilestoneIcon kind={activeAch.icon} />
+                    {activeAch.tier} Recognition
+                  </span>
                 </div>
+
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeAch.id}
+                    className="qclayStageTitleBlock"
+                    initial={reduce ? false : { opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduce ? undefined : { opacity: 0, y: -10 }}
+                    transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
+                  >
+                    <span className="qclayStageHonorBadge">
+                      <MilestoneIcon kind={activeAch.icon} />
+                      {activeAch.honor}
+                    </span>
+                    <h2 className="qclayStageBigTitle">
+                      {activeAch.shortTitle}
+                    </h2>
+                  </motion.div>
+                </AnimatePresence>
 
                 {/* Compact Bottom-Right Description Card with Slideshow Controls */}
                 <div className="qclayStageBento isCompactSlideshow">
