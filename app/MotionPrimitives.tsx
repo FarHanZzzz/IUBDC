@@ -64,11 +64,23 @@ export function AdaptiveCursor() {
 
   useEffect(() => {
     if (reduce || typeof window === "undefined") return;
-    const finePointer = window.matchMedia?.(
-      "(hover: hover) and (pointer: fine)",
-    ).matches;
-    if (!finePointer) return;
-    setEnabled(true);
+    const checkDesktop = () =>
+      window.matchMedia?.("(hover: hover) and (pointer: fine)").matches &&
+      window.innerWidth >= 1024;
+    const applyEnabled = () => {
+      const ok = checkDesktop();
+      setEnabled(ok);
+      if (!ok) {
+        setVisible(false);
+        setLabel("");
+        setInteractive(false);
+      }
+    };
+    applyEnabled();
+    window.addEventListener("resize", applyEnabled, { passive: true });
+    if (!checkDesktop()) {
+      return () => window.removeEventListener("resize", applyEnabled);
+    }
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
@@ -107,6 +119,7 @@ export function AdaptiveCursor() {
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("mouseleave", onLeave);
     return () => {
+      window.removeEventListener("resize", applyEnabled);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("mouseleave", onLeave);
     };
@@ -517,7 +530,11 @@ export function QClayLightCurtain() {
         className="qclayCurtainSvg"
         viewBox="0 0 1440 240"
         preserveAspectRatio="none"
-        style={reduce ? undefined : { scaleY }}
+        style={
+          reduce
+            ? undefined
+            : { scaleY, originY: 1, originX: 0.5, transformOrigin: "50% 100%" }
+        }
       >
         <defs>
           <linearGradient id="qclayRimGrad" x1="0%" y1="0%" x2="100%" y2="0%">

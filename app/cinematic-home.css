@@ -1303,12 +1303,12 @@
 }
 .qclayCurtainSvg {
   position: absolute;
-  bottom: -1px;
+  bottom: -2px;
   left: 0;
   width: 100% !important;
-  height: 100% !important;
+  height: calc(100% + 2px) !important;
   max-width: none !important;
-  transform-origin: 50% 100%;
+  transform-origin: 50% 100% !important;
   display: block !important;
 }
 
@@ -1745,7 +1745,7 @@
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
   gap: 20px;
   align-items: end;
   pointer-events: none;
@@ -1754,31 +1754,90 @@
   pointer-events: auto;
 }
 .qclayStageBento.isSubtleOverlay {
-  background: rgba(24, 9, 28, 0.64);
-  border: 1px solid rgba(228, 217, 237, 0.22);
-  backdrop-filter: blur(16px);
-  padding: 15px 17px 14px;
-  gap: 11px;
+  background: rgba(24, 9, 28, 0.72);
+  border: 1px solid rgba(228, 217, 237, 0.24);
+  backdrop-filter: blur(18px);
+  padding: 16px 18px 15px;
+  gap: 12px;
 }
 .qclayStageBento.isSubtleOverlay .qclayStageBentoBody p {
-  font-size: 0.8rem;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  font-size: 0.83rem;
+  line-height: 1.54;
 }
 .qclayStageCard.isFullBleedSlideshow .qclayStageTopRow {
   pointer-events: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 860px), (max-height: 500px) {
   .qclayStageCard.isFullBleedSlideshow {
-    min-height: 540px;
-    padding: 16px;
+    min-height: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(160deg, #240d28 0%, #3a183e 100%);
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageBgTrigger {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    max-height: 360px;
+    flex: none;
+    overflow: hidden;
+    background: #1b0a1e !important;
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageBgImg.isFullSharp {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #1b0a1e;
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageScrim.isSoftBottom {
+    display: none;
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageTopRow {
+    padding: 14px 16px 0;
+    gap: 8px;
   }
   .qclayStageBottomGrid.isOverlayQuiet {
     grid-template-columns: 1fr;
     gap: 14px;
+    padding: 12px 16px 18px;
+    pointer-events: auto;
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageBigTitle {
+    font-size: clamp(2rem, 8.5vw, 2.8rem) !important;
+  }
+  .qclayStageBento.isSubtleOverlay {
+    background: rgba(20, 7, 23, 0.55);
+    backdrop-filter: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .qclayStageCard.isFullBleedSlideshow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageBgTrigger {
+    aspect-ratio: auto;
+    max-height: none;
+    min-height: 260px;
+    grid-row: 1 / 3;
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageTopRow {
+    grid-column: 2;
+    padding: 12px 14px 0;
+  }
+  .qclayStageBottomGrid.isOverlayQuiet {
+    grid-column: 2;
+    padding: 8px 14px 14px;
+    gap: 10px;
+  }
+  .qclayStageCard.isFullBleedSlideshow .qclayStageBigTitle {
+    font-size: 1.7rem !important;
   }
 }
 
@@ -2614,6 +2673,138 @@
   }
   .topicFolioCard:hover {
     transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   Multi-Device & Multi-Aspect-Ratio Polish (360px, 390px, 667x375, 768px, 1680px)
+   ========================================================================== */
+
+/* Tablet Portrait (768px–1024px): keep all 4 letters of "Take" unobstructed */
+@media (max-width: 1024px) and (min-width: 681px) {
+  .hero3dWordBack {
+    left: 2%;
+    top: 6%;
+    font-size: clamp(4.2rem, 11.2vw, 7.6rem);
+  }
+  .hero3dBustWrap {
+    margin-left: 14%;
+  }
+}
+
+/* Small & Modern Mobile Portrait (360px–680px): full "Take" legibility + compact topic cards */
+@media (max-width: 680px) {
+  .hero3dStage {
+    height: 300px;
+  }
+  .hero3dWordBack {
+    left: 1%;
+    top: 4%;
+    font-size: clamp(3.15rem, 14.2vw, 4.4rem);
+  }
+  .hero3dBustWrap {
+    height: 280px;
+    margin-left: 18%;
+  }
+  .hero3dWordFront {
+    bottom: 2%;
+    font-size: clamp(3.3rem, 16.5vw, 4.6rem);
+  }
+}
+
+@media (max-width: 480px) {
+  .topicDriftViewport {
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 2%,
+      #000 98%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      #000 2%,
+      #000 98%,
+      transparent 100%
+    );
+  }
+  .topicFolioCard {
+    width: min(calc(100vw - 48px), 296px);
+    padding: 16px 16px 18px;
+    gap: 12px;
+  }
+  .topicFolioTop {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .topicFolioAccent {
+    font-size: 0.69rem;
+  }
+  .topicFolioEmblemRing {
+    height: 138px;
+  }
+  .topicFolioBody h3 {
+    font-size: 1.42rem;
+  }
+  .topicFolioBody p {
+    font-size: 0.88rem;
+  }
+}
+
+/* Mobile Landscape (e.g. 667x375): fit 3D Socrates hero cleanly within short viewports */
+@media (max-height: 500px) and (orientation: landscape) {
+  .cinemaHero3D {
+    min-height: 0;
+    padding-top: 10px;
+    padding-bottom: 34px;
+    gap: 8px;
+  }
+  .hero3dGhost {
+    display: none;
+  }
+  .hero3dStagePerspective {
+    padding: 4px 16px;
+  }
+  .hero3dStage {
+    height: 210px;
+  }
+  .hero3dWordBack {
+    left: 4%;
+    top: 6%;
+    font-size: 3.6rem;
+  }
+  .hero3dBustWrap {
+    height: 205px;
+    margin-left: 8%;
+  }
+  .hero3dWordFront {
+    bottom: 2%;
+    font-size: 3.3rem;
+  }
+  .hero3dBottomBar {
+    gap: 12px 20px;
+  }
+  .hero3dMetricsCard {
+    padding: 10px 14px;
+    gap: 14px;
+  }
+}
+
+/* Global Mobile & Short-Landscape Audio Toggle: dock compact circle bottom-left so right-side controls stay 100% clear */
+@media (max-width: 768px), (max-height: 500px) {
+  .bgmToggle {
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
+    bottom: max(12px, calc(10px + env(safe-area-inset-bottom, 0px))) !important;
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    justify-content: center !important;
+  }
+  .bgmToggle span {
+    display: none !important;
   }
 }
 
