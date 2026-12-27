@@ -575,7 +575,8 @@
   gap: 14px 28px;
 }
 .cinemaSecHeadline {
-  margin-top: 4px;
+  display: flex;
+  margin-top: 8px;
   font: 500 clamp(1.85rem, 3.2vw, 2.7rem) / 1.1 var(--serif);
   letter-spacing: -0.025em;
   color: #512851;

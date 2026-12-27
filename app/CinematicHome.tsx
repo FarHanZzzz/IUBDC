@@ -1397,9 +1397,6 @@ export default function CinematicHome({
             <HairlineDraw tone="light" className="qclayTopicTopRule" />
             <div className="topicShowcaseHead">
               <div>
-                <span className="qclayMonoBadge light">
-                  ARCHIVE · {count(stats.size)} MOTIONS ↳
-                </span>
                 <WordsPullUpMultiStyle
                   className="cinemaSecHeadline"
                   segments={[
