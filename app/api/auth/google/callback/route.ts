@@ -13,11 +13,18 @@ function clearStateCookie(req: Request) {
   return `iubdc_google_state=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
 }
 
+function oauthReturnCookie(req: Request) {
+  const secure =
+    process.env.VERCEL || req.url.startsWith("https:") ? "; Secure" : "";
+  return `iubdc_oauth=1; Path=/; HttpOnly; SameSite=Lax; Max-Age=60${secure}`;
+}
+
 function redirectError(req: Request, origin: string, code: string) {
   const res = NextResponse.redirect(
     new URL(`/profile?googleError=${encodeURIComponent(code)}`, origin),
   );
   res.headers.append("set-cookie", clearStateCookie(req));
+  res.headers.append("set-cookie", oauthReturnCookie(req));
   return res;
 }
 
@@ -163,6 +170,7 @@ export async function GET(req: Request) {
 
     const res = NextResponse.redirect(new URL(nextPath, origin));
     res.headers.append("set-cookie", clearStateCookie(req));
+    res.headers.append("set-cookie", oauthReturnCookie(req));
     res.headers.append("set-cookie", sessionCookieHeader(req, sessionId));
     return res;
   } catch (err) {

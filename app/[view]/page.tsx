@@ -52,7 +52,7 @@ export async function generateMetadata({
   };
 }
 import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { hasSession } from "../api/db";
 
 export default async function Page({
@@ -75,7 +75,7 @@ export default async function Page({
       "debaters",
     ].includes(view)
   )
-    notFound();
+    redirect("/");
   if (view !== "profile" && view !== "motions") {
     const jar = await cookies();
     const ok = await hasSession(jar.get("iubdc_session")?.value).catch(
