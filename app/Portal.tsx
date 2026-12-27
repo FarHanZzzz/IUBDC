@@ -10,6 +10,7 @@ import {
   type Club,
 } from "./Club";
 import { Sessions, BallotForm, Scores, Account } from "./Community";
+import OnboardingFlow from "./OnboardingFlow";
 import { api, silence, say, storage } from "./media";
 import {
   chosen,
@@ -768,6 +769,15 @@ export default function Portal({
   return (
     <>
       <Top view={view} name={s.name} me={club?.me} />
+      <OnboardingFlow
+        view={view}
+        club={club}
+        setClub={setClub}
+        onProfileSaved={(displayName) => {
+          s.name = displayName;
+          s.draw();
+        }}
+      />
       {view === "" ? (
         <>
           <Home me={club?.me} />

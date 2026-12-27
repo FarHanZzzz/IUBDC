@@ -640,6 +640,13 @@ export async function club(db: DB, req: Request, d: any) {
         }
         break;
       }
+      case "completeTour": {
+        await query(
+          "UPDATE members SET tour_completed=true WHERE uid=$1",
+          uid,
+        );
+        return reply({ ok: true });
+      }
       case "profile":
       case "editMember": {
         const name = str(d.name, 40);
@@ -673,15 +680,19 @@ export async function club(db: DB, req: Request, d: any) {
           ).rowCount;
           check(!taken, "That email address is already registered.", 409);
         }
+        const clubText = str(d.club, 80);
+        const bioText = str(d.bio, 240);
+        const markDone = op === "profile" && Boolean(clubText && bioText);
         const r = await query(
-          "UPDATE members SET display=$1,club=$2,bio=$3,preferred=$4,email=CASE WHEN $5='' THEN email ELSE $5 END WHERE uid=$6 AND (role!='super' OR uid=$7)",
+          "UPDATE members SET display=$1,club=$2,bio=$3,preferred=$4,email=CASE WHEN $5='' THEN email ELSE $5 END,profile_completed=CASE WHEN $8 THEN true ELSE profile_completed END WHERE uid=$6 AND (role!='super' OR uid=$7)",
           name,
-          str(d.club, 80),
-          str(d.bio, 240),
+          clubText,
+          bioText,
           d.format,
           email,
           targetUid,
           uid,
+          markDone,
         );
         check(r.rowCount, "Profile cannot be edited.", 403);
         break;
@@ -1033,6 +1044,8 @@ export async function club(db: DB, req: Request, d: any) {
   const extraMe = (
     await rows(
       `SELECT availability,
+              profile_completed,
+              tour_completed,
               (SELECT count(*)::int FROM follows WHERE following_uid=$1) AS followers_count,
               (SELECT count(*)::int FROM follows WHERE follower_uid=$1) AS following_count,
               (SELECT count(*)::int FROM notifications WHERE uid=$1 AND NOT seen) AS unread_notifications
@@ -1045,6 +1058,12 @@ export async function club(db: DB, req: Request, d: any) {
     availability: Array.isArray(extraMe?.availability)
       ? extraMe.availability
       : [],
+    profile_completed:
+      Boolean(extraMe?.profile_completed) ||
+      (Boolean(member.club?.trim()) &&
+        Boolean(member.bio?.trim()) &&
+        Boolean(member.email?.trim())),
+    tour_completed: Boolean(extraMe?.tour_completed),
     followers_count: Number(extraMe?.followers_count || 0),
     following_count: Number(extraMe?.following_count || 0),
     unread_notifications: Number(extraMe?.unread_notifications || 0),

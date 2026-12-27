@@ -1,0 +1,632 @@
+/* ==========================================================================
+   IUBDC POST-LOGIN ONBOARDING — PRIORITY PROFILE SETUP & NAVIGATION TOUR
+   Palette: Deep Plum (#512851), Light Lavender (#F4F1FA), Soft Lilac (#E4D9ED),
+            Muted Coral (#D18279), Warm Gold (#E7B170)
+   ========================================================================== */
+
+/* 1. PRIORITY PROFILE SETUP MODAL */
+.onboardBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 13000;
+  background: rgba(24, 9, 28, 0.72);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px
+    max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  animation: onboardFadeIn 0.22s ease-out;
+}
+
+@keyframes onboardFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.onboardModal {
+  width: min(590px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e4d9ed;
+  border-radius: 18px;
+  box-shadow:
+    0 28px 64px rgba(24, 9, 28, 0.38),
+    0 0 0 1px rgba(231, 177, 112, 0.22);
+  animation: onboardSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes onboardSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.onboardModalHead {
+  background: linear-gradient(135deg, #512851 0%, #3a193d 100%);
+  color: #ffffff;
+  padding: 22px 24px 20px;
+  border-bottom: 1px solid rgba(231, 177, 112, 0.28);
+}
+
+.onboardStepBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(231, 177, 112, 0.2);
+  border: 1px solid rgba(231, 177, 112, 0.55);
+  color: #f6d5a6;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  margin-bottom: 10px;
+}
+
+.onboardStepBadge svg,
+.tourPromptPill svg,
+.onboardPrimaryBtn svg,
+.tourSecondaryBtn svg,
+.onboardUploadBtn svg,
+.tourHoverHint svg,
+.tourPopoverClose svg,
+.tourPromptClose svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex: none;
+}
+
+.onboardModalHead h2 {
+  margin: 0 0 6px !important;
+  font: 600 1.48rem / 1.18 var(--serif) !important;
+  color: #ffffff !important;
+}
+
+.onboardModalHead p {
+  margin: 0 !important;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  color: #e9dcf3 !important;
+}
+
+.onboardForm {
+  padding: 20px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.onboardAvatarRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f4f1fa;
+  border: 1px solid #e4d9ed;
+}
+
+.onboardAvatarPreview {
+  width: 58px !important;
+  height: 58px !important;
+  flex: none;
+  font-size: 1.25rem !important;
+}
+
+.onboardAvatarMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.onboardAvatarMeta strong {
+  font-size: 0.9rem;
+  color: #512851;
+}
+
+.onboardAvatarMeta small {
+  font-size: 0.78rem;
+  color: #6b5570;
+  line-height: 1.38;
+}
+
+.onboardUploadBtn {
+  position: relative;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #e4d9ed;
+  color: #512851;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.onboardUploadBtn:hover {
+  background: #d8c7e7;
+}
+
+.onboardUploadBtn input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.onboardGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.onboardGrid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.onboardGrid label > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #512851;
+}
+
+.onboardGrid input,
+.onboardGrid select,
+.onboardGrid textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d9cbe6;
+  background: #fbf9fe;
+  color: #2c152e;
+  font-size: 0.88rem;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.onboardGrid input:focus,
+.onboardGrid select:focus,
+.onboardGrid textarea:focus {
+  outline: none;
+  border-color: #512851;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(81, 40, 81, 0.12);
+}
+
+.onboardGrid textarea {
+  resize: vertical;
+  min-height: 76px;
+}
+
+.onboardFull {
+  grid-column: 1 / -1;
+}
+
+.onboardError {
+  margin: 0 !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdf1ef;
+  border: 1px solid #ebb8b2;
+  color: #8f2d24 !important;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.onboardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid #eee6f5;
+}
+
+.onboardFooter small {
+  font-size: 0.76rem;
+  color: #6f5b74;
+  flex: 1 1 200px;
+}
+
+.onboardPrimaryBtn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 18px !important;
+  border-radius: 10px !important;
+  border: 0 !important;
+  background: #d18279 !important;
+  color: #ffffff !important;
+  font-size: 0.86rem !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.16s ease,
+    box-shadow 0.2s ease;
+}
+
+.onboardPrimaryBtn:hover:not(:disabled) {
+  background: #be6f66 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(209, 130, 121, 0.32);
+}
+
+.onboardPrimaryBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.onboardPrimaryBtn.compact,
+.tourSecondaryBtn.compact {
+  padding: 7px 13px !important;
+  font-size: 0.8rem !important;
+  border-radius: 8px !important;
+}
+
+.tourSecondaryBtn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid #e4d9ed !important;
+  background: #f4f1fa !important;
+  color: #512851 !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.tourSecondaryBtn:hover {
+  background: #e4d9ed !important;
+}
+
+/* 2. SMALL FLOATING TOUR INVITATION POP-UP */
+.tourPromptCard {
+  position: fixed;
+  right: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 12500;
+  width: min(352px, calc(100vw - 28px));
+  background: #ffffff;
+  border: 1px solid #decde9;
+  border-top: 3px solid #e7b170;
+  border-radius: 16px;
+  padding: 16px 18px 17px;
+  box-shadow:
+    0 20px 48px rgba(45, 18, 49, 0.24),
+    0 4px 12px rgba(45, 18, 49, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: onboardSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tourPromptTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tourPromptPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f4f1fa;
+  border: 1px solid #e4d9ed;
+  color: #512851;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tourPromptClose,
+.tourPopoverClose {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #6b5570 !important;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.tourPromptClose:hover,
+.tourPopoverClose:hover {
+  background: #f4f1fa !important;
+  color: #512851 !important;
+}
+
+.tourPromptCard h3 {
+  margin: 0 !important;
+  font: 600 1.08rem / 1.24 var(--serif) !important;
+  color: #512851 !important;
+}
+
+.tourPromptCard p {
+  margin: 0 !important;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  color: #5b4861 !important;
+}
+
+.tourPromptActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 3. INTERACTIVE NAVIGATION SPOTLIGHT & HOVER TOUR */
+body.iubdcTourMode header.mast {
+  position: sticky !important;
+  z-index: 12020 !important;
+}
+
+header.mast .tourTargetGlow {
+  position: relative;
+  z-index: 2;
+  background: rgba(231, 177, 112, 0.22) !important;
+  color: #ffffff !important;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1.5px rgba(231, 177, 112, 0.78);
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.tourOverlayRoot {
+  position: fixed;
+  inset: 0;
+  z-index: 12010;
+  pointer-events: none;
+}
+
+.tourBackdropScrim {
+  position: fixed;
+  inset: 0;
+  z-index: 12005;
+  background: rgba(24, 9, 28, 0.56);
+  backdrop-filter: blur(2px);
+  pointer-events: auto;
+  animation: onboardFadeIn 0.2s ease-out;
+}
+
+.tourSpotlightRing {
+  position: fixed;
+  z-index: 12025;
+  border-radius: 12px;
+  border: 2px solid #e7b170;
+  box-shadow:
+    0 0 0 4px rgba(231, 177, 112, 0.24),
+    0 0 28px rgba(231, 177, 112, 0.36);
+  pointer-events: none;
+  transition:
+    top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tourPopoverCard {
+  position: fixed;
+  z-index: 12030;
+  pointer-events: auto;
+  background: #ffffff;
+  border: 1px solid #dfd1eb;
+  border-radius: 16px;
+  padding: 16px 17px 15px;
+  box-shadow:
+    0 24px 54px rgba(24, 9, 28, 0.34),
+    0 0 0 1px rgba(231, 177, 112, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  transition:
+    top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tourPopoverArrow {
+  position: absolute;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border-left: 1px solid #dfd1eb;
+  border-top: 1px solid #dfd1eb;
+  transform: translateX(-50%) rotate(45deg);
+  transition: left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tourPopoverHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tourStepIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #512851;
+  color: #e7b170;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.tourStepIcon svg {
+  width: 17px !important;
+  height: 17px !important;
+}
+
+.tourPopoverTitles {
+  flex: 1;
+  min-width: 0;
+}
+
+.tourPopoverTitles small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #9b6446;
+}
+
+.tourPopoverTitles h4 {
+  margin: 0 !important;
+  font: 600 1.06rem / 1.2 var(--serif) !important;
+  color: #512851 !important;
+}
+
+.tourStepCounter {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #6b5570;
+  background: #f4f1fa;
+  border: 1px solid #e4d9ed;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tourPopoverDesc {
+  margin: 0 !important;
+  font-size: 0.85rem;
+  line-height: 1.52;
+  color: #3f2b45 !important;
+}
+
+.tourHoverHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f8f4fc;
+  border: 1px dashed #d8c6e8;
+  color: #5f4269;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.tourStepDots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tourDotBtn {
+  width: 7px !important;
+  height: 7px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: #ded2ea !important;
+  cursor: pointer;
+  transition:
+    width 0.22s ease,
+    background-color 0.2s ease;
+}
+
+.tourDotBtn.isActive {
+  width: 22px !important;
+  background: #512851 !important;
+}
+
+.tourPopoverFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #eee6f5;
+}
+
+.tourVisitLink {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #512851 !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tourVisitLink:hover {
+  color: #d18279 !important;
+}
+
+.tourNavBtns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 640px) {
+  .onboardModalHead {
+    padding: 18px 18px 16px;
+  }
+  .onboardForm {
+    padding: 16px 18px 18px;
+  }
+  .onboardGrid {
+    grid-template-columns: 1fr;
+  }
+  .onboardFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .onboardFooter .onboardPrimaryBtn {
+    width: 100%;
+  }
+  .tourPromptCard {
+    left: 14px;
+    right: 14px;
+    width: auto;
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .tourPromptActions {
+    flex-wrap: wrap;
+  }
+  .tourPromptActions .onboardPrimaryBtn {
+    flex: 1;
+  }
+}

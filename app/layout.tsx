@@ -7,6 +7,7 @@ import "./community.css";
 import "./plum-theme.css";
 import "./cinematic-home.css";
 import "./seo.css";
+import "./onboarding.css";
 import { SITE_URL, SITE_NAME, SITE_TITLE, SITE_DESCRIPTION, SITE_KEYWORDS, OG_IMAGE, jsonLd } from "./seo";
 import PwaRegister from "./PwaRegister";
 import AmbientMusic from "./AmbientMusic";

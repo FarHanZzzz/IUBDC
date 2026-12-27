@@ -51,6 +51,7 @@ import {
   Timer,
   ClipboardCheck,
   Smartphone,
+  Compass,
 } from "lucide-react";
 import { BriefStudio } from "./Brief";
 import CinematicHome from "./CinematicHome";
@@ -378,6 +379,7 @@ export function Top({
             <Link
               href={"/" + path}
               className={view === path ? "here" : ""}
+              data-tour={"nav-" + (path || "home")}
               key={path}
               onClick={() => set(false)}
             >
@@ -388,18 +390,26 @@ export function Top({
         <div className="row">
           {me ? (
             <>
-              <Link className="navroom" href="/setup" onClick={() => set(false)}>
+              <Link
+                className="navroom"
+                href="/setup"
+                data-tour="nav-room-cta"
+                onClick={() => set(false)}
+              >
                 <Mic />
                 Debate room
               </Link>
-              <NotificationBell
-                myUid={me.uid}
-                initialUnread={me.unread_notifications || 0}
-              />
+              <span data-tour="nav-bell" style={{ display: "inline-flex" }}>
+                <NotificationBell
+                  myUid={me.uid}
+                  initialUnread={me.unread_notifications || 0}
+                />
+              </span>
               <Link
                 className="profileButton"
                 aria-label="My profile"
                 href="/profile"
+                data-tour="nav-profile"
                 onClick={() => set(false)}
               >
                 <Avatar person={me} name={name} fallback={<UserRound />} />
@@ -1153,6 +1163,8 @@ export type Club = {
     followers_count?: number;
     following_count?: number;
     unread_notifications?: number;
+    profile_completed?: boolean;
+    tour_completed?: boolean;
   };
   people: Club["me"][];
   fellows?: FellowDebater[];
@@ -2154,6 +2166,16 @@ export function ClubPages({
                     <Users size={15} />
                     Debaters
                   </Link>
+                  <button
+                    type="button"
+                    className="plain"
+                    onClick={() =>
+                      window.dispatchEvent(new Event("iubdc:start-tour"))
+                    }
+                  >
+                    <Compass size={15} />
+                    Site tour
+                  </button>
                   <button
                     type="button"
                     className="plain danger"
