@@ -162,7 +162,7 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     speakers: "IUBDC National Squad",
     desc: "Under broadcast studio lights on Bangladesh’s foremost televised parliamentary stage, IUBDC stood in the grand final and lifted the Runner-Up trophy—carrying calm, reasoned civic argument into homes across the country.",
     photo: "/achievements/atn-bangla-2026.webp",
-    photoPosition: "50% 50%",
+    photoPosition: "50% 52%",
     photoLabel: "ATN Bangla Debate for Democracy 2026 · Runner-Up",
     icon: "award",
     isPoster: true,
@@ -179,7 +179,7 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     speakers: "Aarham Khan & Senin Chowdhury",
     desc: "Advancing through a fiercely contested inter-varsity field, Team IUB 1—Aarham Khan and Senin Chowdhury—earned a place in the Semi-Finals of NSU Podium 2026 with incisive structure and steady composure.",
     photo: "/achievements/nsu-podium-2026.webp",
-    photoPosition: "50% 50%",
+    photoPosition: "50% 48%",
     photoLabel: "NSU Podium 2026 · Team IUB 1 Semi-Finalists",
     icon: "medal",
     isPoster: true,
@@ -196,7 +196,7 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     speakers: "Farhan Sadeque",
     desc: "Representing Independent University, Bangladesh on the international stage, Farhan Sadeque brought home the Bronze Medal at Fibonacci International—adding another proud chapter to IUBDC’s global standing.",
     photo: "/achievements/fibonacci-2026.webp",
-    photoPosition: "50% 50%",
+    photoPosition: "50% 34%",
     photoLabel: "Fibonacci International · Bronze Medal",
     icon: "globe",
     isPoster: true,
@@ -213,7 +213,7 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     speakers: "Ramisa Omar & Mahia Hussain",
     desc: "Stepping onto the grand final floor with remarkable poise, Team IUB 2—Ramisa Omar and Mahia Hussain—claimed their place in the Grand Final of SHEVOLUTION 2026, embodying the next generation of IUBDC speakers.",
     photo: "/achievements/shevolution-2026.webp",
-    photoPosition: "50% 50%",
+    photoPosition: "50% 42%",
     photoLabel: "SHEVOLUTION 2026 · Team IUB 2 Grand Finalists",
     icon: "medal",
     isPoster: true,
@@ -230,7 +230,7 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     speakers: "IUBDC Open Champions",
     desc: "In Bandung, IUBDC became the first university from Bangladesh to claim the Asian Open Championship—proving that patient reasoning and steady poise can carry a campus voice across an entire continent.",
     photo: "/achievements/uadc-2018.webp",
-    photoPosition: "50% 35%",
+    photoPosition: "50% 44%",
     photoLabel: "UADC ’18 · Champions of Asia",
     icon: "crown",
     isPoster: true,
@@ -247,7 +247,7 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     speakers: "Ahmad Tousif Jami & Zobayer Ahmed",
     desc: "Among more than three hundred universities from across the world, Ahmad Tousif Jami and Zobayer Ahmed stood their ground through the ESL Quarterfinals—out-arguing Princeton, Columbia, Waterloo, Macquarie, and Victoria University of Wellington.",
     photo: "/achievements/wudc-2024.webp",
-    photoPosition: "50% 40%",
+    photoPosition: "50% 32%",
     photoLabel: "WUDC 2024 Vietnam · ESL Quarter Finalists",
     icon: "globe",
     isPoster: true,
@@ -281,14 +281,12 @@ const ACHIEVEMENTS: AchievementMilestone[] = [
     speakers: "Aarham Khan & Senin Chowdhury",
     desc: "Carrying forward a tradition of reaching grand finals year after year, Aarham Khan and Senin Chowdhury finished as National Runner-Up, with Senin named 4th Best Speaker of the tournament.",
     photo: "/achievements/butex-2025.webp",
-    photoPosition: "50% 35%",
+    photoPosition: "50% 34%",
     photoLabel: "BUTEX Entwine 3.0 · Runner-Up",
     icon: "medal",
     isPoster: true,
   },
 ];
-
-const ALL_HONOUR_POSTERS = ACHIEVEMENTS;
 
 const CURATED_PHOTOS: GalleryPhoto[] = [
   {
@@ -1118,91 +1116,78 @@ export default function CinematicHome({
               />
             </div>
 
-            {/* Auto-Playing Controlled Milestones Slideshow Stage (Full-Height Fitted Left Rectangle + Bottom-Right Controls) */}
+            {/* Full-Bleed Fitted Milestones Slideshow Stage (Image Fills Full Rectangle; Quiet Controls Over Bottom-Right) */}
             <div
               ref={stageRef}
-              className="qclayStageCard isSplitSlideshow"
+              className="qclayStageCard isFullBleedSlideshow"
               onMouseEnter={() => setStageHovered(true)}
               onMouseLeave={() => setStageHovered(false)}
             >
-              {/* Left Full-Height Fitted Poster Rectangle */}
+              {/* Full-Rectangle Sharp Fitted Image (Clickable for Full Uncropped Poster Lightbox) */}
               <button
                 type="button"
-                className="qclayStageVisualPane"
+                className="qclayStageBgTrigger"
                 onClick={() => setPosterLightbox(activeAch)}
                 data-cursor="View"
                 aria-label={`Inspect full poster: ${activeAch.title}`}
               >
                 <AnimatePresence mode="wait">
-                  <motion.div
+                  <motion.img
                     key={activeAch.id}
-                    className="qclayStageVisualInner"
+                    src={activeAch.photo}
+                    alt={activeAch.photoLabel}
+                    className="qclayStageBgImg isFullSharp"
+                    style={{ objectPosition: activeAch.photoPosition }}
                     initial={reduce ? false : { opacity: 0, scale: 1.03 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={reduce ? undefined : { opacity: 0 }}
-                    transition={{ duration: 0.55, ease: EASE_SMOOTH }}
-                  >
-                    <img
-                      src={activeAch.photo}
-                      alt=""
-                      aria-hidden="true"
-                      className="qclayStageVisualBlurBg"
-                      loading="eager"
-                      decoding="async"
-                    />
-                    <img
-                      src={activeAch.photo}
-                      alt={activeAch.photoLabel}
-                      className="qclayStageVisualMain"
-                      loading="eager"
-                      decoding="async"
-                    />
-                  </motion.div>
+                    transition={{ duration: 0.6, ease: EASE_SMOOTH }}
+                    loading="eager"
+                    decoding="async"
+                  />
                 </AnimatePresence>
-                <span className="qclayStagePosterHint">
-                  Full poster <ArrowUpRight size={13} />
-                </span>
               </button>
+              <div className="qclayStageScrim isSoftBottom" aria-hidden="true" />
 
-              {/* Right Panel: Milestone Header + Compact Bottom-Right Description & Controls */}
-              <div className="qclayStageInfoPane">
-                <div className="qclayStageTopRow">
-                  <span className="qclayStageCaptionPill">
-                    <strong>
-                      {String(activeAchIndex + 1).padStart(2, "0")} /{" "}
-                      {String(ACHIEVEMENTS.length).padStart(2, "0")}
-                    </strong>
-                    <span>{activeAch.year}</span>
-                  </span>
-                  <span
-                    className={`qclayStageTierPill is-${activeAch.tier.toLowerCase()}`}
-                  >
-                    <MilestoneIcon kind={activeAch.icon} />
-                    {activeAch.tier} Recognition
-                  </span>
+              <div className="qclayStageTopRow">
+                <span className="qclayStageCaptionPill">
+                  <strong>
+                    {String(activeAchIndex + 1).padStart(2, "0")} /{" "}
+                    {String(ACHIEVEMENTS.length).padStart(2, "0")}
+                  </strong>
+                  <span>{activeAch.photoLabel}</span>
+                </span>
+                <span
+                  className={`qclayStageTierPill is-${activeAch.tier.toLowerCase()}`}
+                >
+                  <MilestoneIcon kind={activeAch.icon} />
+                  {activeAch.tier} Recognition
+                </span>
+              </div>
+
+              <div className="qclayStageBottomGrid isOverlayQuiet">
+                <div className="qclayStageHeroTitleCol">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeAch.id}
+                      initial={reduce ? false : { opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={reduce ? undefined : { opacity: 0, y: -8 }}
+                      transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
+                    >
+                      <span className="qclayStageHonorBadge">
+                        <MilestoneIcon kind={activeAch.icon} />
+                        {activeAch.honor}
+                      </span>
+                      <h2 className="qclayStageBigTitle">
+                        {activeAch.shortTitle}
+                      </h2>
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
 
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeAch.id}
-                    className="qclayStageTitleBlock"
-                    initial={reduce ? false : { opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduce ? undefined : { opacity: 0, y: -10 }}
-                    transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
-                  >
-                    <span className="qclayStageHonorBadge">
-                      <MilestoneIcon kind={activeAch.icon} />
-                      {activeAch.honor}
-                    </span>
-                    <h2 className="qclayStageBigTitle">
-                      {activeAch.shortTitle}
-                    </h2>
-                  </motion.div>
-                </AnimatePresence>
-
-                {/* Compact Bottom-Right Description Card with Slideshow Controls */}
-                <div className="qclayStageBento isCompactSlideshow">
+                {/* Compact Bottom-Right Description Card Over Quiet Corner of Image */}
+                <div className="qclayStageBento isCompactSlideshow isSubtleOverlay">
                   {!reduce && !slidePaused && !stageHovered && !posterLightbox && (
                     <motion.span
                       key={activeAch.id}
@@ -1279,66 +1264,6 @@ export default function CinematicHome({
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            {/* Official Club Honours Poster Gallery (All 8 Official Posters + Full-Screen Lightbox) */}
-            <div className="honours2026Wrap">
-              <div className="qclayLedgerHead">
-                <span className="qclayMonoBadge light">
-                  OFFICIAL HONOURS GALLERY ↳
-                </span>
-                <span className="qclayLedgerHint">
-                  Select any poster to spotlight it &amp; view in full screen
-                </span>
-              </div>
-              <div className="honours2026Grid">
-                {ALL_HONOUR_POSTERS.map((item, i) => {
-                  const isActive = activeAch.id === item.id;
-                  return (
-                    <FeatureCardReveal key={item.id} index={i % 4}>
-                      <button
-                        type="button"
-                        className={`honourPosterCard ${isActive ? "isActive" : ""}`}
-                        onClick={() => {
-                          selectAchievement(item.id);
-                          setPosterLightbox(item);
-                        }}
-                        data-cursor="View"
-                        aria-label={`View ${item.title} achievement poster`}
-                      >
-                        <div className="honourPosterTopRow">
-                          <span
-                            className={`honourTierTag is-${item.tier.toLowerCase()}`}
-                          >
-                            {item.tier}
-                          </span>
-                          <span className="honourYearTag">{item.year}</span>
-                        </div>
-                        <div className="honourPosterMedia">
-                          <img
-                            src={item.photo}
-                            alt={item.photoLabel}
-                            loading="eager"
-                            decoding="async"
-                          />
-                        </div>
-                        <div className="honourPosterMeta">
-                          <span className="honourPosterHonorPill">
-                            <MilestoneIcon kind={item.icon} />
-                            {item.honor}
-                          </span>
-                          <h3>{item.title}</h3>
-                          <small>{item.speakers}</small>
-                        </div>
-                        <span
-                          className="honourPosterAccentBar"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </FeatureCardReveal>
-                  );
-                })}
               </div>
             </div>
           </section>
