@@ -2214,13 +2214,13 @@
 }
 
 .topicFolioRoman {
-  font: 600 0.88rem var(--serif);
+  font: 700 0.95rem var(--serif);
   color: #512851;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #f2ecf9;
-  border: 1px solid #e0d1ec;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #f0e7f8;
+  border: 1px solid #dac7eb;
   display: grid;
   place-items: center;
   transition:
@@ -2237,65 +2237,85 @@
 
 .topicFolioAccent {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  color: #79597e;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #5d3861;
 }
 
 .topicFolioVisual {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 0 4px;
+  padding: 2px 0;
 }
 
 .topicFolioEmblemRing {
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f3ecf9 100%);
-  border: 1px solid #e4d9ed;
+  width: 100%;
+  height: 152px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, #f9f5fd 0%, #eee4f7 100%);
+  border: 1px solid #dfd0ec;
   display: grid;
   place-items: center;
   color: #512851;
+  overflow: hidden;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
   transition:
     transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
     border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .topicFolioCard:hover .topicFolioEmblemRing {
-  transform: scale(1.09);
-  border-color: rgba(231, 177, 112, 0.8);
+  transform: scale(1.025);
+  border-color: rgba(231, 177, 112, 0.85);
+  background: linear-gradient(155deg, #fffdf9 0%, #f5ebdc 100%);
   box-shadow:
     0 12px 26px rgba(81, 40, 81, 0.14),
-    0 0 0 6px rgba(231, 177, 112, 0.14);
+    0 0 0 3px rgba(231, 177, 112, 0.18);
 }
 
 .topicFolioEmblemRing .drawing {
-  width: 82px !important;
-  height: 82px !important;
-  filter: sepia(0.45) hue-rotate(256deg) saturate(1.22) contrast(1.04);
+  width: 132px !important;
+  height: 132px !important;
+  background-size: 400% 100% !important;
+  filter: sepia(0.45) hue-rotate(256deg) saturate(1.26) contrast(1.08);
+  transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.topicFolioEmblemRing svg {
+  width: 72px !important;
+  height: 72px !important;
+  stroke-width: 1.65 !important;
+  color: #512851 !important;
+  transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.topicFolioCard:hover .topicFolioEmblemRing .drawing,
+.topicFolioCard:hover .topicFolioEmblemRing svg {
+  transform: scale(1.08);
 }
 
 .topicFolioBody h3 {
-  margin: 0 0 6px;
-  font: 500 1.4rem / 1.16 var(--serif);
-  color: #512851 !important;
+  margin: 0 0 8px;
+  font: 700 1.62rem / 1.15 var(--serif);
+  letter-spacing: -0.02em;
+  color: #3d1d3f !important;
 }
 
 .topicFolioBody p {
   margin: 0 !important;
-  font-size: 0.86rem;
+  font-size: 0.94rem;
+  font-weight: 500;
   line-height: 1.56;
-  color: #5b455e !important;
+  color: #462e49 !important;
 }
 
 .topicFolioFoot {
   padding-top: 12px;
-  border-top: 1px solid #efe7f7;
+  border-top: 1px solid #e7dbf2;
 }
 
 .topicFolioMeterWrap {
@@ -2312,9 +2332,9 @@
 }
 
 .topicFolioCountRow strong {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: #6b4e70;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #512851;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2322,12 +2342,12 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 0.85rem;
+  font-weight: 700;
   color: #512851;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: #f4eefb;
+  background: #f0e7f8;
   transition:
     background-color 0.26s cubic-bezier(0.22, 1, 0.36, 1),
     color 0.26s cubic-bezier(0.22, 1, 0.36, 1),
