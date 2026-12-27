@@ -1,0 +1,804 @@
+/* ==========================================================================
+   IUBDC Cinematic Editorial & Motion System
+   Preserves exact IUBDC Palette:
+     Deep Plum (#512851 / #3D1D3F / #321634), Light Lavender (#F4F1FA),
+     Soft Lilac (#E4D9ED), Muted Coral (#D18279), Warm Gold (#E7B170)
+   ========================================================================== */
+
+/* 1. Scroll Progress Bar & Adaptive Desktop Cursor */
+.cinemaProgressBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #e7b170 0%, #d18279 100%);
+  transform-origin: 0% 50%;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.cinemaCursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  margin-top: -7px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(231, 177, 112, 0.9);
+  background: rgba(81, 40, 81, 0.28);
+  pointer-events: none;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    margin 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.cinemaCursor.isInteractive:not(.isLabeled) {
+  background: rgba(231, 177, 112, 0.2);
+  border-color: #e7b170;
+}
+.cinemaCursor.isLabeled {
+  width: auto;
+  min-width: 78px;
+  height: 32px;
+  margin-left: -39px;
+  margin-top: -16px;
+  padding: 0 14px;
+  background: #512851;
+  border: 1px solid rgba(231, 177, 112, 0.72);
+  box-shadow: 0 8px 24px rgba(28, 10, 30, 0.28);
+}
+.cinemaCursor.isLabeled span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #f6e7d0;
+  white-space: nowrap;
+}
+
+.magneticWrap {
+  display: inline-flex;
+}
+
+/* 2. Editorial Masked Word Reveals */
+.wordsPullUp,
+.multiPullUp {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: 0.26em;
+  row-gap: 0.04em;
+}
+.wordMask {
+  display: inline-flex;
+  overflow: hidden;
+  padding: 0.08em 0 0.16em;
+  margin: -0.08em 0 -0.16em;
+}
+.wordInner {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+.scrollRevealWord {
+  display: inline;
+  transition: opacity 0.08s linear;
+}
+
+/* 3. ACT 1 — SOCRATES FRAMED HERO */
+.cinemaHero {
+  background: #321634;
+  padding: clamp(10px, 1.4vw, 20px) clamp(10px, 1.4vw, 20px) clamp(18px, 2vw, 28px);
+  overflow: hidden;
+}
+.cinemaHeroFrame {
+  position: relative;
+  min-height: clamp(560px, 84svh, 820px);
+  border-radius: clamp(18px, 2vw, 28px);
+  overflow: hidden;
+  background: #2b122e;
+  border: 1px solid rgba(228, 217, 237, 0.14);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-shadow: 0 24px 60px rgba(22, 7, 24, 0.36);
+}
+.cinemaHeroSculptureLayer {
+  position: absolute;
+  inset: -4% -2%;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.cinemaHeroSculptureImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 74% 24%;
+  display: block;
+  filter: contrast(1.04) saturate(0.96);
+}
+.cinemaNoise {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.055;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.cinemaHeroVignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      95deg,
+      rgba(38, 15, 41, 0.94) 0%,
+      rgba(49, 20, 52, 0.78) 42%,
+      rgba(56, 24, 59, 0.28) 68%,
+      rgba(36, 14, 39, 0.14) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(38, 15, 41, 0.36) 0%,
+      transparent 28%,
+      rgba(32, 13, 35, 0.9) 100%
+    );
+}
+.cinemaHeroGhost {
+  position: absolute;
+  top: clamp(40px, 8vh, 96px);
+  left: clamp(20px, 4vw, 68px);
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+}
+.cinemaHeroGhost span {
+  font: 500 clamp(3.6rem, 10vw, 9.2rem) / 0.9 var(--serif);
+  letter-spacing: 0.14em;
+  color: rgba(231, 177, 112, 0.045);
+}
+
+.cinemaHeroContent {
+  position: relative;
+  z-index: 4;
+  padding: clamp(44px, 7vh, 84px) 0 clamp(28px, 4vh, 48px);
+}
+.cinemaHeroLeftStack {
+  max-width: min(100%, 660px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(18px, 2.4vh, 26px);
+}
+.cinemaHeroTitleCol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cinemaHeroHeadline {
+  margin: 0 !important;
+  font: 500 clamp(3.15rem, 6.4vw, 5.9rem) / 0.96 var(--serif) !important;
+  letter-spacing: -0.035em !important;
+  color: #ffffff !important;
+}
+.cinemaHeroSubline {
+  margin: 2px 0 4px;
+  font: 400 clamp(1.2rem, 2.1vw, 1.85rem) / 1.2 var(--serif);
+  color: #e7b170;
+  letter-spacing: -0.01em;
+}
+.cinemaHeroSubline em {
+  font-style: italic;
+  color: #f6e7d0;
+}
+.cinemaHeroLead {
+  max-width: 48ch;
+  margin: 0 !important;
+  color: #e6dcf0 !important;
+  font-size: clamp(0.95rem, 1.12vw, 1.06rem) !important;
+  line-height: 1.6 !important;
+}
+.cinemaHeroActionsRow {
+  display: flex;
+  align-items: center;
+}
+.cinemaHeroCtaStack {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+/* Prisma-inspired Expanding Pill CTA with Circular Arrow Badge */
+.cinemaPillCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 7px 7px 20px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 50px;
+  transition:
+    gap 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cinemaPillCta:hover {
+  gap: 18px;
+}
+.cinemaPillCta.isGold {
+  background: #e7b170;
+  color: #2f1431;
+  border: 1px solid #efb97a;
+  box-shadow: 0 10px 28px rgba(24, 8, 26, 0.28);
+}
+.cinemaPillCta.isGold:hover {
+  background: #efb97a;
+  color: #220d24;
+}
+.cinemaPillCta.isGlass {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+  border: 1px solid rgba(228, 217, 237, 0.32);
+  backdrop-filter: blur(8px);
+}
+.cinemaPillCta.isGlass:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(231, 177, 112, 0.52);
+  color: #ffffff;
+}
+.cinemaPillArrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cinemaPillCta.isGold .cinemaPillArrow {
+  background: #3d1d3f;
+  color: #e7b170;
+}
+.cinemaPillCta.isGlass .cinemaPillArrow {
+  background: rgba(231, 177, 112, 0.18);
+  color: #e7b170;
+}
+.cinemaPillCta:hover .cinemaPillArrow {
+  transform: scale(1.08);
+}
+
+.cinemaHeroMetrics {
+  margin-top: 4px !important;
+  width: 100% !important;
+  max-width: 780px;
+  background: rgba(34, 14, 36, 0.64) !important;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(228, 217, 237, 0.2) !important;
+  border-radius: 14px !important;
+}
+
+/* 4. ACT 2 — SOCRATIC MANIFESTO SECTION */
+.cinemaCanvas {
+  border-top: 0 !important;
+}
+.cinemaMain {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(56px, 7vw, 96px);
+  padding-top: clamp(38px, 5vw, 68px) !important;
+}
+.socraticSection {
+  width: 100%;
+}
+.socraticCard {
+  background: linear-gradient(155deg, #3c1b3e 0%, #512851 100%) !important;
+  border: 1px solid rgba(231, 177, 112, 0.26) !important;
+  border-radius: clamp(20px, 2.2vw, 28px) !important;
+  padding: clamp(36px, 6vw, 84px) clamp(22px, 5vw, 72px);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(20px, 3vw, 34px);
+  box-shadow: 0 20px 52px rgba(61, 29, 63, 0.16) !important;
+}
+.socraticNoise {
+  opacity: 0.045;
+}
+.socraticKicker {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #e7b170;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(231, 177, 112, 0.34);
+  background: rgba(231, 177, 112, 0.08);
+}
+.socraticHeadline {
+  max-width: 24ch;
+  font: 500 clamp(1.65rem, 3.6vw, 3.25rem) / 1.22 var(--serif);
+  letter-spacing: -0.025em;
+  color: #ffffff;
+}
+.socraticHeadline .multiPullUp {
+  justify-content: center;
+}
+.socraticItalic {
+  font-style: italic;
+  color: #e7b170;
+}
+.socraticLead {
+  max-width: 60ch;
+  margin: 0 !important;
+  font-size: clamp(0.98rem, 1.3vw, 1.15rem);
+  line-height: 1.72;
+  color: #efe7f6 !important;
+  font-weight: 400;
+}
+
+/* 5. ACT 3 — PLATFORM HEADING & CHAMBER BACKDROP */
+.cinemaSecHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+.cinemaSecHeadline {
+  margin-top: 4px;
+  font: 500 clamp(1.85rem, 3.2vw, 2.7rem) / 1.1 var(--serif);
+  letter-spacing: -0.025em;
+  color: #512851;
+}
+.secItalic {
+  font-style: italic;
+  color: #7c4d80;
+}
+.cinemaSecLead {
+  max-width: 44ch;
+  margin: 0 !important;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: #5c465f !important;
+}
+.cinemaChamberShowcase {
+  position: relative;
+}
+.chamberPhotoBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  opacity: 0.14;
+  mix-blend-mode: luminosity;
+  pointer-events: none;
+  z-index: 0 !important;
+}
+.editorialCardWrap {
+  display: flex;
+}
+.editorialCardWrap > * {
+  width: 100%;
+}
+
+/* 6. ACT 4 — INTERACTIVE CURATED PHOTOGRAPHY SHOWCASE */
+.cinemaGallerySection {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.cinemaGalleryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+.galleryFilterBar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e4d9ed;
+  box-shadow: 0 2px 10px rgba(81, 40, 81, 0.05);
+}
+.galleryFilterBtn {
+  position: relative;
+  border: 0 !important;
+  background: transparent !important;
+  color: #5d4560 !important;
+  padding: 8px 16px !important;
+  border-radius: 999px !important;
+  font-size: 0.83rem !important;
+  font-weight: 600 !important;
+  min-height: 36px;
+}
+.galleryFilterBtn.isActive {
+  color: #ffffff !important;
+}
+.galleryFilterPillBg {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #512851;
+  z-index: 0;
+}
+.galleryFilterLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.cinemaGalleryGrid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+.galleryTileWrap {
+  display: flex;
+}
+.galleryTileWrap.is-tall {
+  grid-column: span 4;
+}
+.galleryTileWrap.is-wide {
+  grid-column: span 8;
+}
+.galleryTileWrap.is-standard {
+  grid-column: span 4;
+}
+.galleryTileInner {
+  width: 100%;
+  display: flex;
+}
+.galleryPhotoCard {
+  position: relative;
+  width: 100%;
+  min-height: 340px;
+  padding: 0 !important;
+  border-radius: 16px !important;
+  overflow: hidden;
+  border: 1px solid #e4d9ed !important;
+  background: #3d1d3f !important;
+  text-align: left;
+  display: block;
+  box-shadow:
+    0 2px 6px rgba(42, 18, 46, 0.06),
+    0 12px 28px rgba(42, 18, 46, 0.07);
+}
+.galleryTileWrap.is-tall .galleryPhotoCard {
+  min-height: 410px;
+}
+.galleryTileWrap.is-wide .galleryPhotoCard {
+  min-height: 380px;
+}
+.galleryPhotoMedia {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.galleryPhotoMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.galleryPhotoCard:hover .galleryPhotoMedia img {
+  transform: scale(1.045);
+}
+.galleryPhotoGradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(36, 15, 39, 0.16) 0%,
+    rgba(36, 15, 39, 0.08) 42%,
+    rgba(30, 12, 33, 0.88) 100%
+  );
+  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.galleryPhotoOverlay {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.galleryEventBadge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: rgba(50, 22, 52, 0.78);
+  color: #e7b170;
+  border: 1px solid rgba(231, 177, 112, 0.42);
+  backdrop-filter: blur(6px);
+}
+.galleryPhotoCaption h3 {
+  margin: 0 0 4px;
+  font: 500 1.15rem / 1.22 var(--serif);
+  color: #ffffff !important;
+}
+.galleryPhotoCaption p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: #e6dcf0 !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 7. ACT 5 — VERIFIED MILESTONE STATS STRIP */
+.achieveStatsStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.achieveStatItem {
+  background: #ffffff;
+  border: 1px solid #e4d9ed;
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow:
+    0 1px 2px rgba(42, 18, 46, 0.045),
+    0 8px 24px rgba(42, 18, 46, 0.04);
+}
+.achieveStatItem strong {
+  font: 600 clamp(1.5rem, 2.4vw, 2.05rem) / 1.05 var(--serif);
+  color: #512851;
+  font-variant-numeric: tabular-nums;
+}
+.achieveStatItem span {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #675269;
+}
+
+/* 8. FULL-SCREEN INTERACTIVE LIGHTBOX */
+.cinemaLightboxBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  background: rgba(24, 9, 26, 0.86);
+  backdrop-filter: blur(10px);
+  display: grid;
+  place-items: center;
+  padding: clamp(14px, 3vw, 32px);
+}
+.cinemaLightboxPanel {
+  width: min(100%, 1040px);
+  max-height: 92svh;
+  background: #2f1431;
+  border: 1px solid rgba(231, 177, 112, 0.3);
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 28px 72px rgba(10, 3, 12, 0.58);
+}
+.cinemaLightboxTop {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(228, 217, 237, 0.14);
+}
+.cinemaLightboxMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cinemaLightboxCount {
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #dfd2ea;
+}
+.cinemaLightboxClose {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(228, 217, 237, 0.25) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.cinemaLightboxClose:hover {
+  background: rgba(209, 130, 121, 0.35) !important;
+}
+.cinemaLightboxStage {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #1b0b1d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.cinemaLightboxStage img {
+  max-width: 100%;
+  max-height: 64svh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  display: block;
+}
+.cinemaLightboxFoot {
+  position: relative;
+  z-index: 5;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid rgba(228, 217, 237, 0.14);
+}
+.cinemaLightboxFoot h3 {
+  margin: 0 0 4px;
+  font: 500 1.2rem / 1.2 var(--serif);
+  color: #ffffff !important;
+}
+.cinemaLightboxFoot p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: #e4d9ed !important;
+  max-width: 64ch;
+}
+.cinemaLightboxNav {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.cinemaLightboxNav button {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(228, 217, 237, 0.28) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.cinemaLightboxNav button:hover {
+  background: #e7b170 !important;
+  border-color: #e7b170 !important;
+  color: #2f1431 !important;
+}
+
+/* 9. RESPONSIVE — TABLET & MOBILE */
+@media (max-width: 1024px) {
+  .cinemaHeroGrid {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  .cinemaHeroActionsCol {
+    justify-content: flex-start;
+  }
+  .cinemaHeroCtaStack {
+    justify-content: flex-start;
+  }
+  .galleryTileWrap.is-tall,
+  .galleryTileWrap.is-wide,
+  .galleryTileWrap.is-standard {
+    grid-column: span 6;
+  }
+  .achieveStatsStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .cinemaHero {
+    padding: 8px 8px 16px;
+  }
+  .cinemaHeroFrame {
+    min-height: clamp(610px, 86svh, 760px);
+    border-radius: 18px;
+  }
+  .cinemaHeroSculptureLayer {
+    inset: 0 0 auto 0;
+    height: 360px;
+  }
+  .cinemaHeroSculptureImg {
+    object-position: 68% 12%;
+  }
+  .cinemaHeroVignette {
+    background: linear-gradient(
+      180deg,
+      rgba(43, 18, 46, 0.08) 0%,
+      rgba(43, 18, 46, 0.25) 26%,
+      rgba(43, 18, 46, 0.92) 47%,
+      rgba(43, 18, 46, 1) 58%
+    );
+  }
+  .cinemaHeroGhost {
+    display: none;
+  }
+  .cinemaHeroContent {
+    padding: 248px 0 24px;
+  }
+  .cinemaHeroLeftStack {
+    gap: 16px;
+  }
+  .cinemaHeroCtaStack {
+    width: 100%;
+    flex-direction: column;
+  }
+  .cinemaHeroCtaStack .magneticWrap,
+  .cinemaHeroCtaStack .cinemaPillCta {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .galleryTileWrap.is-tall,
+  .galleryTileWrap.is-wide,
+  .galleryTileWrap.is-standard {
+    grid-column: span 12;
+  }
+  .galleryPhotoCard,
+  .galleryTileWrap.is-tall .galleryPhotoCard,
+  .galleryTileWrap.is-wide .galleryPhotoCard {
+    min-height: 290px;
+  }
+  .galleryFilterBar {
+    border-radius: 14px;
+    width: 100%;
+  }
+  .galleryFilterBtn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .achieveStatsStrip {
+    grid-template-columns: 1fr;
+  }
+  .cinemaLightboxFoot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinemaProgressBar,
+  .cinemaCursor {
+    display: none !important;
+  }
+  .galleryPhotoCard:hover .galleryPhotoMedia img {
+    transform: none !important;
+  }
+}
