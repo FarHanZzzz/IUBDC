@@ -508,9 +508,20 @@ export default function CinematicHome({
   };
 
   // QClay #offices-style Interactive Full-Bleed Achievements Stage
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [activeAchId, setActiveAchId] = useState<string>("uadc-2018");
-  const activeAch =
-    ACHIEVEMENTS.find((a) => a.id === activeAchId) || ACHIEVEMENTS[0];
+  const activeAchIndex = Math.max(
+    0,
+    ACHIEVEMENTS.findIndex((a) => a.id === activeAchId),
+  );
+  const activeAch = ACHIEVEMENTS[activeAchIndex] || ACHIEVEMENTS[0];
+
+  const selectAchievement = (id: string, scrollToStage = false) => {
+    setActiveAchId(id);
+    if (scrollToStage && stageRef.current) {
+      stageRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
 
   // QClay #works-style Interactive Photo Showcase + Lightbox
   const [activeCategory, setActiveCategory] = useState<GalleryCategory>("All");
@@ -1086,6 +1097,7 @@ export default function CinematicHome({
 
             {/* QClay #offices-style Full-Bleed Crossfading Photo Bento Stage */}
             <div
+              ref={stageRef}
               className={`qclayStageCard ${activeAch.isPoster ? "isPosterStage" : ""}`}
             >
               <AnimatePresence mode="wait">
@@ -1108,9 +1120,15 @@ export default function CinematicHome({
 
               <div className="qclayStageTopRow">
                 <span className="qclayStageCaptionPill">
-                  {activeAch.photoLabel}
+                  <strong>
+                    {String(activeAchIndex + 1).padStart(2, "0")} /{" "}
+                    {String(ACHIEVEMENTS.length).padStart(2, "0")}
+                  </strong>
+                  <span>{activeAch.photoLabel}</span>
                 </span>
-                <span className="qclayStageTierPill">
+                <span
+                  className={`qclayStageTierPill is-${activeAch.tier.toLowerCase()}`}
+                >
                   <MilestoneIcon kind={activeAch.icon} />
                   {activeAch.tier} Recognition
                 </span>
@@ -1140,10 +1158,14 @@ export default function CinematicHome({
                             alt={activeAch.photoLabel}
                             loading="eager"
                           />
+                          <span className="qclayStagePosterHint">
+                            Full poster <ArrowUpRight size={13} />
+                          </span>
                         </button>
                       )}
                       <div>
-                        <span className="qclayStageHonorLine">
+                        <span className="qclayStageHonorBadge">
+                          <MilestoneIcon kind={activeAch.icon} />
                           {activeAch.honor}
                         </span>
                         <h2 className="qclayStageBigTitle">
@@ -1156,6 +1178,41 @@ export default function CinematicHome({
 
                 {/* Frosted Dark Bento Detail & Tab Switcher (QClay #offices pattern) */}
                 <div className="qclayStageBento">
+                  <div className="qclayStageBentoBar">
+                    <span className="qclayStageBentoLabel">
+                      SPOTLIGHT MILESTONE
+                    </span>
+                    <div className="qclayStageArrows">
+                      <button
+                        type="button"
+                        aria-label="Previous achievement"
+                        onClick={() =>
+                          selectAchievement(
+                            ACHIEVEMENTS[
+                              (activeAchIndex - 1 + ACHIEVEMENTS.length) %
+                                ACHIEVEMENTS.length
+                            ].id,
+                          )
+                        }
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next achievement"
+                        onClick={() =>
+                          selectAchievement(
+                            ACHIEVEMENTS[
+                              (activeAchIndex + 1) % ACHIEVEMENTS.length
+                            ].id,
+                          )
+                        }
+                      >
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
+                  </div>
+
                   <div
                     className="qclayStageTabs"
                     role="tablist"
@@ -1169,9 +1226,13 @@ export default function CinematicHome({
                           type="button"
                           role="tab"
                           aria-selected={active}
-                          onClick={() => setActiveAchId(item.id)}
+                          onClick={() => selectAchievement(item.id)}
                           className={`qclayStageTabBtn ${active ? "isActive" : ""}`}
                         >
+                          <i
+                            className={`tabTierDot is-${item.tier.toLowerCase()}`}
+                            aria-hidden="true"
+                          />
                           {item.tabLabel}
                         </button>
                       );
@@ -1207,38 +1268,56 @@ export default function CinematicHome({
                   OFFICIAL HONOURS GALLERY ↳
                 </span>
                 <span className="qclayLedgerHint">
-                  Select any poster to view in full screen
+                  Select any poster to spotlight it &amp; view in full screen
                 </span>
               </div>
               <div className="honours2026Grid">
-                {ALL_HONOUR_POSTERS.map((item, i) => (
-                  <FeatureCardReveal key={item.id} index={i % 4}>
-                    <button
-                      type="button"
-                      className={`honourPosterCard ${activeAch.id === item.id ? "isActive" : ""}`}
-                      onClick={() => {
-                        setActiveAchId(item.id);
-                        setPosterLightbox(item);
-                      }}
-                      data-cursor="View"
-                      aria-label={`View ${item.title} achievement poster`}
-                    >
-                      <div className="honourPosterMedia">
-                        <img
-                          src={item.photo}
-                          alt={item.photoLabel}
-                          loading="eager"
-                          decoding="async"
+                {ALL_HONOUR_POSTERS.map((item, i) => {
+                  const isActive = activeAch.id === item.id;
+                  return (
+                    <FeatureCardReveal key={item.id} index={i % 4}>
+                      <button
+                        type="button"
+                        className={`honourPosterCard ${isActive ? "isActive" : ""}`}
+                        onClick={() => {
+                          selectAchievement(item.id);
+                          setPosterLightbox(item);
+                        }}
+                        data-cursor="View"
+                        aria-label={`View ${item.title} achievement poster`}
+                      >
+                        <div className="honourPosterTopRow">
+                          <span
+                            className={`honourTierTag is-${item.tier.toLowerCase()}`}
+                          >
+                            {item.tier}
+                          </span>
+                          <span className="honourYearTag">{item.year}</span>
+                        </div>
+                        <div className="honourPosterMedia">
+                          <img
+                            src={item.photo}
+                            alt={item.photoLabel}
+                            loading="eager"
+                            decoding="async"
+                          />
+                        </div>
+                        <div className="honourPosterMeta">
+                          <span className="honourPosterHonorPill">
+                            <MilestoneIcon kind={item.icon} />
+                            {item.honor}
+                          </span>
+                          <h3>{item.title}</h3>
+                          <small>{item.speakers}</small>
+                        </div>
+                        <span
+                          className="honourPosterAccentBar"
+                          aria-hidden="true"
                         />
-                      </div>
-                      <div className="honourPosterMeta">
-                        <span className="honourPosterHonor">{item.honor}</span>
-                        <h3>{item.title}</h3>
-                        <small>{item.speakers}</small>
-                      </div>
-                    </button>
-                  </FeatureCardReveal>
-                ))}
+                      </button>
+                    </FeatureCardReveal>
+                  );
+                })}
               </div>
             </div>
 
@@ -1249,7 +1328,7 @@ export default function CinematicHome({
                   RECOGNITION LEDGER ↓
                 </span>
                 <span className="qclayLedgerHint">
-                  Click any milestone to spotlight it above
+                  Click any milestone to spotlight its poster above
                 </span>
               </div>
               <HairlineDraw tone="light" />
@@ -1260,9 +1339,10 @@ export default function CinematicHome({
                     <button
                       type="button"
                       className={`qclayLedgerRow ${isSelected ? "isSelected" : ""}`}
-                      onClick={() => setActiveAchId(item.id)}
+                      onClick={() => selectAchievement(item.id, true)}
                       data-cursor="View"
                     >
+                      <span className="qclayLedgerAccent" aria-hidden="true" />
                       <span className="qclayLedgerYear">{item.year}</span>
                       <span className="qclayLedgerBadge">
                         <MilestoneIcon kind={item.icon} />
@@ -1274,7 +1354,11 @@ export default function CinematicHome({
                         </small>
                       </span>
                       <span className="qclayLedgerHonor">
-                        <strong>{item.honor}</strong>
+                        <span
+                          className={`qclayLedgerHonorPill is-${item.tier.toLowerCase()}`}
+                        >
+                          {item.honor}
+                        </span>
                         <small>{item.speakers}</small>
                       </span>
                       <span className="qclayLedgerArrow" aria-hidden="true">

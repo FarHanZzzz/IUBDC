@@ -1360,29 +1360,124 @@
   gap: 16px;
 }
 .qclayStagePosterFrame {
-  width: min(260px, 70vw);
-  max-height: 290px;
-  padding: 6px !important;
-  border-radius: 14px !important;
-  background: rgba(255, 255, 255, 0.1) !important;
-  border: 1px solid rgba(231, 177, 112, 0.55) !important;
-  box-shadow: 0 20px 44px rgba(10, 3, 12, 0.55);
+  position: relative;
+  width: min(330px, 80vw);
+  max-height: 330px;
+  padding: 7px !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1.5px solid rgba(231, 177, 112, 0.72) !important;
+  box-shadow:
+    0 0 0 4px rgba(231, 177, 112, 0.14),
+    0 24px 52px rgba(10, 3, 12, 0.6);
   overflow: hidden;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .qclayStagePosterFrame:hover {
   transform: translateY(-4px) scale(1.02);
+  box-shadow:
+    0 0 0 5px rgba(231, 177, 112, 0.28),
+    0 28px 60px rgba(10, 3, 12, 0.68);
 }
 .qclayStagePosterFrame img {
   width: 100%;
   height: 100%;
-  max-height: 276px;
+  max-height: 314px;
   object-fit: contain;
-  border-radius: 9px;
+  border-radius: 10px;
   display: block;
 }
+.qclayStagePosterHint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(34, 13, 38, 0.86);
+  border: 1px solid rgba(231, 177, 112, 0.55);
+  color: #f6e4c8;
+  font-size: 0.7rem;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+}
+.qclayStageHonorBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #e7b170;
+  color: #2f1431;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+  box-shadow: 0 8px 22px rgba(18, 6, 20, 0.35);
+}
+.qclayStageHonorBadge svg {
+  width: 15px;
+  height: 15px;
+}
+.qclayStageCaptionPill strong {
+  color: #e7b170;
+  font-variant-numeric: tabular-nums;
+}
+.qclayStageBentoBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.qclayStageBentoLabel {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #e7b170;
+}
+.qclayStageArrows {
+  display: flex;
+  gap: 6px;
+}
+.qclayStageArrows button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(228, 217, 237, 0.28) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+  display: grid;
+  place-items: center;
+}
+.qclayStageArrows button:hover {
+  background: #e7b170 !important;
+  border-color: #e7b170 !important;
+  color: #2f1431 !important;
+}
+.tabTierDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+  flex: none;
+}
+.tabTierDot.is-international {
+  background: #e7b170;
+}
+.tabTierDot.is-national {
+  background: #d18279;
+}
+.qclayStageTabBtn.isActive .tabTierDot {
+  background: #2f1431;
+}
 
-/* 2026 Season Honours Poster Grid */
+/* Official Club Honours Poster Grid */
 .honours2026Wrap {
   display: flex;
   flex-direction: column;
@@ -1394,31 +1489,63 @@
   align-items: stretch;
 }
 .honourPosterCard {
+  position: relative;
   width: 100%;
   height: 100%;
-  padding: 10px 10px 16px !important;
+  padding: 12px 12px 18px !important;
   border-radius: 18px !important;
   background: #ffffff !important;
   border: 1px solid #e4d9ed !important;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
   text-align: left;
+  overflow: hidden;
   box-shadow:
     0 2px 6px rgba(42, 18, 46, 0.045),
     0 12px 26px rgba(42, 18, 46, 0.055);
   transition:
-    transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.34s cubic-bezier(0.16, 1, 0.3, 1),
     border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .honourPosterCard:hover,
 .honourPosterCard.isActive {
   transform: translateY(-6px);
   border-color: #e7b170 !important;
+  background: linear-gradient(175deg, #ffffff 0%, #fcf6ec 100%) !important;
   box-shadow:
-    0 0 0 1px rgba(231, 177, 112, 0.4),
-    0 18px 40px rgba(81, 40, 81, 0.14);
+    0 0 0 1.5px rgba(231, 177, 112, 0.55),
+    0 20px 42px rgba(81, 40, 81, 0.16);
+}
+.honourPosterTopRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.honourTierTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.honourTierTag.is-international {
+  background: #512851;
+  color: #e7b170;
+}
+.honourTierTag.is-national {
+  background: #efe6f7;
+  color: #512851;
+}
+.honourYearTag {
+  font: 600 0.8rem var(--serif);
+  color: #7c4d80;
+  font-variant-numeric: tabular-nums;
 }
 .honourPosterMedia {
   width: 100%;
@@ -1441,26 +1568,57 @@
   transform: scale(1.03);
 }
 .honourPosterMeta {
-  padding: 0 6px;
+  padding: 2px 4px 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
-.honourPosterHonor {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.68rem;
+.honourPosterHonorPill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fdf3e4;
+  border: 1px solid #ecd1a4;
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #8c5a18;
+  color: #7c4a0d;
+}
+.honourPosterHonorPill svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.honourPosterCard.isActive .honourPosterHonorPill {
+  background: #512851;
+  border-color: #512851;
+  color: #e7b170;
 }
 .honourPosterMeta h3 {
   margin: 0;
-  font: 500 1.06rem / 1.2 var(--serif);
+  font: 500 1.08rem / 1.2 var(--serif);
   color: #512851 !important;
 }
 .honourPosterMeta small {
   font-size: 0.78rem;
   color: #6b5570;
+}
+.honourPosterAccentBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #512851 0%, #e7b170 55%, #d18279 100%);
+  transform: scaleX(0);
+  transform-origin: 0% 50%;
+  transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.honourPosterCard:hover .honourPosterAccentBar,
+.honourPosterCard.isActive .honourPosterAccentBar {
+  transform: scaleX(1);
 }
 @media (max-width: 1080px) {
   .honours2026Grid {
@@ -1627,26 +1785,57 @@
   flex-direction: column;
 }
 .qclayLedgerRow {
+  position: relative;
   width: 100%;
   border: 0 !important;
-  background: transparent !important;
-  padding: 16px 12px !important;
-  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.52) !important;
+  padding: 18px 18px !important;
+  border-radius: 12px !important;
   display: grid;
   grid-template-columns: 76px 46px minmax(0, 1.15fr) minmax(0, 1fr) 28px;
   gap: 14px;
   align-items: center;
   text-align: left;
-  transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+  transition:
+    background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.qclayLedgerRow:hover,
-.qclayLedgerRow.isSelected {
+.qclayLedgerAccent {
+  position: absolute;
+  left: 0;
+  top: 16%;
+  bottom: 16%;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e7b170 0%, #d18279 100%);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qclayLedgerRow:hover .qclayLedgerAccent,
+.qclayLedgerRow.isSelected .qclayLedgerAccent {
+  transform: scaleY(1);
+}
+.qclayLedgerRow:hover {
   background: #ffffff !important;
+  box-shadow: 0 10px 26px rgba(81, 40, 81, 0.08);
+}
+.qclayLedgerRow.isSelected {
+  background: linear-gradient(135deg, #431d45 0%, #512851 100%) !important;
+  box-shadow:
+    0 0 0 1px rgba(231, 177, 112, 0.45),
+    0 14px 34px rgba(61, 29, 63, 0.22);
+  margin: 5px 0;
 }
 .qclayLedgerYear {
-  font: 500 1.08rem var(--serif);
+  font: 600 1.08rem var(--serif);
   color: #7c4d80;
   font-variant-numeric: tabular-nums;
+}
+.qclayLedgerRow.isSelected .qclayLedgerYear {
+  color: #e7b170;
 }
 .qclayLedgerBadge {
   width: 42px;
@@ -1659,27 +1848,57 @@
   place-items: center;
 }
 .qclayLedgerRow.isSelected .qclayLedgerBadge {
-  background: #512851;
-  border-color: #512851;
+  background: rgba(231, 177, 112, 0.16);
+  border-color: rgba(231, 177, 112, 0.5);
   color: #e7b170;
 }
 .qclayLedgerMain,
 .qclayLedgerHonor {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
 }
-.qclayLedgerMain strong,
-.qclayLedgerHonor strong {
-  font-size: 0.94rem;
+.qclayLedgerMain strong {
+  font-size: 0.96rem;
   font-weight: 600;
   color: #512851;
+}
+.qclayLedgerRow.isSelected .qclayLedgerMain strong {
+  color: #ffffff;
 }
 .qclayLedgerMain small,
 .qclayLedgerHonor small {
   font-size: 0.78rem;
   color: #6d5870;
+}
+.qclayLedgerRow.isSelected .qclayLedgerMain small,
+.qclayLedgerRow.isSelected .qclayLedgerHonor small {
+  color: #e2d4ed;
+}
+.qclayLedgerHonorPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.qclayLedgerHonorPill.is-international {
+  background: #fdf3e4;
+  border: 1px solid #e7b170;
+  color: #7a490c;
+}
+.qclayLedgerHonorPill.is-national {
+  background: #efe6f7;
+  border: 1px solid #d5c0e7;
+  color: #512851;
+}
+.qclayLedgerRow.isSelected .qclayLedgerHonorPill {
+  background: #e7b170;
+  border-color: #e7b170;
+  color: #2f1431;
 }
 .qclayLedgerArrow {
   color: #7c4d80;
@@ -1687,9 +1906,15 @@
   place-items: center;
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.qclayLedgerRow.isSelected .qclayLedgerArrow {
+  color: #e7b170;
+}
 .qclayLedgerRow:hover .qclayLedgerArrow {
   transform: translate(2px, -2px);
   color: #512851;
+}
+.qclayLedgerRow.isSelected:hover .qclayLedgerArrow {
+  color: #ffffff;
 }
 
 /* ACT 5 — QCLAY #WORKS STICKY-LEFT-RAIL ASYMMETRIC GALLERY */
