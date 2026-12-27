@@ -512,12 +512,11 @@ export function QClayLightCurtain() {
     offset: ["start end", "end start"],
   });
 
-  const y = useTransform(scrollYProgress, [0, 0.65], [70, 0]);
-  const scaleY = useTransform(scrollYProgress, [0, 0.65], [0.55, 1.05]);
+  const y = useTransform(scrollYProgress, [0, 0.65], [48, 0]);
   const glowOpacity = useTransform(
     scrollYProgress,
-    [0, 0.38, 0.82],
-    [0.35, 1, 0.85],
+    [0, 0.4, 0.85],
+    [0.45, 1, 0.85],
   );
 
   return (
@@ -526,15 +525,10 @@ export function QClayLightCurtain() {
         className="qclayCurtainGlow"
         style={reduce ? undefined : { opacity: glowOpacity, y }}
       />
-      <motion.svg
+      <svg
         className="qclayCurtainSvg"
         viewBox="0 0 1440 240"
         preserveAspectRatio="none"
-        style={
-          reduce
-            ? undefined
-            : { scaleY, originY: 1, originX: 0.5, transformOrigin: "50% 100%" }
-        }
       >
         <defs>
           <linearGradient id="qclayRimGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -553,14 +547,14 @@ export function QClayLightCurtain() {
           stroke="url(#qclayRimGrad)"
           strokeWidth="26"
           filter="url(#qclayRimBlur)"
-          opacity="0.85"
+          opacity="0.88"
         />
-        {/* Crisp Light Lavender Curtain Fill Rising Into Next Section */}
+        {/* Crisp Light Lavender Curtain Fill Locked Flush to Next Section */}
         <path
           d="M0,34 Q360,216 720,216 Q1080,216 1440,34 L1440,240 L0,240 Z"
           fill="#f4f1fa"
         />
-      </motion.svg>
+      </svg>
     </div>
   );
 }
