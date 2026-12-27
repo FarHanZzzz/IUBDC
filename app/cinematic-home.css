@@ -1691,9 +1691,57 @@
   position: relative;
   z-index: 3;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 390px);
   gap: 24px;
   align-items: end;
+}
+.qclayStageBento.isCompactSlideshow {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px 16px;
+  gap: 14px;
+}
+.qclaySlideProgressBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #e7b170 0%, #d18279 100%);
+  transform-origin: 0% 50%;
+}
+.qclaySlideFooterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(228, 217, 237, 0.14);
+}
+.qclaySlideDots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.qclaySlideDot {
+  width: 7px !important;
+  height: 7px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  background: rgba(228, 217, 237, 0.32) !important;
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.qclaySlideDot:hover {
+  background: rgba(231, 177, 112, 0.72) !important;
+}
+.qclaySlideDot.isActive {
+  width: 24px !important;
+  background: #e7b170 !important;
 }
 .qclayStageHonorLine {
   display: block;

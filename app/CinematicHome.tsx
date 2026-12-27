@@ -27,6 +27,8 @@ import {
   LogIn,
   Medal,
   Mic,
+  Pause,
+  Play,
   Scale,
   Trophy,
   Users,
@@ -507,9 +509,11 @@ export default function CinematicHome({
     rawMouseY.set(0);
   };
 
-  // QClay #offices-style Interactive Full-Bleed Achievements Stage
+  // Auto-playing Controlled Milestones Slideshow
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [activeAchId, setActiveAchId] = useState<string>("uadc-2018");
+  const [slidePaused, setSlidePaused] = useState(false);
+  const [stageHovered, setStageHovered] = useState(false);
   const activeAchIndex = Math.max(
     0,
     ACHIEVEMENTS.findIndex((a) => a.id === activeAchId),
@@ -523,11 +527,30 @@ export default function CinematicHome({
     }
   };
 
+  const stepAchievement = (delta: number) => {
+    const nextIdx =
+      (activeAchIndex + delta + ACHIEVEMENTS.length) % ACHIEVEMENTS.length;
+    setActiveAchId(ACHIEVEMENTS[nextIdx].id);
+  };
+
   // QClay #works-style Interactive Photo Showcase + Lightbox
   const [activeCategory, setActiveCategory] = useState<GalleryCategory>("All");
   const [lightboxId, setLightboxId] = useState<string | null>(null);
   const [posterLightbox, setPosterLightbox] =
     useState<AchievementMilestone | null>(null);
+
+  // Advance milestones slideshow automatically unless paused, hovered, lightbox open, or reduced-motion
+  useEffect(() => {
+    if (reduce || slidePaused || stageHovered || posterLightbox) return;
+    const timer = window.setInterval(() => {
+      setActiveAchId((prev) => {
+        const idx = ACHIEVEMENTS.findIndex((a) => a.id === prev);
+        const next = ((idx < 0 ? 0 : idx) + 1) % ACHIEVEMENTS.length;
+        return ACHIEVEMENTS[next].id;
+      });
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [reduce, slidePaused, stageHovered, posterLightbox]);
 
   const visiblePhotos =
     activeCategory === "All"
@@ -1095,10 +1118,12 @@ export default function CinematicHome({
               />
             </div>
 
-            {/* QClay #offices-style Full-Bleed Crossfading Photo Bento Stage */}
+            {/* Auto-Playing Controlled Milestones Slideshow Stage */}
             <div
               ref={stageRef}
               className={`qclayStageCard ${activeAch.isPoster ? "isPosterStage" : ""}`}
+              onMouseEnter={() => setStageHovered(true)}
+              onMouseLeave={() => setStageHovered(false)}
             >
               <AnimatePresence mode="wait">
                 <motion.img
@@ -1176,68 +1201,18 @@ export default function CinematicHome({
                   </AnimatePresence>
                 </div>
 
-                {/* Frosted Dark Bento Detail & Tab Switcher (QClay #offices pattern) */}
-                <div className="qclayStageBento">
-                  <div className="qclayStageBentoBar">
-                    <span className="qclayStageBentoLabel">
-                      SPOTLIGHT MILESTONE
-                    </span>
-                    <div className="qclayStageArrows">
-                      <button
-                        type="button"
-                        aria-label="Previous achievement"
-                        onClick={() =>
-                          selectAchievement(
-                            ACHIEVEMENTS[
-                              (activeAchIndex - 1 + ACHIEVEMENTS.length) %
-                                ACHIEVEMENTS.length
-                            ].id,
-                          )
-                        }
-                      >
-                        <ChevronLeft size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Next achievement"
-                        onClick={() =>
-                          selectAchievement(
-                            ACHIEVEMENTS[
-                              (activeAchIndex + 1) % ACHIEVEMENTS.length
-                            ].id,
-                          )
-                        }
-                      >
-                        <ChevronRight size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    className="qclayStageTabs"
-                    role="tablist"
-                    aria-label="Select an IUBDC achievement"
-                  >
-                    {ACHIEVEMENTS.map((item) => {
-                      const active = item.id === activeAch.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => selectAchievement(item.id)}
-                          className={`qclayStageTabBtn ${active ? "isActive" : ""}`}
-                        >
-                          <i
-                            className={`tabTierDot is-${item.tier.toLowerCase()}`}
-                            aria-hidden="true"
-                          />
-                          {item.tabLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
+                {/* Compact Bottom-Right Description Card with Slideshow Controls */}
+                <div className="qclayStageBento isCompactSlideshow">
+                  {!reduce && !slidePaused && !stageHovered && !posterLightbox && (
+                    <motion.span
+                      key={activeAch.id}
+                      className="qclaySlideProgressBar"
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 5.5, ease: "linear" }}
+                      aria-hidden="true"
+                    />
+                  )}
 
                   <AnimatePresence mode="wait">
                     <motion.div
@@ -1257,6 +1232,52 @@ export default function CinematicHome({
                       <p>{activeAch.desc}</p>
                     </motion.div>
                   </AnimatePresence>
+
+                  <div className="qclaySlideFooterBar">
+                    <div
+                      className="qclaySlideDots"
+                      role="tablist"
+                      aria-label="Milestone slideshow progress"
+                    >
+                      {ACHIEVEMENTS.map((item, idx) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={item.id === activeAch.id}
+                          aria-label={`Slide ${idx + 1}: ${item.title}`}
+                          onClick={() => selectAchievement(item.id)}
+                          className={`qclaySlideDot ${item.id === activeAch.id ? "isActive" : ""}`}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="qclayStageArrows">
+                      <button
+                        type="button"
+                        aria-label="Previous milestone"
+                        onClick={() => stepAchievement(-1)}
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={
+                          slidePaused ? "Play slideshow" : "Pause slideshow"
+                        }
+                        onClick={() => setSlidePaused((p) => !p)}
+                      >
+                        {slidePaused ? <Play size={14} /> : <Pause size={14} />}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next milestone"
+                        onClick={() => stepAchievement(1)}
+                      >
+                        <ChevronRight size={16} />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
