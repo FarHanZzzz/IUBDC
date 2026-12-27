@@ -53,6 +53,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import { BriefStudio } from "./Brief";
+import { SpotlightCard, SpotlightLink, CountUp } from "./ReactBits";
 import stats from "./stats.json";
 import {
   formats,
@@ -593,7 +594,7 @@ export function Home({ me }: { me?: Club["me"] }) {
               <span className="homeRule" aria-hidden="true" />
               IUBDC · Independent University, Bangladesh
             </div>
-            <h1>Take the floor.</h1>
+            <h1>Take the floor</h1>
             <p className="homeLead">
               Home of Bangladesh’s first Asian Open Champions. Explore 46,000+
               tournament motions, build grounded research briefs, and debate in
@@ -627,7 +628,9 @@ export function Home({ me }: { me?: Club["me"] }) {
             <dl className="homeMetrics" aria-label="Club overview">
               <div>
                 <dt>Archive motions</dt>
-                <dd>{count(stats.size)}</dd>
+                <dd>
+                  <CountUp to={stats.size} separator="," duration={1.1} />
+                </dd>
               </div>
               <div>
                 <dt>International milestone</dt>
@@ -656,7 +659,13 @@ export function Home({ me }: { me?: Club["me"] }) {
               </div>
             </div>
 
-            <div className="chamberShowcase" data-reveal="" data-delay="1">
+            <SpotlightCard
+              as="div"
+              theme="dark"
+              className="chamberShowcase"
+              data-reveal=""
+              data-delay="1"
+            >
               <div className="chamberShowcaseCopy">
                 <span className="showcaseEyebrow">
                   <Gavel size={13} /> Human vs Human · Judge-Led Floor
@@ -701,18 +710,19 @@ export function Home({ me }: { me?: Club["me"] }) {
                   <small>Internal tabs and open registration</small>
                 </div>
               </div>
-            </div>
+            </SpotlightCard>
 
             <div className="editorialGrid">
-              <Link
+              <SpotlightLink
                 href="/motions?tab=prep"
+                theme="light"
                 className="editorialCard editorialHighlight"
                 data-reveal=""
                 data-delay="1"
               >
                 <div className="editorialCardTop">
                   <span className="circleIcon warm">
-                    <Sparkles size={20} />
+                    <BookOpen size={20} />
                   </span>
                   <span className="editorialNum">01</span>
                 </div>
@@ -728,9 +738,11 @@ export function Home({ me }: { me?: Club["me"] }) {
                 <span className="editorialFootLink">
                   Explore motions &amp; prep <ChevronRight size={15} />
                 </span>
-              </Link>
+              </SpotlightLink>
 
-              <article
+              <SpotlightCard
+                as="article"
+                theme="light"
                 className="editorialCard"
                 data-reveal=""
                 data-delay="2"
@@ -753,9 +765,11 @@ export function Home({ me }: { me?: Club["me"] }) {
                 <span className="editorialMetaNote">
                   Available to signed-in IUBDC debaters
                 </span>
-              </article>
+              </SpotlightCard>
 
-              <article
+              <SpotlightCard
+                as="article"
+                theme="light"
                 className="editorialCard"
                 data-reveal=""
                 data-delay="3"
@@ -778,7 +792,7 @@ export function Home({ me }: { me?: Club["me"] }) {
                 <span className="editorialMetaNote">
                   Available to signed-in IUBDC debaters
                 </span>
-              </article>
+              </SpotlightCard>
             </div>
           </section>
 
@@ -805,7 +819,9 @@ export function Home({ me }: { me?: Club["me"] }) {
                 </span>
               </div>
               <div className="achieveGrid">
-                <article
+                <SpotlightCard
+                  as="article"
+                  theme="dark"
                   className="achieveCard achieveIntl"
                   data-reveal=""
                   data-delay="1"
@@ -823,9 +839,11 @@ export function Home({ me }: { me?: Club["me"] }) {
                     ever to win the Asian Open Championship title — a historic
                     defining milestone for the national debating community.
                   </p>
-                </article>
+                </SpotlightCard>
 
-                <article
+                <SpotlightCard
+                  as="article"
+                  theme="dark"
                   className="achieveCard achieveIntl"
                   data-reveal=""
                   data-delay="2"
@@ -843,7 +861,7 @@ export function Home({ me }: { me?: Club["me"] }) {
                     ESL Quarterfinals, defeating Princeton, Columbia, Waterloo,
                     Macquarie, and Victoria University of Wellington.
                   </p>
-                </article>
+                </SpotlightCard>
               </div>
             </div>
 
@@ -854,7 +872,9 @@ export function Home({ me }: { me?: Club["me"] }) {
                 </span>
               </div>
               <div className="achieveGrid">
-                <article
+                <SpotlightCard
+                  as="article"
+                  theme="light"
                   className="achieveCard achieveNatl"
                   data-reveal=""
                   data-delay="1"
@@ -874,9 +894,11 @@ export function Home({ me }: { me?: Club["me"] }) {
                     University, IBA (DU), and NSU, with Jami sweeping both
                     Tournament and Final Round Best Speaker honors.
                   </p>
-                </article>
+                </SpotlightCard>
 
-                <article
+                <SpotlightCard
+                  as="article"
+                  theme="light"
                   className="achieveCard achieveNatl"
                   data-reveal=""
                   data-delay="2"
@@ -896,7 +918,7 @@ export function Home({ me }: { me?: Club["me"] }) {
                     reached the grand final, building on IUBDC’s consistent
                     national finals record.
                   </p>
-                </article>
+                </SpotlightCard>
               </div>
             </div>
           </section>

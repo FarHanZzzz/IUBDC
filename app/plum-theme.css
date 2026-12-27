@@ -2137,3 +2137,252 @@ footer a:hover {
     max-width: 100% !important;
   }
 }
+
+/* ==========================================================================
+   Unslop + UI/UX Pro Max + React Bits Design System Layer
+   Character: ceremonial, exact, scholarly (IUBDC Deep Plum / Light Lavender)
+   ========================================================================== */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --hairline: rgba(81, 40, 81, 0.12);
+  --hairline-strong: rgba(81, 40, 81, 0.24);
+  --shadow-card:
+    0 1px 2px rgba(42, 18, 46, 0.045),
+    0 8px 24px rgba(42, 18, 46, 0.04);
+  --shadow-card-hover:
+    0 2px 4px rgba(42, 18, 46, 0.06),
+    0 12px 30px rgba(42, 18, 46, 0.08);
+  --radius-card: 16px;
+  --radius-control: 10px;
+  --radius-tag: 6px;
+}
+
+/* 1. React Bits — SpotlightCard & CountUp */
+.rbSpotlight {
+  position: relative;
+  overflow: hidden;
+  --rb-x: 50%;
+  --rb-y: 50%;
+  --rb-spot: rgba(81, 40, 81, 0.055);
+}
+.rbSpotlightDark {
+  --rb-spot: rgba(231, 177, 112, 0.13);
+}
+.rbSpotlightLight {
+  --rb-spot: rgba(81, 40, 81, 0.055);
+}
+.rbSpotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--rb-x) var(--rb-y),
+    var(--rb-spot),
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-out);
+  pointer-events: none;
+  z-index: 0;
+}
+.rbSpotlight > * {
+  position: relative;
+  z-index: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rbSpotlight:hover::before {
+    opacity: 1;
+  }
+}
+.rbCountUp {
+  font-variant-numeric: tabular-nums;
+  display: inline-block;
+}
+
+/* 2. Typography Craft & Tabular Numerals (Unslop + UI/UX Pro Max) */
+h1,
+h2 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+.homeMetrics dd,
+.editorialNum,
+.achieveYear,
+.homeTopics small,
+.profileKpiCard strong,
+.debatersStatCard strong,
+.liveClockDigits,
+.floorClock strong,
+.chamberClockCard strong,
+.scoreRow b,
+.motionMeta {
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Quiet Academic Kickers (calm tracking, restrained uppercase) */
+.homeSecKicker {
+  text-transform: none !important;
+  letter-spacing: 0.02em !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+}
+.bentoTag {
+  text-transform: none !important;
+  letter-spacing: 0.015em !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  border-radius: var(--radius-tag) !important;
+}
+.showcaseEyebrow {
+  text-transform: none !important;
+  letter-spacing: 0.02em !important;
+  font-size: 0.76rem !important;
+  font-weight: 600 !important;
+  border-radius: 999px !important;
+}
+.achieveGroupPill {
+  text-transform: none !important;
+  letter-spacing: 0.02em !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+}
+.achieveYear {
+  text-transform: none !important;
+  letter-spacing: 0.015em !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  border-radius: var(--radius-tag) !important;
+}
+
+/* 3. Quiet Hairline Chrome & Nested Border Radii */
+.chamberShowcase,
+.editorialCard,
+.achieveCard,
+.panel,
+.sessionCard,
+.profileKpiCard,
+.debatersStatCard,
+.debaterCard,
+.recordCard,
+.homeTopics a,
+.homeTopics a:nth-child(2n) {
+  border-radius: var(--radius-card) !important;
+}
+.editorialCard,
+.achieveNatl,
+.panel,
+.sessionCard,
+.profileKpiCard,
+.debatersStatCard,
+.debaterCard,
+.recordCard,
+.homeTopics a,
+.homeTopics a:nth-child(2n) {
+  box-shadow: var(--shadow-card) !important;
+}
+.chamberFeatureCard {
+  border-radius: 12px !important;
+  transition:
+    background-color 0.2s var(--ease-out),
+    border-color 0.2s var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .chamberFeatureCard:hover {
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(231, 177, 112, 0.34);
+  }
+}
+
+/* 4. Restrained Motion & Tactile Press (no bouncy hover jumps) */
+a,
+button {
+  cursor: pointer;
+  transition:
+    background-color 0.18s var(--ease-out),
+    color 0.18s var(--ease-out),
+    border-color 0.18s var(--ease-out),
+    box-shadow 0.22s var(--ease-out),
+    transform 0.16s var(--ease-out);
+}
+.editorialCard,
+.achieveCard,
+.homeTopics a,
+.sessionCard,
+.profileKpiCard,
+.debaterCard {
+  transition:
+    border-color 0.22s var(--ease-out),
+    box-shadow 0.22s var(--ease-out),
+    background-color 0.22s var(--ease-out) !important;
+}
+.editorialCard:hover,
+.achieveCard:hover,
+.homeTopics a:hover,
+.sessionCard:hover,
+.profileKpiCard:hover {
+  transform: none !important;
+}
+.editorialCard:hover,
+.achieveNatl:hover,
+.homeTopics a:hover,
+.sessionCard:hover,
+.profileKpiCard:hover {
+  box-shadow: var(--shadow-card-hover) !important;
+}
+:is(.gold, .greenBtn, .primary, .coralBtn, .navroom):hover {
+  transform: none !important;
+  box-shadow: 0 4px 14px rgba(42, 18, 46, 0.16) !important;
+}
+:is(.gold, .greenBtn, .primary, .coralBtn, .navroom, button):active:not(:disabled) {
+  transform: scale(0.985) !important;
+}
+
+/* 5. High-Contrast Dual-Context Keyboard Focus Rings (UI/UX Pro Max) */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid #512851 !important;
+  outline-offset: 2px !important;
+}
+:is(.mast, .homeHero, .intro, .chamberShowcase, .achieveIntl, footer, footer.clubFoot)
+  :is(a, button, summary, input, select):focus-visible {
+  outline: 2px solid #e7b170 !important;
+  outline-offset: 2px !important;
+}
+
+/* 6. Mobile Touch Targets (min 44px on primary controls) */
+@media (max-width: 640px) {
+  .homeActions > a,
+  .chamberShowcaseActions > a {
+    min-height: 46px;
+  }
+  .homeActions,
+  .chamberShowcaseActions {
+    gap: 10px;
+  }
+}
+
+/* 7. Accessibility: Respect prefers-reduced-motion everywhere */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .rbSpotlight::before {
+    display: none !important;
+  }
+}
