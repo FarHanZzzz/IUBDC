@@ -81,6 +81,7 @@ import {
   Square,
   Bell,
   BellOff,
+  RefreshCw,
 } from "lucide-react";
 import { Studio } from "./studio";
 import { RoundAnalysis } from "./RoundAnalysis";
@@ -105,8 +106,29 @@ function Film({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.srcObject = stream || null;
-    if (stream) el.play().catch(() => {});
+    if (!stream) {
+      el.srcObject = null;
+      return;
+    }
+    const attach = () => {
+      const vTracks = stream
+        .getVideoTracks()
+        .filter((t) => t.readyState !== "ended");
+      // Dedicated video-only stream prevents muted <video> from interfering with <audio> playback
+      el.srcObject = vTracks.length ? new MediaStream(vTracks) : null;
+      if (vTracks.length) el.play().catch(() => {});
+    };
+    attach();
+    const onTrackChange = () => attach();
+    stream.addEventListener("addtrack", onTrackChange);
+    stream.addEventListener("removetrack", onTrackChange);
+    const vTracks = stream.getVideoTracks();
+    vTracks.forEach((t) => t.addEventListener("unmute", onTrackChange));
+    return () => {
+      stream.removeEventListener("addtrack", onTrackChange);
+      stream.removeEventListener("removetrack", onTrackChange);
+      vTracks.forEach((t) => t.removeEventListener("unmute", onTrackChange));
+    };
   }, [stream, show]);
   return (
     <video
@@ -122,18 +144,90 @@ function Film({
 function RemoteAudio({
   stream,
   muted,
+  unlockSeq,
+  onBlocked,
 }: {
   stream: MediaStream;
   muted: boolean;
+  unlockSeq: number;
+  onBlocked: (blocked: boolean) => void;
 }) {
   const ref = useRef<HTMLAudioElement>(null);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.srcObject = stream;
-    el.muted = muted;
-    if (!muted) el.play().catch(() => {});
-  }, [stream, muted]);
+
+    const tryPlay = () => {
+      el.muted = muted;
+      el.volume = 1;
+      if (muted) return;
+      const p = el.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => onBlocked(false)).catch((err: unknown) => {
+          const name = (err as { name?: string })?.name || "";
+          if (name === "NotAllowedError") onBlocked(true);
+        });
+      }
+    };
+
+    const syncAudioOnlyStream = () => {
+      const aTracks = stream
+        .getAudioTracks()
+        .filter((t) => t.readyState !== "ended");
+      // Dedicated audio-only stream so toggling remote camera video NEVER interrupts audio!
+      if (aTracks.length > 0) {
+        const cur = el.srcObject as MediaStream | null;
+        const curIds = cur
+          ? cur
+              .getAudioTracks()
+              .map((t) => t.id)
+              .join(",")
+          : "";
+        const nextIds = aTracks.map((t) => t.id).join(",");
+        if (!cur || curIds !== nextIds) {
+          el.srcObject = new MediaStream(aTracks);
+        }
+      } else {
+        el.srcObject = stream;
+      }
+      tryPlay();
+    };
+
+    syncAudioOnlyStream();
+
+    const wiredTracks = new Set<MediaStreamTrack>();
+    const wireTracks = () => {
+      for (const t of stream.getAudioTracks()) {
+        if (!wiredTracks.has(t)) {
+          wiredTracks.add(t);
+          t.addEventListener("unmute", tryPlay);
+        }
+      }
+    };
+    wireTracks();
+
+    const onAddOrRemove = () => {
+      wireTracks();
+      syncAudioOnlyStream();
+    };
+
+    stream.addEventListener("addtrack", onAddOrRemove);
+    stream.addEventListener("removetrack", onAddOrRemove);
+    el.addEventListener("canplay", tryPlay);
+    el.addEventListener("loadedmetadata", tryPlay);
+
+    return () => {
+      stream.removeEventListener("addtrack", onAddOrRemove);
+      stream.removeEventListener("removetrack", onAddOrRemove);
+      el.removeEventListener("canplay", tryPlay);
+      el.removeEventListener("loadedmetadata", tryPlay);
+      for (const t of wiredTracks) {
+        t.removeEventListener("unmute", tryPlay);
+      }
+    };
+  }, [stream, muted, unlockSeq, onBlocked]);
+
   return <audio ref={ref} autoPlay muted={muted} playsInline />;
 }
 
@@ -279,6 +373,8 @@ export default function Portal({
   const [record, setRecord] = useState<Round>();
   const [wide, setWide] = useState(false);
   const [sound, setSound] = useState(false);
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [audioUnlockSeq, setAudioUnlockSeq] = useState(0);
   const [now, setNow] = useState(0);
   const [swapA, setSwapA] = useState(0);
   const [swapB, setSwapB] = useState(1);
@@ -295,6 +391,24 @@ export default function Portal({
   useEffect(() => {
     setBellsOn(isBellsEnabled());
   }, []);
+
+  // Automatically unlock browser room audio & voice activity monitor on any user gesture or media hardware toggle
+  useEffect(() => {
+    if (view !== "room") return;
+    const unlock = () => {
+      s.vad.resume();
+      setAudioUnlockSeq((n) => n + 1);
+      setAudioBlocked(false);
+    };
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+    window.addEventListener("iubdc:unlock-audio", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("iubdc:unlock-audio", unlock);
+    };
+  }, [s, view]);
 
   // Sync incoming team prep notes when user isn't actively typing
   useEffect(() => {
@@ -837,14 +951,64 @@ export default function Portal({
         </main>
       ) : (
         <main className={"wrap roomView" + (wide ? " theater" : "")}>
-          {/* Hidden audio players for every connected remote peer (with Prep breakout isolation!) */}
-          <div style={{ display: "none" }} aria-hidden="true">
+          {/* Off-screen (NOT display:none!) audio rack so Safari/iOS/Chrome never suspend remote audio */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              left: -9999,
+              top: 0,
+              width: 1,
+              height: 1,
+              opacity: 0.001,
+              pointerEvents: "none",
+              overflow: "hidden",
+            }}
+          >
             {remoteAudioStreams.map(({ peerId, stream }) => {
               const peer = peerById.get(peerId);
               const muted = peer ? !s.shouldHearPeer(peer) : false;
-              return <RemoteAudio key={peerId} stream={stream} muted={muted} />;
+              return (
+                <RemoteAudio
+                  key={peerId}
+                  stream={stream}
+                  muted={muted}
+                  unlockSeq={audioUnlockSeq}
+                  onBlocked={setAudioBlocked}
+                />
+              );
             })}
           </div>
+
+          {audioBlocked && (
+            <div
+              className="panel row spread"
+              role="alert"
+              style={{
+                marginBottom: 12,
+                borderColor: "#d18279",
+                background: "#fff5f3",
+              }}
+            >
+              <div className="row" style={{ gap: 10 }}>
+                <Headphones size={18} />
+                <span>
+                  <strong>Room sound paused by browser autoplay.</strong> Click
+                  Enable sound to hear other debaters.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  setAudioBlocked(false);
+                  setAudioUnlockSeq((n) => n + 1);
+                }}
+              >
+                Enable sound
+              </button>
+            </div>
+          )}
 
           <div className="row spread title">
             <div className="row">
@@ -853,6 +1017,20 @@ export default function Portal({
                 <i />
                 {myStatusLabel} · {active ? (s.overtime > 0 ? "Overtime" : "Live") : phase}
               </span>
+              {s.meshStats.total > 0 && (
+                <span
+                  className={
+                    "status " +
+                    (s.meshStats.connected === s.meshStats.total ? "live" : "")
+                  }
+                  title="Live peer-to-peer WebRTC audio connection status"
+                >
+                  <i />
+                  {s.meshStats.connected === s.meshStats.total
+                    ? `Audio live (${s.meshStats.connected}/${s.meshStats.total})`
+                    : `Connecting audio (${s.meshStats.connected}/${s.meshStats.total})`}
+                </span>
+              )}
               {s.muteLocked && (
                 <span className="status">
                   <Lock size={12} /> Mics locked
@@ -860,6 +1038,19 @@ export default function Portal({
               )}
             </div>
             <div className="row titleButtons">
+              {s.meshStats.total > 0 && (
+                <button
+                  type="button"
+                  title="Reconnect live peer-to-peer audio and camera"
+                  onClick={() => {
+                    setAudioUnlockSeq((n) => n + 1);
+                    s.reconnectAudio();
+                  }}
+                >
+                  <RefreshCw size={15} />
+                  Reconnect audio
+                </button>
+              )}
               <button
                 aria-label={wide ? "Exit focus mode" : "Focus mode"}
                 title={wide ? "Exit focus mode" : "Focus mode"}
@@ -2554,11 +2745,25 @@ export default function Portal({
                   {sound ? <Pause /> : <Headphones />}
                   {sound ? "Stop preview" : "Check speaker"}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAudioUnlockSeq((n) => n + 1);
+                    setAudioBlocked(false);
+                    s.reconnectAudio();
+                  }}
+                >
+                  <RefreshCw size={15} />
+                  Reconnect audio
+                </button>
               </div>
               <p>
                 {(s.local?.getAudioTracks()[0]?.label || "Microphone off") +
                   " · " +
                   (s.local?.getVideoTracks()[0]?.label || "Camera off")}
+                {s.meshStats.total > 0
+                  ? ` · Audio links connected: ${s.meshStats.connected}/${s.meshStats.total}${s.meshStats.detail ? " (" + s.meshStats.detail + ")" : ""}`
+                  : " · Waiting for another debater to join"}
               </p>
             </>
           )}

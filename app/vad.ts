@@ -21,6 +21,12 @@ export class VoiceMonitor {
     return !!uid && this.talking.has(uid);
   }
 
+  resume() {
+    if (this.ctx && this.ctx.state === "suspended") {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
+
   sync(entries: Array<{ uid: string; stream?: MediaStream; enabled: boolean }>) {
     const wanted = new Map<string, { stream: MediaStream; track: MediaStreamTrack }>();
     for (const e of entries) {

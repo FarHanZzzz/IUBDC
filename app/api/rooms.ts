@@ -2279,13 +2279,17 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
         isMyFloorTurn);
     const effectiveCam = canShowCam && !!d?.cam;
 
-    // Probabilistically prune stale peers (> 22s) and upsert this peer
-    if (Math.random() < 0.15) {
+    // Prune stale peers (> 35s) and old ghost sessions (> 22s) so switching tabs/apps never drops live audio
+    if (Math.random() < 0.25) {
       await db.query("DELETE FROM room_peers WHERE room_id=$1 AND seen<$2", [
         id,
-        now - 22000,
+        now - 35000,
       ]);
     }
+    await db.query(
+      "DELETE FROM room_peers WHERE room_id=$1 AND uid=$2 AND peer_id<>$3 AND seen<$4",
+      [id, me.uid, peerId, now - 22000],
+    );
     await db.query(
       `INSERT INTO room_peers(peer_id,room_id,uid,display,club_role,room_role,mic,cam,seen)
        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
@@ -2304,29 +2308,35 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       ],
     );
 
-    // Process outgoing WebRTC signals (offers / answers)
-    if (Math.random() < 0.15) {
+    // Process outgoing WebRTC signals (offers / answers / trickle ICE candidates)
+    if (Math.random() < 0.2) {
       await db.query("DELETE FROM room_signals WHERE created<$1", [now - 60000]);
     }
     if (Array.isArray(d?.signals) && d.signals.length > 0) {
       const activePeers = new Set(
         (
-          await db.query("SELECT peer_id FROM room_peers WHERE room_id=$1", [
-            id,
-          ])
+          await db.query(
+            "SELECT peer_id FROM room_peers WHERE room_id=$1 AND seen>=$2",
+            [id, now - 38000],
+          )
         ).rows.map((row: any) => String(row.peer_id)),
       );
-      for (const sig of d.signals.slice(0, 12)) {
+      for (const sig of d.signals.slice(0, 40)) {
         const to = str(sig?.to, 64);
         const kind =
-          sig?.kind === "offer" || sig?.kind === "answer" ? sig.kind : "";
+          sig?.kind === "offer" || sig?.kind === "answer" || sig?.kind === "ice"
+            ? sig.kind
+            : "";
         const sdp = typeof sig?.sdp === "string" ? sig.sdp : "";
-        if (!to || !kind || !sdp || sdp.length > 48000 || !activePeers.has(to))
+        const maxLen = kind === "ice" ? 4000 : 48000;
+        if (!to || !kind || !sdp || sdp.length > maxLen || !activePeers.has(to))
           continue;
-        await db.query(
-          "DELETE FROM room_signals WHERE room_id=$1 AND from_peer=$2 AND to_peer=$3 AND kind=$4",
-          [id, peerId, to, kind],
-        );
+        if (kind !== "ice") {
+          await db.query(
+            "DELETE FROM room_signals WHERE room_id=$1 AND from_peer=$2 AND to_peer=$3 AND kind=$4",
+            [id, peerId, to, kind],
+          );
+        }
         await db.query(
           "INSERT INTO room_signals(room_id,from_peer,to_peer,kind,sdp,created) VALUES($1,$2,$3,$4,$5,$6)",
           [id, peerId, to, kind, sdp, now],
@@ -2334,21 +2344,24 @@ export async function roomAction(db: DB, req: Request, task: string, d: any) {
       }
     }
 
-    // Pop incoming signals addressed to this peer
+    // Pop incoming signals addressed to this peer (ordered oldest-first so offers arrive before ICE)
     const incomingSignals = (
       await db.query(
-        `DELETE FROM room_signals WHERE to_peer=$1 AND room_id=$2
-         RETURNING id,from_peer,kind,sdp`,
+        `WITH popped AS (
+           DELETE FROM room_signals WHERE to_peer=$1 AND room_id=$2
+           RETURNING id,from_peer,kind,sdp
+         )
+         SELECT id,from_peer,kind,sdp FROM popped ORDER BY id ASC`,
         [peerId, id],
       )
     ).rows;
 
-    // Fetch all live peers in this room
+    // Fetch all live peers in this room (newest seen first so reconnected tabs win lookups)
     const peers = (
       await db.query(
         `SELECT peer_id,uid,display,club_role,room_role,mic,cam
-         FROM room_peers WHERE room_id=$1 AND seen>=$2 ORDER BY seen ASC`,
-        [id, now - 22000],
+         FROM room_peers WHERE room_id=$1 AND seen>=$2 ORDER BY seen DESC`,
+        [id, now - 35000],
       )
     ).rows;
 

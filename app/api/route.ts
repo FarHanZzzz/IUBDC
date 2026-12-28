@@ -39,13 +39,71 @@ export async function GET(req: Request) {
         process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
       ),
       pushPublicKey: pushPublicKey(),
-      ice: process.env.ICE_SERVERS
-        ? JSON.parse(process.env.ICE_SERVERS)
-        : [{ urls: "stun:stun.l.google.com:19302" }],
+      ice: await getIceServers(),
     });
   } catch (e) {
     return failure(e);
   }
+}
+
+const DEFAULT_STUN_SERVERS = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun2.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+];
+
+let cachedMeteredIce: { at: number; servers: any[] } | null = null;
+
+async function getIceServers() {
+  if (process.env.ICE_SERVERS) {
+    try {
+      const parsed = JSON.parse(process.env.ICE_SERVERS);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    } catch {}
+  }
+
+  const servers: any[] = [...DEFAULT_STUN_SERVERS];
+
+  if (
+    process.env.TURN_URL?.trim() &&
+    process.env.TURN_USERNAME?.trim() &&
+    process.env.TURN_CREDENTIAL?.trim()
+  ) {
+    servers.push({
+      urls: process.env.TURN_URL.trim()
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      username: process.env.TURN_USERNAME.trim(),
+      credential: process.env.TURN_CREDENTIAL.trim(),
+    });
+    return servers;
+  }
+
+  // Optional free Metered Open Relay TURN (20GB/mo free): set METERED_TURN_DOMAIN + METERED_TURN_API_KEY
+  const meteredDomain = process.env.METERED_TURN_DOMAIN?.trim();
+  const meteredKey = process.env.METERED_TURN_API_KEY?.trim();
+  if (meteredDomain && meteredKey) {
+    if (cachedMeteredIce && Date.now() - cachedMeteredIce.at < 600_000) {
+      return [...DEFAULT_STUN_SERVERS, ...cachedMeteredIce.servers];
+    }
+    try {
+      const res = await fetch(
+        `https://${encodeURIComponent(meteredDomain)}/api/v1/turn/credentials?apiKey=${encodeURIComponent(meteredKey)}`,
+        { signal: AbortSignal.timeout(3500) },
+      );
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list) && list.length) {
+          cachedMeteredIce = { at: Date.now(), servers: list };
+          return [...DEFAULT_STUN_SERVERS, ...list];
+        }
+      }
+    } catch {}
+  }
+
+  return servers;
 }
 export async function POST(req: Request) {
   try {

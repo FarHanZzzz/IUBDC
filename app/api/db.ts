@@ -231,10 +231,12 @@ CREATE TABLE IF NOT EXISTS iubdc.room_signals(
  room_id uuid REFERENCES iubdc.rooms ON DELETE CASCADE,
  from_peer text NOT NULL,
  to_peer text NOT NULL,
- kind text NOT NULL CHECK(kind IN ('offer','answer')),
+ kind text NOT NULL CHECK(kind IN ('offer','answer','ice')),
  sdp text NOT NULL,
  created bigint NOT NULL
 );
+ALTER TABLE iubdc.room_signals DROP CONSTRAINT IF EXISTS room_signals_kind_check;
+ALTER TABLE iubdc.room_signals ADD CONSTRAINT room_signals_kind_check CHECK(kind IN ('offer','answer','ice'));
 CREATE INDEX IF NOT EXISTS room_signals_to ON iubdc.room_signals(to_peer, id);
 CREATE INDEX IF NOT EXISTS room_signals_room ON iubdc.room_signals(room_id);
 CREATE TABLE IF NOT EXISTS iubdc.spectators(
@@ -284,10 +286,10 @@ async function ensureSchema(db: DB) {
   if (schemaReady) return;
   const checkRow = (
     await db.query(
-      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, to_regclass('iubdc.follows') AS fl, to_regclass('iubdc.notifications') AS nt, to_regclass('iubdc.push_subs') AS ps, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='availability') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='tour_completed') AS tc, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rounds' AND column_name='participants') AS rp_col",
+      "SELECT to_regclass('iubdc.members') AS m, to_regclass('iubdc.fixtures_event') AS idx, to_regclass('iubdc.spectators') AS sp, to_regclass('iubdc.motion_briefs') AS mb, to_regclass('iubdc.brief_feedback') AS bf, to_regclass('iubdc.room_peers') AS rp, to_regclass('iubdc.room_signals') AS rs, to_regclass('iubdc.follows') AS fl, to_regclass('iubdc.notifications') AS nt, to_regclass('iubdc.push_subs') AS ps, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='availability') AS av, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='members' AND column_name='tour_completed') AS tc, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rooms' AND column_name='joined_uids') AS rr, EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='iubdc' AND table_name='rounds' AND column_name='participants') AS rp_col, EXISTS(SELECT 1 FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='iubdc' AND c.conname='room_signals_kind_check' AND pg_get_constraintdef(c.oid) LIKE '%ice%') AS ice_ok",
     )
   ).rows[0];
-  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.fl || !checkRow?.nt || !checkRow?.ps || !checkRow?.av || !checkRow?.tc || !checkRow?.rr || !checkRow?.rp_col) {
+  if (!checkRow?.m || !checkRow?.idx || !checkRow?.sp || !checkRow?.mb || !checkRow?.bf || !checkRow?.rp || !checkRow?.rs || !checkRow?.fl || !checkRow?.nt || !checkRow?.ps || !checkRow?.av || !checkRow?.tc || !checkRow?.rr || !checkRow?.rp_col || !checkRow?.ice_ok) {
     await db.query("SELECT pg_advisory_xact_lock(8842101)");
     await db.query(SCHEMA_SQL);
   }

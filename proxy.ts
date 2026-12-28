@@ -12,6 +12,7 @@ const STATIC_PREFIXES = [
 ];
 
 const STATIC_EXACT = new Set([
+  "/api",
   "/sw.js",
   "/manifest.webmanifest",
   "/robots.txt",

@@ -141,6 +141,7 @@ export class Studio {
   private lastActivePoiKey = "";
   private pulseTimer?: number;
   private pulseInFlight = false;
+  private needSignalFlush = false;
   private pulseFailures = 0;
   private pulseLoopActive = false;
   private signalFlushTimer?: number;
@@ -156,8 +157,12 @@ export class Studio {
         this.draw();
       },
       () => {
+        if (this.pulseInFlight) {
+          this.needSignalFlush = true;
+          return;
+        }
         clearTimeout(this.signalFlushTimer);
-        this.signalFlushTimer = window.setTimeout(() => void this.pulse(), 80);
+        this.signalFlushTimer = window.setTimeout(() => void this.pulse(), 90);
       },
     );
   }
@@ -532,20 +537,38 @@ export class Studio {
     clearTimeout(this.pulseTimer);
     if (!this.pulseLoopActive || this.disposed || this.roomClosed || this.kicked) return;
     const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    const meshStats = this.mesh.getConnectionStats(
+      this.peerId,
+      this.peers,
+      this.myRoomRole,
+    );
+    const handshaking = meshStats.total > 0 && meshStats.connected < meshStats.total;
     let baseDelay = hidden
-      ? 11000
-      : this.isAudience
-        ? 3800
-        : 2000;
+      ? 4500
+      : handshaking
+        ? 650
+        : this.isAudience
+          ? 3200
+          : 1800;
     if (this.pulseFailures > 0) {
       baseDelay = Math.min(10000, baseDelay * Math.pow(1.7, Math.min(this.pulseFailures, 3)));
     }
-    const jitter = Math.floor(Math.random() * 450);
+    const jitter = Math.floor(Math.random() * 250);
     this.pulseTimer = window.setTimeout(async () => {
       if (this.disposed || !this.pulseLoopActive) return;
       await this.pulse();
       this.scheduleNextPulse();
     }, baseDelay + jitter);
+  }
+
+  get meshStats() {
+    return this.mesh.getConnectionStats(this.peerId, this.peers, this.myRoomRole);
+  }
+
+  reconnectAudio() {
+    this.mesh.reconnectAll(this.peers, this.peerId, this.myRoomRole);
+    this.tell("Reconnecting chamber audio & video…");
+    void this.pulse();
   }
 
   tell(message: string) {
@@ -605,7 +628,13 @@ export class Studio {
       if (!existingLive) {
         const stream = await navigator.mediaDevices.getUserMedia(
           audio
-            ? { audio: { echoCancellation: true, noiseSuppression: true } }
+            ? {
+                audio: {
+                  echoCancellation: true,
+                  noiseSuppression: true,
+                  autoGainControl: true,
+                },
+              }
             : { video: { width: { ideal: 640 }, height: { ideal: 480 } } },
         );
         stream.getTracks().forEach((t) => {
@@ -617,6 +646,14 @@ export class Studio {
     this.gate();
     await this.mesh.setLocalStream(this.local);
     this.syncVoiceMonitor();
+    this.vad.resume();
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("iubdc:unlock-audio"));
+      window.setTimeout(
+        () => window.dispatchEvent(new Event("iubdc:unlock-audio")),
+        320,
+      );
+    }
     this.draw();
     void this.pulse();
   }
@@ -840,17 +877,29 @@ export class Studio {
         this.syncVoiceMonitor();
       }
       if (Array.isArray(res.signals) && res.signals.length) {
+        // Run async signal handling without starving outgoing flush tracking
         await this.mesh.handleSignals(res.signals, this.myRoomRole);
+        this.syncVoiceMonitor();
       }
       this.pulseFailures = 0;
       this.draw();
     } catch {
-      // Re-queue unsent WebRTC offers/answers so transient network blips never strand a peer!
+      // Re-queue unsent WebRTC offers/answers/ICE so transient network blips never strand a peer!
       if (outgoing.length) this.mesh.requeueSignals(outgoing);
       // transient network blip or high-load spike; back off smoothly
       this.pulseFailures = Math.min(this.pulseFailures + 1, 5);
     } finally {
       this.pulseInFlight = false;
+      if (
+        !this.disposed &&
+        !this.roomClosed &&
+        !this.kicked &&
+        (this.needSignalFlush || this.mesh.hasPendingSignals())
+      ) {
+        this.needSignalFlush = false;
+        clearTimeout(this.signalFlushTimer);
+        this.signalFlushTimer = window.setTimeout(() => void this.pulse(), 110);
+      }
     }
   }
 
