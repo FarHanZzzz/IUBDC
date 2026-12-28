@@ -1238,7 +1238,7 @@ export default function CinematicHome({
                 }
               }}
             >
-              {/* Full-Rectangle Sharp Fitted Image (Tap/Click for Full Uncropped Poster Lightbox; Swipe to change slide) */}
+              {/* Crisp Uncropped Poster Pane (Tap/Click for Fullscreen Lightbox; Swipe to change slide) */}
               <button
                 type="button"
                 className="qclayStageBgTrigger"
@@ -1256,53 +1256,50 @@ export default function CinematicHome({
                     alt={activeAch.photoLabel}
                     draggable={false}
                     className="qclayStageBgImg isFullSharp"
-                    style={{ objectPosition: activeAch.photoPosition }}
                     initial={
-                      reduce
-                        ? false
-                        : { opacity: 0, x: slideDir * 24, scale: 1.02 }
+                      reduce ? false : { opacity: 0, x: slideDir * 22 }
                     }
-                    animate={{ opacity: 1, x: dragOffset, scale: 1 }}
+                    animate={{ opacity: 1, x: dragOffset }}
                     exit={
                       reduce ? undefined : { opacity: 0, x: slideDir * -18 }
                     }
                     transition={
                       dragOffset !== 0
                         ? { duration: 0 }
-                        : { duration: 0.52, ease: EASE_SMOOTH }
+                        : { duration: 0.45, ease: EASE_SMOOTH }
                     }
                     loading="eager"
                     decoding="async"
                   />
                 </AnimatePresence>
               </button>
-              <div className="qclayStageScrim isSoftBottom" aria-hidden="true" />
 
-              <div className="qclayStageTopRow">
-                <span className="qclayStageCaptionPill">
-                  <strong>
-                    {String(activeAchIndex + 1).padStart(2, "0")} /{" "}
-                    {String(ACHIEVEMENTS.length).padStart(2, "0")}
-                  </strong>
-                  <span>{activeAch.photoLabel}</span>
-                </span>
-                <span
-                  className={`qclayStageTierPill is-${activeAch.tier.toLowerCase()}`}
-                >
-                  <MilestoneIcon kind={activeAch.icon} />
-                  {activeAch.tier} Recognition
-                </span>
-              </div>
+              {/* Right Editorial Panel — Zero Overlay Over Poster */}
+              <div className="qclayStageInfoCol">
+                <div className="qclayStageTopRow">
+                  <span className="qclayStageCaptionPill">
+                    <strong>
+                      {String(activeAchIndex + 1).padStart(2, "0")} /{" "}
+                      {String(ACHIEVEMENTS.length).padStart(2, "0")}
+                    </strong>
+                    <span>{activeAch.year}</span>
+                  </span>
+                  <span
+                    className={`qclayStageTierPill is-${activeAch.tier.toLowerCase()}`}
+                  >
+                    <MilestoneIcon kind={activeAch.icon} />
+                    {activeAch.tier} Recognition
+                  </span>
+                </div>
 
-              <div className="qclayStageBottomGrid isOverlayQuiet">
                 <div className="qclayStageHeroTitleCol">
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={activeAch.id}
-                      initial={reduce ? false : { opacity: 0, y: 14 }}
+                      initial={reduce ? false : { opacity: 0, y: 12 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={reduce ? undefined : { opacity: 0, y: -8 }}
-                      transition={{ duration: 0.42, ease: EASE_EDITORIAL }}
+                      transition={{ duration: 0.38, ease: EASE_EDITORIAL }}
                     >
                       <span className="qclayStageHonorBadge">
                         <MilestoneIcon kind={activeAch.icon} />
@@ -1315,7 +1312,7 @@ export default function CinematicHome({
                   </AnimatePresence>
                 </div>
 
-                {/* Compact Bottom-Right Description Card Over Quiet Corner of Image */}
+                {/* Compact Description & Auto-Advance Progress Card */}
                 <div className="qclayStageBento isCompactSlideshow isSubtleOverlay">
                   {!isSwiping && !posterLightbox && (
                     <motion.span

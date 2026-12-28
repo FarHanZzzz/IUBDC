@@ -1691,16 +1691,16 @@
 }
 .qclayStageCard.isFullBleedSlideshow {
   position: relative;
-  min-height: clamp(540px, 74svh, 680px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: stretch;
+  min-height: clamp(500px, 66svh, 590px);
   border-radius: 22px;
   overflow: hidden;
-  background: #1b0a1e;
+  background: #140617;
   border: 1px solid #dccae9;
   box-shadow: 0 24px 56px rgba(61, 29, 63, 0.16);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(20px, 2.8vw, 32px);
+  padding: 0;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -1711,145 +1711,114 @@
   cursor: grabbing;
 }
 .qclayStageCard.isFullBleedSlideshow .qclayStageBgTrigger {
-  cursor: inherit;
-}
-.qclayStageBgTrigger {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  inset: auto;
   width: 100%;
   height: 100%;
+  min-height: 0;
   padding: 0 !important;
   border: 0 !important;
-  background: transparent !important;
-  cursor: pointer;
-  z-index: 0;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #251029 0%,
+    #120515 100%
+  ) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: inherit;
+  z-index: 1;
 }
 .qclayStageBgTrigger:hover {
-  background: transparent !important;
+  background: radial-gradient(
+    circle at 50% 45%,
+    #2a1230 0%,
+    #120515 100%
+  ) !important;
 }
 .qclayStageBgImg.isFullSharp {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  max-height: 590px;
+  object-fit: contain;
+  object-position: center;
   filter: none;
   display: block;
 }
-.qclayStageScrim.isSoftBottom {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(22, 8, 25, 0.36) 0%,
-      rgba(22, 8, 25, 0.04) 24%,
-      rgba(22, 8, 25, 0.08) 54%,
-      rgba(22, 8, 25, 0.86) 100%
-    ),
-    radial-gradient(
-      circle at 86% 86%,
-      rgba(22, 8, 25, 0.56) 0%,
-      transparent 44%
-    );
-}
-.qclayStageBottomGrid.isOverlayQuiet {
+.qclayStageInfoCol {
   position: relative;
-  z-index: 3;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
-  gap: 20px;
-  align-items: end;
-  pointer-events: none;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: clamp(22px, 2.8vw, 34px);
+  background: linear-gradient(160deg, #210b25 0%, #301235 100%);
+  border-left: 1px solid rgba(231, 177, 112, 0.18);
 }
-.qclayStageBottomGrid.isOverlayQuiet > * {
+.qclayStageCard.isFullBleedSlideshow .qclayStageTopRow {
   pointer-events: auto;
 }
+.qclayStageCard.isFullBleedSlideshow .qclayStageBigTitle {
+  font: 500 clamp(2.1rem, 3.6vw, 3.45rem) / 0.98 var(--serif) !important;
+}
 .qclayStageBento.isSubtleOverlay {
-  background: rgba(24, 9, 28, 0.72);
-  border: 1px solid rgba(228, 217, 237, 0.24);
-  backdrop-filter: blur(18px);
+  background: rgba(18, 6, 22, 0.56);
+  border: 1px solid rgba(228, 217, 237, 0.2);
   padding: 16px 18px 15px;
   gap: 12px;
 }
 .qclayStageBento.isSubtleOverlay .qclayStageBentoBody p {
-  font-size: 0.83rem;
-  line-height: 1.54;
+  font-size: 0.85rem;
+  line-height: 1.56;
 }
-.qclayStageCard.isFullBleedSlideshow .qclayStageTopRow {
-  pointer-events: none;
-}
-@media (max-width: 860px), (max-height: 500px) {
+@media (max-width: 860px) {
   .qclayStageCard.isFullBleedSlideshow {
+    grid-template-columns: 1fr;
     min-height: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    background: linear-gradient(160deg, #240d28 0%, #3a183e 100%);
   }
   .qclayStageCard.isFullBleedSlideshow .qclayStageBgTrigger {
-    position: relative;
-    inset: auto;
-    width: 100%;
     height: auto;
-    aspect-ratio: 4 / 3;
-    max-height: 360px;
-    flex: none;
-    overflow: hidden;
-    background: #1b0a1e !important;
+    max-height: 410px;
   }
   .qclayStageCard.isFullBleedSlideshow .qclayStageBgImg.isFullSharp {
-    position: relative;
-    inset: auto;
     width: 100%;
-    height: 100%;
+    height: auto;
+    max-height: 410px;
     object-fit: contain;
-    background: #1b0a1e;
   }
-  .qclayStageCard.isFullBleedSlideshow .qclayStageScrim.isSoftBottom {
-    display: none;
-  }
-  .qclayStageCard.isFullBleedSlideshow .qclayStageTopRow {
-    padding: 14px 16px 0;
-    gap: 8px;
-  }
-  .qclayStageBottomGrid.isOverlayQuiet {
-    grid-template-columns: 1fr;
+  .qclayStageInfoCol {
+    border-left: 0;
+    border-top: 1px solid rgba(231, 177, 112, 0.18);
+    padding: 18px 18px 20px;
     gap: 14px;
-    padding: 12px 16px 18px;
-    pointer-events: auto;
   }
   .qclayStageCard.isFullBleedSlideshow .qclayStageBigTitle {
-    font-size: clamp(2rem, 8.5vw, 2.8rem) !important;
-  }
-  .qclayStageBento.isSubtleOverlay {
-    background: rgba(20, 7, 23, 0.55);
-    backdrop-filter: none;
+    font-size: clamp(1.9rem, 8vw, 2.6rem) !important;
   }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .qclayStageCard.isFullBleedSlideshow {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
+    min-height: 300px;
   }
   .qclayStageCard.isFullBleedSlideshow .qclayStageBgTrigger {
-    aspect-ratio: auto;
-    max-height: none;
-    min-height: 260px;
-    grid-row: 1 / 3;
+    height: 100%;
+    max-height: 360px;
   }
-  .qclayStageCard.isFullBleedSlideshow .qclayStageTopRow {
-    grid-column: 2;
-    padding: 12px 14px 0;
+  .qclayStageCard.isFullBleedSlideshow .qclayStageBgImg.isFullSharp {
+    height: 100%;
+    max-height: 360px;
   }
-  .qclayStageBottomGrid.isOverlayQuiet {
-    grid-column: 2;
-    padding: 8px 14px 14px;
+  .qclayStageInfoCol {
+    border-top: 0;
+    border-left: 1px solid rgba(231, 177, 112, 0.18);
+    padding: 14px 16px;
     gap: 10px;
   }
   .qclayStageCard.isFullBleedSlideshow .qclayStageBigTitle {
-    font-size: 1.7rem !important;
+    font-size: 1.65rem !important;
   }
 }
 
