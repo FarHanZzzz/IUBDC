@@ -1076,8 +1076,8 @@
 }
 .debaterGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 355px), 1fr));
+  gap: 16px;
 }
 .debaterCard {
   display: flex;
@@ -2864,4 +2864,301 @@ footer {
   .availForm {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ==========================================================================
+   AUDIT POLISH — COMPACT INNER BANNERS, PROFILE/ADMIN TABS, SESSIONS,
+   RESEARCH BRIEF QUOTA, ACTIVE FILTERS, READABLE NOTIFICATIONS & SETUP SUMMARY
+   ========================================================================== */
+
+/* Tighter inner-page banners so filters, tabs & actions appear sooner above the fold */
+.intro {
+  padding: clamp(20px, 2.3vw, 30px) 0 !important;
+}
+.intro h1 {
+  font-size: clamp(1.9rem, 3.2vw, 2.8rem) !important;
+  line-height: 1.08 !important;
+}
+.intro p {
+  margin-top: 8px !important;
+  font-size: 0.96rem !important;
+}
+
+/* Profile vs Admin Console Tabs */
+.profileRoleTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 12px;
+  background: #ece3f4;
+  border: 1px solid #dfd0ec;
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+.profileRoleTabs button {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px !important;
+  border-radius: 9px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #512851 !important;
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+.profileRoleTabs button.isActive {
+  background: #512851 !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(81, 40, 81, 0.22);
+}
+.profileTabBadge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(231, 177, 112, 0.24);
+  color: inherit;
+}
+.profileAdminStack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Announcement Recipients & Live Preview */
+.announceRecipientBar {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f4f1fa;
+  border: 1px solid #e4d9ed;
+  font-size: 0.84rem;
+  color: #512851;
+}
+.announcePreviewBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fffdf9;
+  border: 1px dashed #d6b992;
+}
+.announcePreviewLabel {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8c5a2b;
+}
+.announcePreviewBox strong {
+  font-size: 0.92rem;
+  color: #512851;
+}
+.announcePreviewBox p {
+  margin: 0 !important;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: #3e2a42;
+}
+
+/* Interrupted Outcome Pill (matches Sessions) */
+.outcomePill.interrupted {
+  background: #f4eef8;
+  border: 1px solid #d9c8e6;
+  color: #6b4d78;
+}
+
+/* Directory Action Spacing */
+.dirActions {
+  gap: 8px !important;
+}
+.dirActDivider {
+  width: 1px;
+  height: 18px;
+  background: #dfd1eb;
+  margin: 0 2px;
+  display: inline-block;
+}
+.dirDeleteBtn {
+  margin-left: 2px;
+}
+
+/* Active Filter Chips in Motion Archive */
+.activeFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.activeFilterChip {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+  background: #512851 !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  font-size: 0.79rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.activeFilterChip:hover {
+  background: #6b376b !important;
+}
+.activeFilterChip svg {
+  width: 13px !important;
+  height: 13px !important;
+}
+.activeFilterClear {
+  font-size: 0.8rem !important;
+  padding: 4px 8px !important;
+}
+
+/* Research Brief Upfront Quota & Ready Banner */
+.briefQuotaPreInfo {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f4f1fa;
+  border: 1px solid #e4d9ed;
+  font-size: 0.82rem;
+  color: #4f3254;
+}
+.briefReadyBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: #edf7f1;
+  border: 1px solid #b8dfca;
+  color: #1c5c39;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.briefReadyBanner svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex: none;
+}
+
+/* Sessions Compact No-Placeholder Cards & Empty Recordings */
+.sessionCard.noThumb {
+  display: flex;
+  flex-direction: column;
+}
+.sessionTopStrip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px;
+  background: #f4f1fa;
+  border-bottom: 1px solid #e4d9ed;
+}
+.sessionTopStrip small {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #512851;
+}
+.sessionStatePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: #512851;
+  color: #ffffff;
+}
+.sessionStatePill.decided {
+  background: #236544;
+  color: #ffffff;
+}
+.sessionStatePill.interrupted {
+  background: #e4d9ed;
+  color: #512851;
+}
+.sessionDateLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem !important;
+  color: #5c4863 !important;
+}
+.sessionDateLine svg {
+  width: 13px !important;
+  height: 13px !important;
+}
+.sessionCardFoot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #efe7f6;
+}
+.sessionOpenCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #512851;
+}
+.sessionEmptyRecs {
+  background: #f9f6fc !important;
+  border-style: dashed !important;
+}
+.dangerZoneBox {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #ecc6c1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dangerZoneBox small {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #7a2f27;
+}
+
+/* Debate Setup Selection Summary Chips */
+.setupSummaryChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.setupSummaryChips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #f4f1fa;
+  border: 1px solid #e4d9ed;
+  font-size: 0.8rem;
+  color: #46254a;
+}
+
+/* Larger, More Legible Notifications Popover Copy & Icons */
+.notifPopover {
+  width: min(92vw, 344px) !important;
+}
+.notifEmpty {
+  padding: 18px 16px !important;
+  font-size: 0.86rem !important;
+  line-height: 1.5 !important;
+}
+.notifItem strong {
+  font-size: 0.88rem !important;
+}
+.notifItem p,
+.notifItem small {
+  font-size: 0.8rem !important;
+  line-height: 1.45 !important;
 }

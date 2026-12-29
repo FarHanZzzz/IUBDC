@@ -75,39 +75,149 @@ const STOP_WORDS = new Set([
   "ths",
   "thp",
   "tho",
+  "world",
+  "global",
+  "state",
+  "states",
+  "public",
+  "people",
+  "policy",
+  "system",
+  "modern",
+  "country",
+  "countries",
+  "nation",
+  "nations",
+  "society",
+  "government",
+  "governments",
+  "single",
+  "using",
+  "used",
+  "make",
+  "made",
+  "allow",
+  "require",
+  "must",
+  "only",
+  "their",
+  "they",
+  "them",
+  "there",
+  "where",
+  "which",
+  "about",
+  "other",
+  "between",
+  "against",
+  "under",
+  "after",
+  "before",
+  "within",
+  "without",
+  "because",
+  "rather",
+  "instead",
+  "great",
+  "greater",
+  "most",
+  "many",
+  "some",
+  "such",
+  "when",
+  "what",
+  "whom",
+  "whose",
 ]);
+
+function trimAtWord(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  const safe = lastSpace > max * 0.65 ? cut.slice(0, lastSpace) : cut;
+  return safe.replace(/[,;:\-–—]+$/, "").trim() + "…";
+}
+
+function tokenizeTopic(text: string): string[] {
+  return Array.from(
+    new Set(
+      text
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, " ")
+        .split(/[\s-]+/)
+        .map((w) => (w.length > 5 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w))
+        .filter((w) => w.length >= 4 && !STOP_WORDS.has(w)),
+    ),
+  );
+}
 
 function findRelatedArchive(
   motion: string,
   archive: CatalogueMotion[],
 ): BriefArchiveMotion[] {
-  const words = motion
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
-  if (!words.length || !archive.length) return [];
+  const queryTokens = tokenizeTopic(motion);
+  if (!queryTokens.length || !archive.length) return [];
+
   const normMotion = motion.trim().toLowerCase();
-  const scored: { score: number; m: CatalogueMotion }[] = [];
+  // Estimate token rarity across the archive so specific topic words outrank generic ones
+  const df = new Map<string, number>();
+  for (const w of queryTokens) df.set(w, 0);
+  const sampleStep = Math.max(1, Math.floor(archive.length / 4000));
+  let sampled = 0;
+  for (let i = 0; i < archive.length; i += sampleStep) {
+    sampled++;
+    const lower = archive[i].title.toLowerCase();
+    for (const w of queryTokens) {
+      if (lower.includes(w)) df.set(w, (df.get(w) || 0) + 1);
+    }
+  }
+  const weights = new Map<string, number>();
+  for (const w of queryTokens) {
+    const freq = (df.get(w) || 0) + 1;
+    weights.set(w, Math.log((sampled + 2) / freq) + (w.length >= 7 ? 0.6 : 0));
+  }
+
+  const minTitleMatches = queryTokens.length >= 2 ? 2 : 1;
+  const scored: { score: number; titleHits: number; m: CatalogueMotion }[] = [];
+
   for (const m of archive) {
     const titleLower = m.title.toLowerCase();
     if (titleLower === normMotion) continue;
+    const titleSet = new Set(tokenizeTopic(m.title));
+    const infoSet = m.info ? new Set(tokenizeTopic(m.info)) : null;
+
+    let titleHits = 0;
     let score = 0;
-    for (const w of words) {
-      if (titleLower.includes(w)) score += 3;
-      else if (m.info && m.info.toLowerCase().includes(w)) score += 1;
+    for (const w of queryTokens) {
+      const wt = weights.get(w) || 1;
+      if (titleSet.has(w)) {
+        titleHits++;
+        score += wt * 3;
+      } else if (infoSet?.has(w)) {
+        score += wt * 0.8;
+      }
     }
-    if (score >= 3) {
-      if (m.info) score += 1;
-      scored.push({ score, m });
+    const passesSingleRare =
+      titleHits === 1 &&
+      queryTokens.some((w) => titleSet.has(w) && (weights.get(w) || 0) >= 4.2);
+    if (titleHits >= minTitleMatches || passesSingleRare) {
+      if (m.info) score += 0.4;
+      scored.push({ score, titleHits, m });
     }
   }
-  scored.sort((a, b) => b.score - a.score || Number(b.m.year || 0) - Number(a.m.year || 0));
+
+  scored.sort(
+    (a, b) =>
+      b.titleHits - a.titleHits ||
+      b.score - a.score ||
+      Number(b.m.year || 0) - Number(a.m.year || 0),
+  );
   return scored.slice(0, 5).map(({ m }) => ({
     title: m.title,
     event: m.event,
     year: m.year,
-    info: (m.info || "").slice(0, 400),
+    info: trimAtWord(m.info || "", 380),
     url: m.url,
   }));
 }
@@ -324,7 +434,9 @@ export function BriefStudio({
   const [note, setNote] = useState("");
   const [fbSaved, setFbSaved] = useState(false);
   const [aiReady, setAiReady] = useState<boolean | null>(null);
+  const [readyNotice, setReadyNotice] = useState("");
   const lastSeq = useRef(-1);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     api("")
@@ -378,7 +490,13 @@ export function BriefStudio({
       });
       setResult(res);
       setTab("overview");
+      setReadyNotice(
+        `Research brief ready below for “${res.brief.motion}”${res.cached ? " (loaded instantly from cache · 0 quota used)." : "."}`,
+      );
       playSuccess();
+      window.setTimeout(() => {
+        sheetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Could not generate research brief.",
@@ -530,6 +648,15 @@ export function BriefStudio({
           </button>
         </div>
 
+        <div className="briefQuotaPreInfo" role="note">
+          <span>
+            <strong>Free quota:</strong>{" "}
+            {canRefresh ? "10" : signedIn ? "5" : "3"} new briefs/day · Cached
+            briefs cost <strong>0 quota</strong> · Typical wait:{" "}
+            <strong>~10–20s</strong>
+          </span>
+        </div>
+
         {showInfo && (
           <label className="briefField">
             <span>Info slide (optional)</span>
@@ -544,9 +671,16 @@ export function BriefStudio({
         )}
 
         {busy && (
-          <div className="briefProgress" role="status">
+          <div className="briefProgress" role="status" aria-live="polite">
             <span className="briefSpinner" aria-hidden="true" />
             <span>{steps[stepIdx]}</span>
+          </div>
+        )}
+
+        {!busy && readyNotice && brief && (
+          <div className="briefReadyBanner" role="status" aria-live="polite">
+            <Check size={15} />
+            <span>{readyNotice}</span>
           </div>
         )}
 
@@ -558,7 +692,7 @@ export function BriefStudio({
       </form>
 
       {brief && (
-        <div className="briefSheet panel">
+        <div ref={sheetRef} className="briefSheet panel">
           <header className="briefSheetHead">
             <div className="briefMetaRow">
               <span className="briefPill">{brief.motionType}</span>

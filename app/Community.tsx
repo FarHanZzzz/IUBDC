@@ -341,6 +341,19 @@ export function Account() {
             )}
           </>
         )}
+        {mode === "login" && (
+          <small style={{ color: "#6b5570", lineHeight: 1.45 }}>
+            Allowed emails: <strong>@gmail.com</strong> or{" "}
+            <strong>.edu</strong> (e.g. <code>@iub.edu.bd</code>). Forgot your
+            username? Sign in with Google below or ask an IUBDC admin.
+          </small>
+        )}
+        {mode === "forgot" && (
+          <small style={{ color: "#6b5570", lineHeight: 1.45 }}>
+            Enter your username and registered Gmail / .edu email. Forgot your
+            username? Sign in with Google or contact an IUBDC super admin.
+          </small>
+        )}
         {status && <p role="status">{status}</p>}
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
@@ -2362,6 +2375,7 @@ function DirectoryTableRow({
                 >
                   Edit
                 </button>
+                <span className="dirActDivider" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() =>
@@ -2375,20 +2389,31 @@ function DirectoryTableRow({
                     <button
                       type="button"
                       className="dirRoleBtn"
-                      onClick={() =>
-                        send({
-                          action: "role",
-                          uid: p.uid,
-                          admin: p.role !== "admin",
-                        })
-                      }
+                      onClick={() => {
+                        const promote = p.role !== "admin";
+                        if (
+                          confirm(
+                            promote
+                              ? `Grant Admin permissions to @${p.handle}? They will be able to post club announcements, create tournaments, and moderate debate rooms.`
+                              : `Change @${p.handle} back to a regular Debater?`,
+                          )
+                        ) {
+                          send({
+                            action: "role",
+                            uid: p.uid,
+                            admin: promote,
+                          });
+                        }
+                      }}
                     >
                       {p.role === "admin" ? "Make debater" : "Make admin"}
                     </button>
+                    <span className="dirActDivider" aria-hidden="true" />
                     <button
                       type="button"
-                      className="danger"
+                      className="danger dirDeleteBtn"
                       aria-label={"Delete " + p.handle}
+                      title="Permanently delete this member account"
                       onClick={() => {
                         if (
                           confirm(
@@ -3701,41 +3726,74 @@ export function Sessions({ club }: { club?: Club }) {
             </a>
           </div>
         ) : (
-          data.map((r) => {
+          <>
+            {!id && data.length > 0 && (
+              <div className="row spread sessionsArchiveHead" style={{ gridColumn: "1 / -1", flexWrap: "wrap", gap: 10 }}>
+                <div>
+                  <strong>Past session replays</strong>
+                  <small style={{ display: "block", color: "#6b5570" }}>
+                    Browse recorded, active, or interrupted chambers. For completed Judge scorecards &amp; your personal win/loss record,{" "}
+                    <a href="/history" style={{ fontWeight: 700, color: "#512851", textDecoration: "underline" }}>
+                      view Round History →
+                    </a>
+                  </small>
+                </div>
+              </div>
+            )}
+            {data.map((r) => {
             const date = new Date(r.created).toLocaleString();
             if (!id)
               return (
                 <a
-                  className="sessionCard"
+                  className={
+                    "sessionCard" + (r.images.length ? "" : " noThumb")
+                  }
                   key={r.id}
                   href={"/sessions?id=" + r.id}
                 >
-                  <div className="sessionPhoto">
-                    <img
-                      loading="lazy"
-                      src={
-                        r.images.length
-                          ? media(r.id, "image", r.images[0])
-                          : "/hall.webp"
-                      }
-                      alt="Debate chamber"
-                    />
-                    <span>{r.state}</span>
-                  </div>
+                  {r.images.length > 0 ? (
+                    <div className="sessionPhoto">
+                      <img
+                        loading="lazy"
+                        src={media(r.id, "image", r.images[0])}
+                        alt="Debate chamber"
+                      />
+                      <span>{r.state}</span>
+                    </div>
+                  ) : (
+                    <div className="sessionTopStrip">
+                      <span
+                        className={
+                          "sessionStatePill" +
+                          (r.state === "Decided"
+                            ? " decided"
+                            : r.state === "Interrupted"
+                              ? " interrupted"
+                              : "")
+                        }
+                      >
+                        {r.state}
+                      </span>
+                      <small>{formats[r.format]}</small>
+                    </div>
+                  )}
                   <article>
-                    <small>
-                      {date} · {formats[r.format]}
+                    <small className="sessionDateLine">
+                      <CalendarDays size={13} /> {date}
+                      {r.images.length > 0 ? ` · ${formats[r.format]}` : ""}
                     </small>
                     <h2>{r.motion}</h2>
                     <div className="row">
                       <UserRound />
-                      {r.host} · {r.turns} speeches
+                      {r.host} · {r.turns} speech{r.turns === 1 ? "" : "es"}
                     </div>
-                    <div className="row spread">
+                    <div className="row spread sessionCardFoot">
                       <strong>
                         {r.ballot ? r.ballot.winner + " wins" : r.judge}
                       </strong>
-                      <ArrowRight />
+                      <span className="sessionOpenCta">
+                        Open session <ArrowRight />
+                      </span>
                     </div>
                   </article>
                 </a>
@@ -3747,55 +3805,68 @@ export function Sessions({ club }: { club?: Club }) {
                     {date} · {formats[r.format]} · Hosted by {r.host}
                   </p>
                   <h2>{r.motion}</h2>
-                  <div className="shots">
-                    {r.images.map((i) => (
-                      <a
-                        href={media(id, "image", i)}
-                        key={i}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        <img
-                          src={media(id, "image", i)}
-                          alt={"Chamber during speech " + (i + 1)}
-                        />
-                      </a>
-                    ))}
-                  </div>
+                  {r.images.length > 0 && (
+                    <div className="shots">
+                      {r.images.map((i) => (
+                        <a
+                          href={media(id, "image", i)}
+                          key={i}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <img
+                            src={media(id, "image", i)}
+                            alt={"Chamber during speech " + (i + 1)}
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   <h3>
                     <Clock3 />
-                    Speech recordings
+                    Speech recordings ({r.log.length})
                   </h3>
-                  {r.log.map((speech, i) => (
-                    <section className="panel" key={i}>
-                      <div className="row spread">
-                        <h3>
-                          {i + 1}. {speech.role}
-                        </h3>
-                        <b>{clock(speech.seconds)}</b>
-                      </div>
-                      <small>
-                        {speech.speaker} · {speech.team}
-                      </small>
-                      {r.clips.includes(i) ? (
-                        <audio
-                          controls
-                          preload="none"
-                          src={media(id, "audio", i)}
-                        />
-                      ) : (
-                        <small>
-                          {speech.synthetic
-                            ? "Virtual speech · transcript"
-                            : "No audio uploaded"}
-                        </small>
-                      )}
-                      {speech.text && <p>{speech.text}</p>}
-                      {speech.feedback && (
-                        <p className="feedback">{speech.feedback}</p>
-                      )}
+                  {r.log.length === 0 ? (
+                    <section className="panel sessionEmptyRecs">
+                      <strong>No speeches were recorded in this session</strong>
+                      <p style={{ margin: "6px 0 0" }}>
+                        {r.state === "Interrupted"
+                          ? "This round was interrupted before any timed speech finished."
+                          : "No speech logs or audio recordings were saved for this session."}
+                      </p>
                     </section>
-                  ))}
+                  ) : (
+                    r.log.map((speech, i) => (
+                      <section className="panel" key={i}>
+                        <div className="row spread">
+                          <h3>
+                            {i + 1}. {speech.role}
+                          </h3>
+                          <b>{clock(speech.seconds)}</b>
+                        </div>
+                        <small>
+                          {speech.speaker} · {speech.team}
+                        </small>
+                        {r.clips.includes(i) ? (
+                          <audio
+                            controls
+                            preload="none"
+                            src={media(id, "audio", i)}
+                          />
+                        ) : (
+                          <small>
+                            {speech.synthetic
+                              ? "Virtual speech · transcript"
+                              : "No audio uploaded"}
+                          </small>
+                        )}
+                        {speech.text && <p>{speech.text}</p>}
+                        {speech.feedback && (
+                          <p className="feedback">{speech.feedback}</p>
+                        )}
+                      </section>
+                    ))
+                  )}
                 </div>
                 <aside className="panel">
                   <small>
@@ -3805,6 +3876,13 @@ export function Sessions({ club }: { club?: Club }) {
                   <p>
                     {r.verdict || r.ballot?.reason || "No decision submitted."}
                   </p>
+                  <a
+                    href="/history"
+                    className="plain"
+                    style={{ alignSelf: "flex-start" }}
+                  >
+                    View completed ballots in History <ArrowRight />
+                  </a>
                   {admin &&
                     ["Awaiting ballot", "Decided", "Closed"].includes(r.state) && (
                       <details>
@@ -3823,34 +3901,41 @@ export function Sessions({ club }: { club?: Club }) {
                       </details>
                     )}
                   {club?.me?.role === "super" && (
-                    <button
-                      className="danger"
-                      onClick={async () => {
-                        if (
-                          confirm(
-                            "Delete this session and all its public media permanently?",
-                          )
-                        ) {
-                          try {
-                            await request("club", {
-                              action: "deleteRound",
-                              id,
-                            });
-                            location.assign("/sessions");
-                          } catch (e) {
-                            tell((e as Error).message);
+                    <div className="dangerZoneBox">
+                      <small>
+                        <strong>Super admin action:</strong> Permanently removes
+                        this session record and all uploaded public media.
+                      </small>
+                      <button
+                        className="danger"
+                        onClick={async () => {
+                          if (
+                            confirm(
+                              "Delete this session and all its public media permanently?",
+                            )
+                          ) {
+                            try {
+                              await request("club", {
+                                action: "deleteRound",
+                                id,
+                              });
+                              location.assign("/sessions");
+                            } catch (e) {
+                              tell((e as Error).message);
+                            }
                           }
-                        }
-                      }}
-                    >
-                      <Trash2 />
-                      Delete session
-                    </button>
+                        }}
+                      >
+                        <Trash2 />
+                        Delete session permanently
+                      </button>
+                    </div>
                   )}
                 </aside>
               </div>
             );
-          })
+          })}
+          </>
         )}
         {!id && (page > 0 || more) && (
           <nav className="archivePages row">

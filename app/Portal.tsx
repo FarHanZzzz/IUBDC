@@ -905,8 +905,8 @@ export default function Portal({
         <>
           <section className="intro">
             <div className="wrap">
-              <h1>My profile</h1>
-              <p>Sign in as a debater to continue</p>
+              <h1>Sign in</h1>
+              <p>Sign in with your IUBDC account or Google (@gmail.com or .edu email)</p>
             </div>
           </section>
           <main className="wrap community">

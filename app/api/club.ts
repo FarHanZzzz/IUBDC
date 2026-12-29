@@ -134,7 +134,9 @@ async function computeDebateRecord(
   targetDisplay: string,
 ) {
   const myRounds = await rows(
-    `SELECT id,owner,created,format,judge,judge_uid,motion,speakers,participants,log,state,ballot,verdict
+    `SELECT id,owner,created,format,judge,judge_uid,motion,speakers,participants,log,
+            CASE WHEN state='Live' AND updated < now()-interval '2 hours' THEN 'Interrupted' ELSE state END AS state,
+            ballot,verdict
      FROM rounds
      WHERE judge_uid=$1
         OR participants ? $1
@@ -198,10 +200,11 @@ async function computeDebateRecord(
 
     const ballot = r.ballot && typeof r.ballot === "object" ? r.ballot : null;
     const teamIdx = myTeam ? teams.indexOf(myTeam) : -1;
-    let outcome: "won" | "lost" | "judged" | "pending" = "pending";
+    let outcome: "won" | "lost" | "judged" | "pending" | "interrupted" =
+      r.state === "Interrupted" ? "interrupted" : "pending";
     if (isJudge) {
       judged++;
-      outcome = "judged";
+      outcome = r.state === "Interrupted" && !ballot?.winner ? "interrupted" : "judged";
     } else {
       debated++;
       if (ballot?.winner) {

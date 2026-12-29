@@ -123,7 +123,12 @@ function safeUrl(raw: unknown): string {
 
 function cleanText(raw: unknown, max: number): string {
   if (typeof raw !== "string") return "";
-  return raw.replace(/\s+/g, " ").trim().slice(0, max);
+  const flat = raw.replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat;
+  const slice = flat.slice(0, max);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut = lastSpace > max * 0.65 ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[,;:\-–—]+$/, "").trim() + "…";
 }
 
 function getKeys() {

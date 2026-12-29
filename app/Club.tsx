@@ -208,21 +208,26 @@ function HistoryFeed({ me }: { me?: Club["me"] }) {
             aria-label="Search debate history"
           />
         </div>
-        <div className="toggle">
-          <button
-            type="button"
-            className={!onlyMine ? "on" : ""}
-            onClick={() => setOnlyMine(false)}
-          >
-            All completed ({rows.length})
-          </button>
-          <button
-            type="button"
-            className={onlyMine ? "on" : ""}
-            onClick={() => setOnlyMine(true)}
-          >
-            My debates
-          </button>
+        <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
+          <div className="toggle">
+            <button
+              type="button"
+              className={!onlyMine ? "on" : ""}
+              onClick={() => setOnlyMine(false)}
+            >
+              All completed ({rows.length})
+            </button>
+            <button
+              type="button"
+              className={onlyMine ? "on" : ""}
+              onClick={() => setOnlyMine(true)}
+            >
+              My debates
+            </button>
+          </div>
+          <Link className="plain" href="/sessions">
+            Live &amp; past Sessions <ChevronRight size={15} />
+          </Link>
         </div>
       </div>
 
@@ -933,6 +938,68 @@ export function Library({ club }: { club?: Club }) {
               ))}
             </select>
           </div>
+          {(() => {
+            const activeChips: { label: string; clear: () => void }[] = [];
+            if (filters.saved)
+              activeChips.push({
+                label: "Saved only",
+                clear: () => change({ saved: false }),
+              });
+            if (filters.topic)
+              activeChips.push({
+                label: "Topic: " + filters.topic,
+                clear: () => change({ topic: "" }),
+              });
+            if (filters.style)
+              activeChips.push({
+                label: "Format: " + filters.style,
+                clear: () => change({ style: "" }),
+              });
+            if (filters.year)
+              activeChips.push({
+                label: "Year: " + filters.year,
+                clear: () => change({ year: "" }),
+              });
+            if (filters.level)
+              activeChips.push({
+                label: "Level: " + filters.level,
+                clear: () => change({ level: "" }),
+              });
+            if (filters.kind)
+              activeChips.push({
+                label: "Type: " + filters.kind,
+                clear: () => change({ kind: "" }),
+              });
+            if (filters.source)
+              activeChips.push({
+                label: "Source: " + filters.source,
+                clear: () => change({ source: "" }),
+              });
+            if (!activeChips.length) return null;
+            return (
+              <div className="activeFilterBar" aria-label="Active filters">
+                {activeChips.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    className="activeFilterChip"
+                    onClick={chip.clear}
+                    title={`Remove ${chip.label}`}
+                  >
+                    <span>{chip.label}</span>
+                    <X size={13} />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="plain activeFilterClear"
+                  onClick={reset}
+                >
+                  Clear all
+                </button>
+              </div>
+            );
+          })()}
           {error && <button onClick={load}>{error} Retry</button>}
           {list.length > 0 && !result.length && (
             <div className="blank">
@@ -970,11 +1037,21 @@ export function Library({ club }: { club?: Club }) {
                     <Sparkles size={14} />
                     Research brief
                   </button>
-                  <button className="plain use" onClick={() => choose(m)}>
+                  <button
+                    className="plain use"
+                    onClick={() => choose(m)}
+                    title={
+                      event
+                        ? "Select this motion for the tournament draw"
+                        : club?.me
+                          ? "Opens Debate Setup pre-filled with this motion"
+                          : "Sign in to open a debate room with this motion"
+                    }
+                  >
                     {event
                       ? "Choose for draw"
                       : club?.me
-                        ? "Use motion"
+                        ? "Debate this motion"
                         : "Sign in to debate"}
                   </button>
                 </div>
@@ -1113,7 +1190,7 @@ export type MyDebateEntry = {
   role: "debater" | "judge";
   team: string;
   roles: string[];
-  outcome: "won" | "lost" | "judged" | "pending";
+  outcome: "won" | "lost" | "judged" | "pending" | "interrupted";
   winner: string;
   myScore: number | null;
   teamFeedback: string;
@@ -1443,7 +1520,9 @@ function MyRecordSection({ record }: { record?: MyRecord | null }) {
                         ? "Lost"
                         : item.outcome === "judged"
                           ? "Judged"
-                          : "In progress"}
+                          : item.outcome === "interrupted"
+                            ? "Interrupted"
+                            : "In progress"}
                   </span>
                 </div>
               </div>
@@ -1784,11 +1863,13 @@ function FellowDebatersSection({
 function AnnouncementSection({
   me,
   announcements,
+  memberCounts,
   onRefresh,
   onDelete,
 }: {
   me: Club["me"];
   announcements: ClubAnnouncement[];
+  memberCounts: { all: number; members: number; admins: number };
   onRefresh: () => Promise<boolean | void>;
   onDelete: (id: string) => Promise<boolean | void>;
 }) {
@@ -1894,6 +1975,28 @@ function AnnouncementSection({
             required
           />
         </label>
+        <div className="announceRecipientBar">
+          <span>
+            <strong>Delivering to:</strong>{" "}
+            {audience === "all"
+              ? `All club members (${memberCounts.all})`
+              : audience === "members"
+                ? `Debaters only (${memberCounts.members})`
+                : `Admins & Super admin (${memberCounts.admins})`}
+          </span>
+        </div>
+        {(title.trim() || body.trim()) && (
+          <div className="announcePreviewBox" aria-label="Notification preview">
+            <small className="announcePreviewLabel">
+              Notification preview (how members see it)
+            </small>
+            <strong>{title.trim() || "Announcement title"}</strong>
+            <p>{body.trim() || "Announcement message preview…"}</p>
+            <small>
+              From {me.display} ({root ? "Super admin" : "Admin"}) · Just now
+            </small>
+          </div>
+        )}
         {status && (
           <p
             role={status.ok ? "status" : "alert"}
@@ -1998,6 +2101,9 @@ export function ClubPages({
   const [saved, num] = useState(0);
   const [copy, mark] = useState(false);
   const [edit, editProfile] = useState(false);
+  const [profileTab, setProfileTab] = useState<"personal" | "admin">(
+    "personal",
+  );
   async function fitPhoto(file: File): Promise<Blob> {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
       throw Error("Choose a JPEG, PNG or WebP image.");
@@ -2100,7 +2206,9 @@ export function ClubPages({
         )}
         {view === "history" ? (
           <HistoryFeed me={me} />
-        ) : !club || (!me && (view === "profile" || view === "debaters")) ? (
+        ) : !club ? (
+          <div className="blank">Checking session…</div>
+        ) : !me && (view === "profile" || view === "debaters") ? (
           <Account />
         ) : view === "debaters" && me ? (
           <FellowDebatersSection
@@ -2365,95 +2473,156 @@ export function ClubPages({
               </form>
             )}
 
-            {/* 3. Balanced 6-Tile KPI Metrics Strip */}
-            <div className="profileKpiGrid">
-              {[
-                [
-                  "Sessions joined",
-                  club.myRecord?.sessionsJoined ?? 0,
-                  "/history",
-                ],
-                ["Sessions judged", club.myRecord?.judged ?? 0, "/history"],
-                ["Wins", club.myRecord?.wins ?? 0, "/history"],
-                ["Losses", club.myRecord?.losses ?? 0, "/history"],
-                ["Saved motions", saved, "/motions?saved=1"],
-                [
-                  "Tournaments",
-                  club.entries.filter((e) => e.uid === me?.uid).length,
-                  "/tournaments",
-                ],
-              ].map(([k, n, url]) => (
-                <a href={String(url)} className="panel profileKpiCard" key={k}>
-                  <strong>{n}</strong>
-                  <small>{k}</small>
-                </a>
-              ))}
-            </div>
-
-            {/* 4. Structured 2-Column Main & Right Rail Grid (No More Stretching!) */}
-            <div className="profileLayoutGrid">
-              <div className="profileMainCol">
-                {admin && (
-                  <AnnouncementSection
-                    me={me}
-                    announcements={club.announcements || []}
-                    onRefresh={() => send({ action: "read" })}
-                    onDelete={(id) => send({ action: "deleteAnnouncement", id })}
-                  />
-                )}
-                <MyRecordSection record={club.myRecord} />
+            {/* Admin / Super Admin Workspace Switcher (keeps personal profile & club administration cleanly separated) */}
+            {admin && (
+              <div
+                className="profileRoleTabs"
+                role="tablist"
+                aria-label="Profile workspace"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={profileTab === "personal"}
+                  className={profileTab === "personal" ? "isActive" : ""}
+                  onClick={() => {
+                    playClick();
+                    setProfileTab("personal");
+                  }}
+                >
+                  <UserRound size={15} />
+                  My Profile
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={profileTab === "admin"}
+                  className={profileTab === "admin" ? "isActive" : ""}
+                  onClick={() => {
+                    playClick();
+                    setProfileTab("admin");
+                  }}
+                >
+                  <ShieldCheck size={15} />
+                  {root ? "Super Admin Console" : "Admin Console"}
+                  <span className="profileTabBadge">
+                    {root
+                      ? `${club.people.length} members`
+                      : `${(club.announcements || []).length} notices`}
+                  </span>
+                </button>
               </div>
-              <div className="profileSideCol">
-                <AvailabilitySection
-                  slots={me.availability || []}
-                  followersCount={me.followers_count || 0}
-                  busy={busy}
-                  onSave={(availability) =>
-                    send({ action: "availability", availability })
-                  }
+            )}
+
+            {(!admin || profileTab === "personal") ? (
+              <>
+                {/* 3. Balanced 6-Tile KPI Metrics Strip */}
+                <div className="profileKpiGrid">
+                  {[
+                    [
+                      "Sessions joined",
+                      club.myRecord?.sessionsJoined ?? 0,
+                      "/history",
+                    ],
+                    ["Sessions judged", club.myRecord?.judged ?? 0, "/history"],
+                    ["Wins", club.myRecord?.wins ?? 0, "/history"],
+                    ["Losses", club.myRecord?.losses ?? 0, "/history"],
+                    ["Saved motions", saved, "/motions?saved=1"],
+                    [
+                      "Tournaments",
+                      club.entries.filter((e) => e.uid === me?.uid).length,
+                      "/tournaments",
+                    ],
+                  ].map(([k, n, url]) => (
+                    <a
+                      href={String(url)}
+                      className="panel profileKpiCard"
+                      key={k}
+                    >
+                      <strong>{n}</strong>
+                      <small>{k}</small>
+                    </a>
+                  ))}
+                </div>
+
+                {/* 4. Structured 2-Column Personal Profile Grid */}
+                <div className="profileLayoutGrid">
+                  <div className="profileMainCol">
+                    <MyRecordSection record={club.myRecord} />
+                  </div>
+                  <div className="profileSideCol">
+                    <AvailabilitySection
+                      slots={me.availability || []}
+                      followersCount={me.followers_count || 0}
+                      busy={busy}
+                      onSave={(availability) =>
+                        send({ action: "availability", availability })
+                      }
+                    />
+                    <section className="panel profileCommunityCard">
+                      <div className="row spread">
+                        <h3>
+                          <Users size={18} /> Fellow Debaters
+                        </h3>
+                        <span className="roomBadge">
+                          {(club.fellows || []).length} members
+                        </span>
+                      </div>
+                      <p>
+                        Follow fellow IUBDC debaters, inspect their stats and
+                        free practice schedules, and receive instant
+                        availability alerts.
+                      </p>
+                      <div className="profileCommunityStats">
+                        <span>
+                          <strong>{me.following_count || 0}</strong> following
+                        </span>
+                        <span>
+                          <strong>
+                            {(club.fellows || []).filter((f) => f.online).length}
+                          </strong>{" "}
+                          online now
+                        </span>
+                      </div>
+                      <Link className="greenBtn" href="/debaters">
+                        Browse Fellow Debaters <ChevronRight size={16} />
+                      </Link>
+                      <a
+                        className="profileActionLink"
+                        href="/downloads/IUBDC.apk"
+                        download="IUBDC.apk"
+                        style={{ justifyContent: "center" }}
+                      >
+                        <Smartphone size={15} /> Download Android App (.apk)
+                      </a>
+                    </section>
+                    <Credentials handle={me.handle} />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="profileAdminStack">
+                <AnnouncementSection
+                  me={me}
+                  announcements={club.announcements || []}
+                  memberCounts={(() => {
+                    const list =
+                      club.people.length > 0
+                        ? club.people
+                        : [me, ...(club.fellows || [])];
+                    const all = list.length;
+                    const admins = list.filter(
+                      (p) => p.role === "admin" || p.role === "super",
+                    ).length;
+                    const members = Math.max(0, all - admins);
+                    return { all, members, admins };
+                  })()}
+                  onRefresh={() => send({ action: "read" })}
+                  onDelete={(id) => send({ action: "deleteAnnouncement", id })}
                 />
-                <section className="panel profileCommunityCard">
-                  <div className="row spread">
-                    <h3>
-                      <Users size={18} /> Fellow Debaters
-                    </h3>
-                    <span className="roomBadge">
-                      {(club.fellows || []).length} members
-                    </span>
-                  </div>
-                  <p>
-                    Follow fellow IUBDC debaters, inspect their stats and free
-                    practice schedules, and receive instant availability alerts.
-                  </p>
-                  <div className="profileCommunityStats">
-                    <span>
-                      <strong>{me.following_count || 0}</strong> following
-                    </span>
-                    <span>
-                      <strong>
-                        {(club.fellows || []).filter((f) => f.online).length}
-                      </strong>{" "}
-                      online now
-                    </span>
-                  </div>
-                  <Link className="greenBtn" href="/debaters">
-                    Browse Fellow Debaters <ChevronRight size={16} />
-                  </Link>
-                  <a
-                    className="profileActionLink"
-                    href="/downloads/IUBDC.apk"
-                    download="IUBDC.apk"
-                    style={{ justifyContent: "center" }}
-                  >
-                    <Smartphone size={15} /> Download Android App (.apk)
-                  </a>
-                </section>
-                <Credentials handle={me.handle} />
+                {root && <Directory club={club} send={send} />}
               </div>
-            </div>
-
-            {/* 5. Super Admin Directory (Full Width for Table Readability) */}
-            {root && <Directory club={club} send={send} />}
+            )}
           </div>
         ) : !tournament ? (
           <>
@@ -2487,12 +2656,17 @@ export function ClubPages({
                 }}
               >
                 <h3>New online tournament</h3>
+                <small style={{ color: "#6b5570" }}>
+                  Admins &amp; Super Admins can publish tournaments. Once
+                  opened, the event is visible to all signed-in club members.
+                  Fields marked <strong>*</strong> are required.
+                </small>
                 <label>
-                  Tournament name
+                  Tournament name *
                   <input name="title" required maxLength={90} />
                 </label>
                 <label>
-                  Date and time ·{" "}
+                  Date and time * ·{" "}
                   {Intl.DateTimeFormat().resolvedOptions().timeZone}
                   <input type="datetime-local" name="starts" required />
                 </label>
@@ -3422,6 +3596,30 @@ export function Setup({
               <Clock3 />
               Live room overview
             </h3>
+            <div className="setupSummaryChips" aria-label="Selected room configuration">
+              <span>
+                <strong>Format:</strong> {formats[field.f]}
+              </span>
+              <span>
+                <strong>Joining as:</strong>{" "}
+                {field.joinMode === "judge"
+                  ? "Human Judge"
+                  : field.joinMode === "observer"
+                    ? "Admin Moderator"
+                    : `${teamInfoFor(field.f, activeTeam)?.name || "Speaker"} (${effectiveSlots.length} seat${effectiveSlots.length === 1 ? "" : "s"})`}
+              </span>
+              {field.f > 0 && (
+                <span>
+                  <strong>Prep:</strong>{" "}
+                  {field.prep
+                    ? `${field.f === 1 ? 30 : 15} min private`
+                    : "Start directly"}
+                </span>
+              )}
+              <span>
+                <strong>Visibility:</strong> Live on Debate Sessions
+              </span>
+            </div>
             <p>
               {field.f === 2
                 ? "4 competing teams (OG · OO · CG · CO) · 8 speakers · 7 min/speech · Human Judge"
